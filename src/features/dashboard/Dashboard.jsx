@@ -352,6 +352,16 @@ export default function Dashboard() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-8">
               <button
                 type="button"
+                onClick={() => navigate("/developers/connect-ai")}
+                className="bg-white dark:bg-neutral-900 rounded-xl shadow-md p-6 text-left hover:shadow-lg transition-shadow"
+              >
+                <div className="font-semibold text-slate-800 dark:text-neutral-100 mb-2">Connect your AI</div>
+                <div className="text-slate-600 dark:text-neutral-300 text-sm">
+                  Link Grok, Claude, or ChatGPT to your sites with MCP and OAuth.
+                </div>
+              </button>
+              <button
+                type="button"
                 onClick={() => navigate("/developer")}
                 className="bg-white dark:bg-neutral-900 rounded-xl shadow-md p-6 text-left hover:shadow-lg transition-shadow"
               >

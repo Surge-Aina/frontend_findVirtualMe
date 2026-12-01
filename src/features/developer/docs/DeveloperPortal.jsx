@@ -9,6 +9,7 @@ const LINKS = [
   { to: "/developers/auth", label: "Authentication" },
   { to: "/developers/docs", label: "API reference" },
   { to: "/developers/mcp", label: "MCP server" },
+  { to: "/developers/connect-ai", label: "Connect your AI" },
   { to: "/developers/webhooks", label: "Webhooks" },
   { to: "/developers/oauth", label: "OAuth apps" },
 ];
@@ -167,6 +168,13 @@ export function McpDocsPage() {
   const endpoint = mcpEndpointUrl();
   return (
     <DocCard title="MCP server">
+      <p className="text-sm text-slate-600">
+        Plain-language steps for Grok, Claude, and ChatGPT are on{" "}
+        <Link className="text-blue-700 underline" to="/developers/connect-ai">
+          Connect your AI
+        </Link>
+        .
+      </p>
       <p className="text-sm text-slate-600">
         The Model Context Protocol server is on the API host at <span className="font-mono">/api/mcp</span>. Send the
         same API key used for the public API. The samples use <span className="font-mono">fvm_YOUR_KEY</span>. Do not
