@@ -21,12 +21,19 @@ import axiosAuth from "@/shared/api/axiosAuth";
 import { logApiError } from "@/shared/api/safeLog";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import DomainLookup from "./DomainLookup";
+import { DomainVerifyStatus, interpretDomainVerifyResult } from "@/features/profile/domains/customDomainUi";
 import {
-  ApexGuidancePanel,
-  DnsRecordsTable,
-  DomainVerifyStatus,
-  interpretDomainVerifyResult,
-} from "@/features/profile/domains/customDomainUi";
+  CustomDomainDnsGuidance,
+  domainNeedsDnsGuidance,
+  guidanceForDomain,
+  hasDnsSetupPanelContent,
+  listShowsVercelStaticBlock,
+  persistDomainDnsHint,
+  readDomainDnsHints,
+  VercelDnsConfigurationInstructions,
+  isApexDomain,
+  shouldShowVercelStaticInstructions,
+} from "@/features/profile/domains/domainDnsGuidance";
 import QRWidgetSettings from "./QRWidgetSettings";
 import PrivacyPolicy from "./PrivacyPolicy";
 import TermsOfService from "./TermsOfService";
@@ -53,6 +60,7 @@ export default function UserProfile() {
   const [newDomain, setNewDomain] = useState("");
   const [addingDomain, setAddingDomain] = useState(false);
   const [domainSetup, setDomainSetup] = useState(null);
+  const [domainDnsHints, setDomainDnsHints] = useState(() => readDomainDnsHints());
   const [domainVerifyById, setDomainVerifyById] = useState({});
   const [searchParams, setSearchParams] = useSearchParams();
   const [passwordForm, setPasswordForm] = useState({
@@ -169,9 +177,38 @@ export default function UserProfile() {
       // const response = await axiosAuth.get(`${apiUrl}/api/domains/myDomains`);
       // // always set an array, even if the response structure is different
       // const domainsData = response.data?.domains || response.data || [];
-      const response = await axiosAuth.get(`/api/domains/router`);
-      const domainsData = response.data;
-      setDomains(Array.isArray(domainsData) ? domainsData : []);
+      const [routerRes, myDomainsRes] = await Promise.all([
+        axiosAuth.get(`/api/domains/router`),
+        axiosAuth.get(`${apiUrl}/api/domains/myDomains`).catch(() => null),
+      ]);
+      const domainsData = routerRes.data;
+      const hints = readDomainDnsHints();
+      setDomainDnsHints(hints);
+
+      const userDomains = myDomainsRes?.data?.domains;
+      const metaByName = {};
+      if (Array.isArray(userDomains)) {
+        for (const entry of userDomains) {
+          if (!entry?.domain) continue;
+          metaByName[entry.domain] = {
+            status: entry.status,
+            provider: entry.provider ?? entry.hostingProvider,
+            dnsConfigured: entry.dnsConfigured,
+          };
+        }
+      }
+
+      const merged = (Array.isArray(domainsData) ? domainsData : []).map((row) => {
+        const name = row.domain;
+        const meta = metaByName[name] || {};
+        const hint = hints[name];
+        return {
+          ...row,
+          status: meta.status ?? row.status,
+          provider: meta.provider ?? hint?.provider ?? row.provider,
+        };
+      });
+      setDomains(merged);
     } catch (error) {
       logApiError(error, "Failed to load domains");
       if (error.response?.status !== 404) {
@@ -193,13 +230,16 @@ export default function UserProfile() {
       });
       const data = response.data || {};
 
-      setDomainSetup({
+      const setup = {
         domain: data.domain || newDomain.trim(),
         records: data.records || [],
         apexGuidance: data.apexGuidance || null,
         instructions: data.instructions || null,
         provider: data.provider,
-      });
+      };
+      setDomainSetup(setup);
+      persistDomainDnsHint(setup.domain, setup);
+      setDomainDnsHints(readDomainDnsHints());
 
       await loadDomains();
       setNewDomain("");
@@ -614,18 +654,11 @@ export default function UserProfile() {
               <p className="text-sm text-gray-500 dark:text-neutral-500 mt-2">
                 Make sure you own this domain and can configure its DNS settings.
               </p>
-              {domainSetup?.records?.length > 0 && (
-                <div className="mt-6 space-y-3">
-                  <h4 className="text-sm font-medium text-gray-900 dark:text-neutral-100">
-                    DNS records for {domainSetup.domain}
-                  </h4>
-                  <DnsRecordsTable records={domainSetup.records} />
-                  <ApexGuidancePanel apexGuidance={domainSetup.apexGuidance} />
-                  {domainSetup.instructions?.dns && (
-                    <p className="text-sm text-gray-600 dark:text-neutral-400">{domainSetup.instructions.dns}</p>
-                  )}
-                </div>
-              )}
+              {domainSetup &&
+              (hasDnsSetupPanelContent(domainSetup) ||
+                shouldShowVercelStaticInstructions(domainSetup.provider)) ? (
+                <CustomDomainDnsGuidance setup={domainSetup} titlePrefix="DNS records" />
+              ) : null}
             </div>
 
             {/* Existing Domains */}
@@ -651,12 +684,22 @@ export default function UserProfile() {
                       onRemove={handleRemoveDomain}
                       onVerify={handleVerifyDomain}
                       verifyStatus={domainVerifyById[domain._id]}
+                      dnsHints={domainDnsHints}
                     />
                   ))}
                 </div>
               )}
             </div>
 
+            {listShowsVercelStaticBlock(domains, domainDnsHints) ? (
+              <div className="mt-8">
+                <VercelDnsConfigurationInstructions
+                  showApexA={domains.some(
+                    (d) => shouldShowVercelStaticInstructions(d.provider ?? domainDnsHints[d.domain]?.provider) && isApexDomain(d.domain),
+                  )}
+                />
+              </div>
+            ) : null}
           </section>
         </main>
       )}
@@ -842,7 +885,9 @@ function ToggleSwitch({ enabled, onChange }) {
 }
 
 // domain card component
-function DomainCard({ domain, onRemove, onVerify, verifyStatus }) {
+function DomainCard({ domain, onRemove, onVerify, verifyStatus, dnsHints = {} }) {
+  const setup = guidanceForDomain(domain, dnsHints);
+  const showGuidance = domainNeedsDnsGuidance(domain, dnsHints);
   const [selectedPortfolio, setSelectedPortfolio] = useState(domain.portfolioId || "");
 
   const onConnectProject = async (domainName, portfolioId) => {
@@ -930,6 +975,9 @@ function DomainCard({ domain, onRemove, onVerify, verifyStatus }) {
           </button>
         </div>
       </div>
+      {showGuidance ? (
+        <CustomDomainDnsGuidance setup={setup} titlePrefix="DNS" includeVercelStatic={false} />
+      ) : null}
     </div>
   );
 }
