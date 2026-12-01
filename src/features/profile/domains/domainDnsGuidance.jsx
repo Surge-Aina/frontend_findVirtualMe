@@ -43,9 +43,9 @@ export function guidanceForDomain(domain, hints = {}) {
   return {
     domain: name,
     provider: domain?.provider ?? domain?.hostingProvider ?? hint?.provider,
-    records: hint?.records ?? [],
-    apexGuidance: hint?.apexGuidance ?? null,
-    instructions: hint?.instructions ?? null,
+    records: domain?.records ?? hint?.records ?? [],
+    apexGuidance: domain?.apexGuidance ?? hint?.apexGuidance ?? null,
+    instructions: domain?.instructions ?? hint?.instructions ?? null,
   };
 }
 
@@ -69,6 +69,14 @@ export function readDomainDnsHints() {
     return parsed && typeof parsed === "object" ? parsed : {};
   } catch {
     return {};
+  }
+}
+
+export function clearDomainDnsHints() {
+  try {
+    localStorage.removeItem(STORAGE_KEY);
+  } catch {
+    // ignore
   }
 }
 
