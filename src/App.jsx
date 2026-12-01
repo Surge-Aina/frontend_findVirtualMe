@@ -93,6 +93,7 @@ import {
   OAuthDocsPage,
   WebhookDocsPage,
 } from "@/features/developer/docs/DeveloperPortal.jsx";
+import ConnectYourAiPage from "@/features/developer/docs/ConnectYourAiPage.jsx";
 
 //wrapper for widget overaly
 //must also wrap the portfolio page route with PortfolioProvider to provide context to the widgets
@@ -142,6 +143,7 @@ export default function App() {
             <Route path="docs/*" element={<ApiReferencePage />} />
             <Route path="reference" element={<Navigate to="/developers/docs" replace />} />
             <Route path="mcp" element={<McpDocsPage />} />
+            <Route path="connect-ai" element={<ConnectYourAiPage />} />
             <Route path="webhooks" element={<WebhookDocsPage />} />
             <Route path="oauth" element={<OAuthDocsPage />} />
           </Route>

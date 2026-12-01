@@ -21,6 +21,12 @@ import axiosAuth from "@/shared/api/axiosAuth";
 import { logApiError } from "@/shared/api/safeLog";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import DomainLookup from "./DomainLookup";
+import {
+  ApexGuidancePanel,
+  DnsRecordsTable,
+  DomainVerifyStatus,
+  interpretDomainVerifyResult,
+} from "@/features/profile/domains/customDomainUi";
 import QRWidgetSettings from "./QRWidgetSettings";
 import PrivacyPolicy from "./PrivacyPolicy";
 import TermsOfService from "./TermsOfService";
@@ -46,6 +52,8 @@ export default function UserProfile() {
   const [loadingDomains, setLoadingDomains] = useState(false);
   const [newDomain, setNewDomain] = useState("");
   const [addingDomain, setAddingDomain] = useState(false);
+  const [domainSetup, setDomainSetup] = useState(null);
+  const [domainVerifyById, setDomainVerifyById] = useState({});
   const [searchParams, setSearchParams] = useSearchParams();
   const [passwordForm, setPasswordForm] = useState({
     currentPassword: "",
@@ -180,11 +188,19 @@ export default function UserProfile() {
 
     setAddingDomain(true);
     try {
-      await axiosAuth.post(`${apiUrl}/api/domains/custom`, {
+      const response = await axiosAuth.post(`${apiUrl}/api/domains/custom`, {
         domain: newDomain.trim(),
       });
+      const data = response.data || {};
 
-      // Reload domains to get the updated list
+      setDomainSetup({
+        domain: data.domain || newDomain.trim(),
+        records: data.records || [],
+        apexGuidance: data.apexGuidance || null,
+        instructions: data.instructions || null,
+        provider: data.provider,
+      });
+
       await loadDomains();
       setNewDomain("");
       toast.success("Domain added successfully!");
@@ -221,13 +237,42 @@ export default function UserProfile() {
         return;
       }
 
-      await axiosAuth.post(`${apiUrl}/api/domains/verify/${domain.domain}`);
-      // Reload domains to get updated status
-      await loadDomains();
-      toast.success("Domain verification completed!");
+      const response = await axiosAuth.post(`${apiUrl}/api/domains/verify/${domain.domain}`);
+      const interpreted = interpretDomainVerifyResult(response.status, response.data);
+
+      if (interpreted.kind === "cloudflare") {
+        setDomainVerifyById((prev) => ({
+          ...prev,
+          [domainId]: { status: interpreted.status, reason: interpreted.reason },
+        }));
+      }
+
+      if (interpreted.toast === "success") {
+        await loadDomains();
+        toast.success("Domain verification completed!");
+      } else if (interpreted.toast === "info") {
+        toast.info(interpreted.message);
+      } else if (interpreted.kind === "vercel") {
+        toast.error(interpreted.message);
+      } else {
+        toast.error(interpreted.message);
+      }
     } catch (error) {
       logApiError(error, "Failed to verify domain");
-      toast.error(error.response?.data?.message || "Failed to verify domain");
+      const status = error.response?.status;
+      const data = error.response?.data;
+      const interpreted = interpretDomainVerifyResult(status, data);
+
+      if (interpreted.kind === "cloudflare") {
+        setDomainVerifyById((prev) => ({
+          ...prev,
+          [domainId]: { status: interpreted.status, reason: interpreted.reason },
+        }));
+        toast.error(interpreted.message);
+        return;
+      }
+
+      toast.error(data?.message || "Failed to verify domain");
     }
   };
 
@@ -569,6 +614,18 @@ export default function UserProfile() {
               <p className="text-sm text-gray-500 dark:text-neutral-500 mt-2">
                 Make sure you own this domain and can configure its DNS settings.
               </p>
+              {domainSetup?.records?.length > 0 && (
+                <div className="mt-6 space-y-3">
+                  <h4 className="text-sm font-medium text-gray-900 dark:text-neutral-100">
+                    DNS records for {domainSetup.domain}
+                  </h4>
+                  <DnsRecordsTable records={domainSetup.records} />
+                  <ApexGuidancePanel apexGuidance={domainSetup.apexGuidance} />
+                  {domainSetup.instructions?.dns && (
+                    <p className="text-sm text-gray-600 dark:text-neutral-400">{domainSetup.instructions.dns}</p>
+                  )}
+                </div>
+              )}
             </div>
 
             {/* Existing Domains */}
@@ -593,34 +650,13 @@ export default function UserProfile() {
                       domain={domain}
                       onRemove={handleRemoveDomain}
                       onVerify={handleVerifyDomain}
+                      verifyStatus={domainVerifyById[domain._id]}
                     />
                   ))}
                 </div>
               )}
             </div>
 
-            {/* =============== removed for now -- possible addition later on -carlosG==============*/}
-            {/* DNS Instructions */}
-            {domains.length > 0 && (
-              <div className="mt-8 border border-blue-200 dark:border-blue-800 bg-blue-50 dark:bg-blue-950/40 rounded-lg p-6">
-                <h3 className="text-lg font-medium text-blue-900 dark:text-blue-200 mb-3">DNS Configuration Instructions</h3>
-                <div className="space-y-3 text-sm">
-                  <div>
-                    <strong className="text-blue-800 dark:text-blue-300">1. Add CNAME Record:</strong>
-                    <div className="mt-1 font-mono bg-white dark:bg-neutral-900 border border-blue-200 dark:border-blue-800 rounded px-3 py-2 text-gray-900 dark:text-neutral-200">
-                      Type: CNAME | Name: www | Value: cname.vercel-dns.com
-                    </div>
-                  </div>
-                  <div>
-                    <strong className="text-blue-800 dark:text-blue-300">2. Add A Record (optional):</strong>
-                    <div className="mt-1 font-mono bg-white dark:bg-neutral-900 border border-blue-200 dark:border-blue-800 rounded px-3 py-2 text-gray-900 dark:text-neutral-200">
-                      Type: A | Name: @ | Value: 76.76.21.21
-                    </div>
-                  </div>
-                  <p className="text-blue-700 dark:text-blue-300/90 mt-3">DNS changes may take up to 24 hours to propagate.</p>
-                </div>
-              </div>
-            )}
           </section>
         </main>
       )}
@@ -806,7 +842,7 @@ function ToggleSwitch({ enabled, onChange }) {
 }
 
 // domain card component
-function DomainCard({ domain, onRemove, onVerify: _onVerify }) {
+function DomainCard({ domain, onRemove, onVerify, verifyStatus }) {
   const [selectedPortfolio, setSelectedPortfolio] = useState(domain.portfolioId || "");
 
   const onConnectProject = async (domainName, portfolioId) => {
@@ -849,16 +885,19 @@ function DomainCard({ domain, onRemove, onVerify: _onVerify }) {
             <p>Added: {new Date(domain.createdAt).toLocaleDateString()}</p>
             {domain.lastVerified && <p>Last verified: {new Date(domain.lastVerified).toLocaleDateString()}</p>}
             {domain.connectedProject && <p>Connected to: {domain.connectedProject}</p>}
+            {verifyStatus ? (
+              <DomainVerifyStatus status={verifyStatus.status} reason={verifyStatus.reason} />
+            ) : null}
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2 sm:ml-4 shrink-0">
-          {/* =============== removed for now -- possible addition later on -carlosG==============*/}
-          {/* <button
+          <button
+            type="button"
             onClick={() => onVerify(domain._id)}
-            className="px-3 py-1 text-sm border border-blue-300 text-blue-600 rounded hover:bg-blue-50 transition"
+            className="px-3 py-1 text-sm border border-blue-300 dark:border-blue-700 text-blue-600 dark:text-blue-400 rounded hover:bg-blue-50 dark:hover:bg-blue-950/40 transition"
           >
             Verify
-          </button> */}
+          </button>
           {/* Domain Portfolio */}
           {user.portfolios?.length > 0 && (
             <select
