@@ -3,6 +3,7 @@ import { toast } from "react-toastify";
 import axios from "axios";
 import { useQueryClient } from "@tanstack/react-query";
 import { logApiError } from "@/shared/api/safeLog";
+import { clearDomainDnsHints } from "@/features/profile/domains/domainDnsGuidance";
 import { userFromStoredToken } from "@/shared/auth/sessionFromToken";
 
 /** Default for consumers/tests when no Provider wraps the tree */
@@ -112,6 +113,7 @@ export function AuthProvider({ children }) {
   };
 
   const logout = () => {
+    clearDomainDnsHints();
     setUser(null);
     setToken(null);
     localStorage.clear();

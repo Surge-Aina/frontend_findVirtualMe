@@ -4,6 +4,9 @@ export function userFromStoredToken(token) {
     const segment = token.split(".")[1];
     if (!segment) return null;
     const payload = JSON.parse(atob(segment.replace(/-/g, "+").replace(/_/g, "/")));
+    if (payload.exp && Date.now() >= payload.exp * 1000) {
+      return null;
+    }
     if (payload.kind === "super_admin" && payload.id) {
       return {
         id: payload.id,

@@ -7,6 +7,8 @@ import {
   listShowsVercelStaticBlock,
   persistDomainDnsHint,
   readDomainDnsHints,
+  clearDomainDnsHints,
+  guidanceForDomain,
   VercelDnsConfigurationInstructions,
 } from "../domainDnsGuidance";
 
@@ -76,6 +78,30 @@ describe("domainDnsGuidance", () => {
     const hints = readDomainDnsHints();
     expect(hints["example.com"].provider).toBe("cloudflare");
     expect(listShowsVercelStaticBlock([{ domain: "example.com" }], hints)).toBe(false);
+  });
+
+  test("prefers server provider and records over localStorage hints", () => {
+    persistDomainDnsHint("example.com", {
+      provider: "vercel",
+      records: [{ type: "CNAME", host: "www.example.com", value: "stale.local" }],
+    });
+    const hints = readDomainDnsHints();
+    const setup = guidanceForDomain(
+      {
+        domain: "example.com",
+        provider: "cloudflare",
+        records: [{ type: "CNAME", host: "www.example.com", value: "customers.findvirtual.me" }],
+      },
+      hints
+    );
+    expect(setup.provider).toBe("cloudflare");
+    expect(setup.records[0].value).toBe("customers.findvirtual.me");
+  });
+
+  test("clearDomainDnsHints removes stored setup", () => {
+    persistDomainDnsHint("example.com", { provider: "vercel" });
+    clearDomainDnsHints();
+    expect(readDomainDnsHints()).toEqual({});
   });
 
   test("hasDnsSetupPanelContent detects records or instructions", () => {

@@ -194,6 +194,9 @@ export default function UserProfile() {
             status: entry.status,
             provider: entry.provider ?? entry.hostingProvider,
             dnsConfigured: entry.dnsConfigured,
+            records: entry.records,
+            instructions: entry.instructions,
+            apexGuidance: entry.apexGuidance,
           };
         }
       }
@@ -205,7 +208,10 @@ export default function UserProfile() {
         return {
           ...row,
           status: meta.status ?? row.status,
-          provider: meta.provider ?? hint?.provider ?? row.provider,
+          provider: row.provider ?? meta.provider ?? hint?.provider,
+          records: row.records ?? meta.records ?? hint?.records,
+          instructions: row.instructions ?? meta.instructions ?? hint?.instructions,
+          apexGuidance: row.apexGuidance ?? meta.apexGuidance ?? hint?.apexGuidance,
         };
       });
       setDomains(merged);

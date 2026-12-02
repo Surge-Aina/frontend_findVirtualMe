@@ -16,4 +16,10 @@ describe("userFromStoredToken", () => {
   it("returns null for standard session tokens", () => {
     expect(userFromStoredToken(mockToken({ id: "507f1f77bcf86cd799439011" }))).toBeNull();
   });
+
+  it("returns null when the JWT exp is in the past", () => {
+    const id = "000000000000000000000001";
+    const exp = Math.floor(Date.now() / 1000) - 60;
+    expect(userFromStoredToken(mockToken({ id, kind: "super_admin", exp }))).toBeNull();
+  });
 });
