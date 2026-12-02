@@ -3,6 +3,7 @@ import { toast } from "react-toastify";
 import axios from "axios";
 import { useQueryClient } from "@tanstack/react-query";
 import { logApiError } from "@/shared/api/safeLog";
+import { userFromStoredToken } from "@/shared/auth/sessionFromToken";
 
 /** Default for consumers/tests when no Provider wraps the tree */
 export const defaultAuthContextValue = {
@@ -46,6 +47,13 @@ export function AuthProvider({ children }) {
   const [loading, setLoading] = useState(true);
   useEffect(() => {
     if (!token) {
+      setLoading(false);
+      return;
+    }
+
+    const superAdminUser = userFromStoredToken(token);
+    if (superAdminUser) {
+      setUser(superAdminUser);
       setLoading(false);
       return;
     }

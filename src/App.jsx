@@ -58,6 +58,8 @@ import HealthcareSearch from "@/features/portfolios/_legacy/healthcare/pages/Sea
 import HealthcareAdminDashboard from "@/features/portfolios/_legacy/healthcare/pages/admin/AdminDashboard.jsx";
 import Landing from "@/features/portfolios/_legacy/healthcare/pages/Landing.jsx";
 import AdminChoicePanel from "@/features/admin/AdminChoicePanel.jsx";
+import SuperAdminLogin from "@/features/admin/SuperAdminLogin.jsx";
+import { isAccountTeamsEnabled } from "@/shared/config/accountTeams";
 import WidgetOverlay from "@/features/portfolios/unified/WidgetOverlay/WidgetOverlay.jsx";
 import { PortfolioProvider } from "@/shared/context/PortfolioContext.jsx";
 import AiPortfolioCreatorPage from "@/features/portfolios/unified/ai-creator/AiPortfolioCreatorPage.jsx";
@@ -149,6 +151,9 @@ export default function App() {
           </Route>
           <Route path="/signup" element={<SignUp />} />
           <Route path="/login" element={<Login />} />
+          {isAccountTeamsEnabled() ? (
+            <Route path="/admin/login" element={<SuperAdminLogin />} />
+          ) : null}
           <Route path="/pricing" element={<PricingPage />} />
           <Route path="/examples" element={<ExamplePortfolios />} />
           <Route path="/contact" element={<ContactPage />} />
