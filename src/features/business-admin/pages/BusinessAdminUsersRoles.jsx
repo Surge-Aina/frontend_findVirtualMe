@@ -106,6 +106,7 @@ export default function BusinessAdminUsersRoles() {
     try {
       await accountsApi.removeMember(activeAccountId, membershipId);
       await reloadMembers();
+      toast.success("Member removed");
     } catch (error) {
       toast.error(error.response?.data?.error || "Could not remove member");
     }
