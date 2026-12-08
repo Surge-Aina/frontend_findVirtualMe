@@ -33,19 +33,30 @@ export function AccountProvider({ children }) {
         user?.role === "super_admin"
           ? await accountsApi.listSuperAdminAccounts()
           : await accountsApi.listMine();
-      const list = Array.isArray(res.data?.accounts) ? res.data.accounts : [];
+      const raw = Array.isArray(res.data?.accounts) ? res.data.accounts : [];
+      const list = raw.filter(
+        (account, index, all) =>
+          all.findIndex((row) => String(row.id) === String(account.id)) === index
+      );
       setAccounts(list);
-      if (list.length === 1 && !activeAccountId) {
-        const id = String(list[0].id);
-        setActiveAccountIdState(id);
-        localStorage.setItem(STORAGE_KEY, id);
-      }
+      setActiveAccountIdState((current) => {
+        if (list.length === 1 && !current) {
+          const id = String(list[0].id);
+          localStorage.setItem(STORAGE_KEY, id);
+          return id;
+        }
+        if (current && !list.some((row) => String(row.id) === String(current))) {
+          localStorage.removeItem(STORAGE_KEY);
+          return null;
+        }
+        return current;
+      });
     } catch {
       setAccounts([]);
     } finally {
       setLoading(false);
     }
-  }, [token, user?.role, activeAccountId]);
+  }, [token, user?.role]);
 
   useEffect(() => {
     refreshAccounts();

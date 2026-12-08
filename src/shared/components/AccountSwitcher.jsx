@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { AuthContext } from "@/shared/context/AuthContext";
 import { AccountContext } from "@/shared/context/AccountContext";
 import { isAccountTeamsEnabled } from "@/shared/config/accountTeams";
+import { resolveWorkspaceDisplayName } from "@/shared/utils/accountDisplayName";
 
 const NAV_LINK_CLASS =
   "text-sm text-slate-700 dark:text-neutral-200 hover:text-blue-600 dark:hover:text-blue-400 whitespace-nowrap";
@@ -31,7 +32,10 @@ export default function AccountSwitcher() {
     return null;
   }
 
-  const workspaceName = activeAccount?.name || accounts[0]?.name || "Workspace";
+  const workspaceName = resolveWorkspaceDisplayName(
+    activeAccount || accounts[0],
+    user
+  );
 
   return (
     <div className="flex items-center gap-2 min-w-[11rem] shrink-0 text-sm">
@@ -44,7 +48,7 @@ export default function AccountSwitcher() {
         >
           {accounts.map((account) => (
             <option key={account.id} value={account.id}>
-              {account.name}
+              {resolveWorkspaceDisplayName(account, user)}
             </option>
           ))}
         </select>

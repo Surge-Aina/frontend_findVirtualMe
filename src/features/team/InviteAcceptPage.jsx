@@ -1,4 +1,4 @@
-import { useContext, useEffect, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "react-toastify";
 import { AuthContext } from "@/shared/context/AuthContext";
@@ -13,6 +13,7 @@ export default function InviteAcceptPage() {
   const { refreshAccounts } = useContext(AccountContext);
   const [status, setStatus] = useState("idle");
   const inviteToken = searchParams.get("token") || "";
+  const acceptStartedRef = useRef(false);
 
   useEffect(() => {
     if (!inviteToken) {
@@ -26,6 +27,8 @@ export default function InviteAcceptPage() {
       return;
     }
     if (!user) return;
+    if (acceptStartedRef.current) return;
+    acceptStartedRef.current = true;
 
     let cancelled = false;
     (async () => {
@@ -40,8 +43,19 @@ export default function InviteAcceptPage() {
       } catch (error) {
         logApiError(error, "Accept invite failed");
         if (cancelled) return;
+        const message = error.response?.data?.error || "";
+        if (message.toLowerCase().includes("not valid")) {
+          try {
+            await refreshAccounts();
+            setStatus("success");
+            navigate("/dashboard", { replace: true });
+            return;
+          } catch {
+            // fall through to error UI
+          }
+        }
         setStatus("error");
-        toast.error(error.response?.data?.error || "Could not accept invitation");
+        toast.error(message || "Could not accept invitation");
       }
     })();
 

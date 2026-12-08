@@ -93,6 +93,7 @@ const PortfolioFeatureComponentsWorkspace = lazy(() =>
   }))
 );
 import { PortfolioDraftBanner } from "./PortfolioDraftBanner";
+import ConfirmActionModal from "@/features/developer/ConfirmActionModal";
 import { PortfolioVersionHistoryPanel } from "./PortfolioVersionHistoryPanel";
 import {
   draftMetaFromDetail,
@@ -317,6 +318,7 @@ export default function PortfolioEditor({ portfolioData: prefetched }) {
   const [draftApprovalState, setDraftApprovalState] = useState(null);
   const [hasUnpublishedDraft, setHasUnpublishedDraft] = useState(false);
   const [publishing, setPublishing] = useState(false);
+  const [publishConfirmOpen, setPublishConfirmOpen] = useState(false);
   const [publishedBaseline, setPublishedBaseline] = useState(null);
   const [featureComponentsReady, setFeatureComponentsReady] = useState(false);
   const [featureComponentsPayload, setFeatureComponentsPayload] = useState(null);
@@ -911,11 +913,14 @@ export default function PortfolioEditor({ portfolioData: prefetched }) {
     }
   };
 
-  const handlePublish = async () => {
+  const handlePublish = () => {
     if (!portfolio?._id || !draftsEnabled) return;
-    if (!window.confirm("Publish your draft to the live site? Visitors will see these changes.")) {
-      return;
-    }
+    setPublishConfirmOpen(true);
+  };
+
+  const runPublish = async () => {
+    if (!portfolio?._id || !draftsEnabled) return;
+    setPublishConfirmOpen(false);
     setPublishing(true);
     try {
       await saveCurrentChangesIfNeeded();
@@ -1173,6 +1178,15 @@ export default function PortfolioEditor({ portfolioData: prefetched }) {
     <PortfolioEditorContext.Provider value={{ portfolioId: portfolio._id }}>
     <div className="min-h-screen bg-gray-100 dark:bg-neutral-950">
       <div className="sticky top-0 z-40 bg-white dark:bg-neutral-900 border-b border-gray-200 dark:border-neutral-700 shadow-sm">
+        {publishConfirmOpen ? (
+          <ConfirmActionModal
+            title="Publish draft?"
+            body="Publish your draft to the live site? Visitors will see these changes."
+            confirmLabel="Publish"
+            onConfirm={runPublish}
+            onClose={() => setPublishConfirmOpen(false)}
+          />
+        ) : null}
         <PortfolioDraftBanner
           portfolioId={portfolio._id}
           draftsEnabled={draftsEnabled}
