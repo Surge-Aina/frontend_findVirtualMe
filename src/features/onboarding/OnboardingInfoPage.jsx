@@ -49,9 +49,10 @@ export default function OnboardingInfoPage() {
             <strong>Industry:</strong> {labelForIndustry(user.industry)}
           </p>
         ) : null}
-        {labelForExperience(user.experienceLevel) ? (
+        {labelForExperience(user.experience ?? user.experienceLevel) ? (
           <p className="mb-2">
-            <strong>Experience:</strong> {labelForExperience(user.experienceLevel)}
+            <strong>Experience:</strong>{" "}
+            {labelForExperience(user.experience ?? user.experienceLevel)}
           </p>
         ) : null}
         {user.skills && user.skills.length > 0 && (
