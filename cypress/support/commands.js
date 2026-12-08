@@ -157,6 +157,20 @@ Cypress.Commands.add("ensurePMPortfolio", () => {
     });
 });
 
+/** Open navbar login modal (single shell). */
+Cypress.Commands.add("openNavbarAuthModal", () => {
+  cy.get('[data-testid="open-auth-modal"]', { timeout: 20000 })
+    .should("be.visible")
+    .click({ force: true });
+  cy.get('[data-testid="navbar-auth-modal"]', { timeout: 20000 }).should("exist");
+});
+
+/** Switch navbar auth modal from login to embedded sign-up form. */
+Cypress.Commands.add("navbarSwitchToSignUp", () => {
+  cy.contains("button", /don't have an account\? sign up/i).click();
+  cy.contains("h2", "Sign Up").should("be.visible");
+});
+
 Cypress.Commands.add("clearAllProjects", () => {
   cy.get("body").then(($body) => {
     if ($body.find('[data-testid="edit-project-btn"]').length > 0) {

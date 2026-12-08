@@ -81,8 +81,8 @@ describe("FE-E2E-HM-AUTH-1 — Handyman Studio auth", () => {
     }).as("getMe");
 
     cy.visit("/");
-    cy.contains("button", /log in\s*\/\s*sign up/i).click();
-    cy.contains("button", /^sign up$/i).click();
+    cy.openNavbarAuthModal();
+    cy.navbarSwitchToSignUp();
 
     cy.get("[data-cy=goal-card-find-job]").click();
     cy.get("[data-cy=industry-other]").click();
@@ -154,7 +154,7 @@ describe("FE-E2E-HM-AUTH-1 — Handyman Studio auth", () => {
     }).as("getPublicList");
 
     cy.visit("/");
-    cy.contains("button", /log in\s*\/\s*sign up/i).click();
+    cy.openNavbarAuthModal();
     fillLoginForm(user.email, user.password);
     cy.contains("button", /^sign in$/i).click();
 

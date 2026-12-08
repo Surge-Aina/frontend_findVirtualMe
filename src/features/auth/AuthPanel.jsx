@@ -45,7 +45,7 @@ export default function AuthPanel({ onClose, showOnboardingLink = true }) {
       <form onSubmit={handleSubmit} className="flex flex-col gap-6">
         <div className="relative">
           <label
-            htmlFor="auth-panel-email"
+            htmlFor="email"
             className={`absolute left-4 text-sm transition-all duration-300 ${
               focusedField === "email" || form.email
                 ? "transform -translate-y-5 text-blue-600 dark:text-blue-400 text-xs"
@@ -55,7 +55,7 @@ export default function AuthPanel({ onClose, showOnboardingLink = true }) {
             Email
           </label>
           <input
-            id="auth-panel-email"
+            id="email"
             name="email"
             type="email"
             value={form.email}
@@ -69,7 +69,7 @@ export default function AuthPanel({ onClose, showOnboardingLink = true }) {
         </div>
         <div className="relative">
           <label
-            htmlFor="auth-panel-password"
+            htmlFor="password"
             className={`absolute left-4 text-sm transition-all duration-300 ${
               focusedField === "password" || form.password
                 ? "transform -translate-y-5 text-blue-600 dark:text-blue-400 text-xs"
@@ -79,7 +79,7 @@ export default function AuthPanel({ onClose, showOnboardingLink = true }) {
             Password
           </label>
           <input
-            id="auth-panel-password"
+            id="password"
             name="password"
             type="password"
             value={form.password}

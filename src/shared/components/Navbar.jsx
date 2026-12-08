@@ -140,6 +140,7 @@ export default function Navbar() {
                 </button>
                 {showAuth && (
                   <div
+                    data-testid="backdrop"
                     className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 dark:bg-black/60 min-h-screen"
                     style={{ backdropFilter: "blur(2px)" }}
                     onClick={() => setShowAuth(false)}

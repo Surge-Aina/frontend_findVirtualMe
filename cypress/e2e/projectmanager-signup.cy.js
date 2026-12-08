@@ -88,12 +88,7 @@ describe("Project Manager - Full Sign Up + Onboarding", () => {
       },
     }).as("getMe");
 
-    // Open modal
-    cy.contains("Log in / Sign up").click({ force: true });
-
-    // Go to onboarding
-    cy.contains("button", "Sign Up").scrollIntoView().click({ force: true });
-
+    cy.visit("/onboarding");
     cy.url().should("include", "/onboarding");
 
     // Step 1 - Goal

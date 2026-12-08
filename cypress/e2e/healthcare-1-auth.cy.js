@@ -45,8 +45,8 @@ const stubAuth = () => {
 
 const openSignup = () => {
   cy.visit("/");
-  cy.contains("button", /log in\s*\/\s*sign up/i, { timeout: 20000 }).should("be.visible").click();
-  cy.contains("button", /^sign up$/i, { timeout: 20000 }).click();
+  cy.openNavbarAuthModal();
+  cy.navbarSwitchToSignUp();
   cy.location("pathname", { timeout: 20000 }).should("eq", "/onboarding");
 };
 
@@ -140,7 +140,7 @@ describe("FE-E2E-HC-AUTH-1 — Healthcare Portfolio auth", () => {
     });
 
     cy.contains("button", /^logout$/i, { timeout: 20000 }).should("be.visible").click();
-    cy.contains("button", /log in\s*\/\s*sign up/i, { timeout: 20000 }).should("be.visible").click();
+    cy.openNavbarAuthModal();
 
     cy.get("#email").type(user.email);
     cy.get("#password").type(SYNTHETIC_PASSWORD, { log: false });

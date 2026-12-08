@@ -59,7 +59,7 @@ const resetSession = () => {
 };
 
 const loginViaModal = (email) => {
-  cy.contains("button, a", /log in.*sign up/i, { timeout: 20000 }).should("exist").click({ force: true });
+  cy.openNavbarAuthModal();
 
   cy.get('input#email, input[name="email"]').first().should("exist").clear().type(email);
 
@@ -86,11 +86,7 @@ const signupVendor = () => {
     },
   }).as("signup");
 
-  cy.visit("/");
-
-  cy.contains("button, a", /log in.*sign up/i, { timeout: 20000 }).should("exist").click({ force: true });
-
-  cy.contains("button, a", /^sign up$/i, { timeout: 20000 }).click();
+  cy.visit("/onboarding");
   cy.location("pathname", { timeout: 20000 }).should("eq", "/onboarding");
 
   cy.contains(/what's your main goal\?/i, { timeout: 20000 }).should("be.visible");
