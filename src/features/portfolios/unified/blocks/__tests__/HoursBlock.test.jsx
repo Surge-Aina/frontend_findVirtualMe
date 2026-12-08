@@ -16,4 +16,13 @@ describe("HoursBlock", () => {
     expect(screen.getByText("Weekdays")).toBeInTheDocument();
     expect(screen.getByText("9:00–17:00")).toBeInTheDocument();
   });
+
+  it("uses weekdaysLabel when provided", () => {
+    render(
+      <HoursBlock template="agent" weekdaysLabel="Tue–Sun" weekdays="9am – 7pm" />
+    );
+    expect(screen.getByText("Tue–Sun")).toBeInTheDocument();
+    expect(screen.queryByText("Weekdays")).toBeNull();
+    expect(screen.getByText("9am – 7pm")).toBeInTheDocument();
+  });
 });

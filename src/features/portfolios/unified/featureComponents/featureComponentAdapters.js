@@ -34,6 +34,7 @@ function scheduleEntryLabel(entry) {
   if (day.startsWith("sat")) return "saturday";
   if (day.startsWith("sun")) return "sunday";
   if (["monday", "tuesday", "wednesday", "thursday", "friday"].includes(day)) return "weekdays";
+  if (/(mon|tue|wed|thu|fri|sat|sun)/.test(day)) return "weekdays";
   return null;
 }
 
@@ -287,7 +288,7 @@ function hoursSectionToPuck(sectionData = {}) {
   const schedule = [];
   if (sectionData.weekdays) {
     schedule.push({
-      day: "Weekdays",
+      day: sectionData.weekdaysLabel?.trim() || "Weekdays",
       open: sectionData.weekdays,
       close: "",
       closed: false,
@@ -326,15 +327,23 @@ function hoursPuckToSection(puckProps = {}, existing = {}) {
   };
 
   const buckets = { weekdays: "", saturday: "", sunday: "" };
+  let weekdaysLabel = existing.weekdaysLabel || "";
   for (const entry of puckProps.schedule || []) {
     const bucket = scheduleEntryLabel(entry);
     if (!bucket) continue;
     const formatted = formatScheduleSlot(entry);
     if (!formatted) continue;
-    if (bucket === "weekdays") buckets.weekdays = formatted;
-    else buckets[bucket] = formatted;
+    if (bucket === "weekdays") {
+      buckets.weekdays = formatted;
+      const dayLabel = String(entry?.day || "").trim();
+      if (dayLabel && dayLabel.toLowerCase() !== "weekdays") {
+        weekdaysLabel = dayLabel;
+      }
+    } else buckets[bucket] = formatted;
   }
 
+  if (weekdaysLabel) next.weekdaysLabel = weekdaysLabel;
+  else delete next.weekdaysLabel;
   if (buckets.weekdays) next.weekdays = buckets.weekdays;
   if (buckets.saturday) next.saturday = buckets.saturday;
   if (buckets.sunday) next.sunday = buckets.sunday;

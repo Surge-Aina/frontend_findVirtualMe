@@ -184,6 +184,23 @@ describe("HeroEditor", () => {
     expect(screen.getByText(/hero buttons/i)).toBeInTheDocument();
     expect(screen.getByDisplayValue("N")).toBeInTheDocument();
   });
+
+  it("shows agent hero name and bio from stored title and description", () => {
+    render(
+      <PortfolioEditorContext.Provider value={{ portfolioId: "p1" }}>
+        <HeroEditor
+          template="agent"
+          data={{ title: "Crumb Bakery", description: "Wood-fired sourdough and celebration cakes." }}
+          onChange={jest.fn()}
+          portfolioSections={[]}
+        />
+      </PortfolioEditorContext.Provider>
+    );
+    expect(screen.getAllByDisplayValue("Crumb Bakery").length).toBeGreaterThan(0);
+    expect(
+      screen.getByDisplayValue("Wood-fired sourdough and celebration cakes.")
+    ).toBeInTheDocument();
+  });
 });
 
 describe("ContactEditor", () => {

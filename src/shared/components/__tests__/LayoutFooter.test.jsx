@@ -3,6 +3,7 @@
     import { MemoryRouter } from "react-router-dom";
     import Layout from "@/shared/components/Layout";
     import Footer from "@/shared/components/Footer";
+    import { AuthContext } from "@/shared/context/AuthContext";
 
     // ✅ Mock Navbar so Layout tests don't pull in full Navbar logic
     jest.mock("@/shared/components/Navbar", () => () => (
@@ -19,18 +20,20 @@
     };
     });
 
-    const renderWithRoute = (initialEntry, state) => {
+    const renderWithRoute = (initialEntry, state, authValue = { loading: false }) => {
     const entry =
         typeof initialEntry === "string"
         ? { pathname: initialEntry, state }
         : initialEntry;
 
     return render(
+        <AuthContext.Provider value={authValue}>
         <MemoryRouter initialEntries={[entry]}>
         <Layout>
             <div>Child content</div>
         </Layout>
         </MemoryRouter>
+        </AuthContext.Provider>
     );
     };
 
@@ -72,6 +75,13 @@
 
         const main = container.querySelector("main");
         expect(main.className).toContain("pt-20");
+    });
+
+    test("still renders page content while auth hydrates", () => {
+        renderWithRoute("/dashboard", undefined, { loading: true });
+
+        expect(screen.getByTestId("navbar")).toBeInTheDocument();
+        expect(screen.getByText("Child content")).toBeInTheDocument();
     });
     });
 

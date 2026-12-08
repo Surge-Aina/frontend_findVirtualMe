@@ -8,6 +8,10 @@ import {
   editorInputClass,
   editorSelectClass,
 } from "./portfolioEditorFieldClasses";
+import {
+  heroEditorApplyChange,
+  heroEditorDisplayFields,
+} from "./heroEditorFieldBridge";
 
 export * from "./portfolioEditorFieldClasses";
 
@@ -270,7 +274,11 @@ export function FieldEditor({ label, value, onChange, type = "text", rows, place
 }
 
 export function HeroEditor({ data, onChange, template, portfolioSections }) {
-  const set = (key, val) => onChange({ ...data, [key]: val });
+  const display = useMemo(
+    () => heroEditorDisplayFields(data, template, portfolioSections),
+    [data, template, portfolioSections]
+  );
+  const set = (key, val) => onChange(heroEditorApplyChange(data, key, val, template));
 
   const sectionTypesOnPage = useMemo(() => {
     const out = [];
@@ -340,9 +348,9 @@ export function HeroEditor({ data, onChange, template, portfolioSections }) {
 
   return (
     <div className="space-y-4">
-      <FieldEditor label="Name" value={data.name} onChange={(v) => set("name", v)} />
-      <FieldEditor label="Title" value={data.title} onChange={(v) => set("title", v)} />
-      <FieldEditor label="Bio" value={data.bio} onChange={(v) => set("bio", v)} type="textarea" />
+      <FieldEditor label="Name" value={display.name} onChange={(v) => set("name", v)} />
+      <FieldEditor label="Title" value={display.title} onChange={(v) => set("title", v)} />
+      <FieldEditor label="Bio" value={display.bio} onChange={(v) => set("bio", v)} type="textarea" />
       <ImageFieldEditor label="Profile Image URL" value={data.profileImage} onChange={(v) => set("profileImage", v)} />
       {template === "agent" && (
         <>

@@ -2,7 +2,7 @@ import { FaClock } from "react-icons/fa";
 
 export default function HoursBlock({ template, ...data }) {
   const entries = [
-    { label: "Weekdays", value: data.weekdays },
+    { label: data.weekdaysLabel?.trim() || "Weekdays", value: data.weekdays },
     { label: "Saturday", value: data.saturday },
     { label: "Sunday", value: data.sunday },
   ].filter((e) => e.value);
