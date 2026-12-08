@@ -30,6 +30,17 @@ describe("heroEditorFieldBridge", () => {
     expect(next.description).toBe("Updated blurb.");
   });
 
+  it("mirrors hero title when name was unset and the user types a new name", () => {
+    const next = heroEditorApplyChange(
+      { title: "Demo Crumb Bakery" },
+      "name",
+      "Demo Crumb Bakery two",
+      "agent"
+    );
+    expect(next.name).toBe("Demo Crumb Bakery two");
+    expect(next.title).toBe("Demo Crumb Bakery two");
+  });
+
   it("does not overwrite a distinct hero title when editing name", () => {
     const next = heroEditorApplyChange(
       { title: "Artisan cakes and pastries in Pune", name: "" },
