@@ -226,6 +226,9 @@ describe("HeroEditor", () => {
     expect(nameInput).toBeTruthy();
     await user.type(nameInput, " two");
     expect(nameInput).toHaveValue("Demo Crumb Bakery two");
+    expect(screen.getByText("Title").closest("div")?.querySelector("input")).toHaveValue(
+      "Demo Crumb Bakery two"
+    );
 
     const bioInput = screen.getByDisplayValue("Tagline only");
     await user.clear(bioInput);

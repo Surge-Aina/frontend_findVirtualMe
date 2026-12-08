@@ -57,7 +57,12 @@ export function heroEditorApplyChange(data = {}, key, value, template) {
     if (key === "name") {
       const priorTitle = trimValue(data.title);
       const priorName = trimValue(data.name);
-      if (!priorTitle || priorTitle === priorName) {
+      const nameUnset = data.name === undefined || data.name === null;
+      const titleLinkedToName =
+        nameUnset ||
+        (!priorName && !priorTitle) ||
+        priorTitle === priorName;
+      if (titleLinkedToName) {
         next.title = value;
       }
     }
