@@ -1,0 +1,31 @@
+import { sectionDataToPuckProps } from "./featureComponentAdapters";
+
+export function buildPuckSectionEditorData(section, puckType, template) {
+  return {
+    content: [
+      {
+        type: puckType,
+        props: {
+          id: section._id,
+          ...sectionDataToPuckProps(puckType, section.data || {}, template),
+        },
+      },
+    ],
+    root: { props: {} },
+    zones: {},
+  };
+}
+
+/**
+ * Sync from parent only after parent data matches the last payload we emitted
+ * (or before any local edit). Prevents controlled Puck data from snapping back
+ * during array reorders before debounced persist.
+ */
+export function shouldSyncPuckSectionEditorData(incomingSignature, lastEmittedSignature) {
+  if (!lastEmittedSignature) return true;
+  return incomingSignature === lastEmittedSignature;
+}
+
+export function puckSectionEditorSignature(section, puckType, template) {
+  return JSON.stringify(buildPuckSectionEditorData(section, puckType, template));
+}

@@ -1,11 +1,13 @@
-import { useCallback, useEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Puck } from "@puckeditor/core";
 import "@puckeditor/core/puck.css";
 import { puckTypeForBlockType } from "./puckBlockTypeMap";
+import { puckPropsToSectionData } from "./featureComponentAdapters";
 import {
-  puckPropsToSectionData,
-  sectionDataToPuckProps,
-} from "./featureComponentAdapters";
+  buildPuckSectionEditorData,
+  puckSectionEditorSignature,
+  shouldSyncPuckSectionEditorData,
+} from "./puckSectionEditorData";
 
 const PERSIST_DEBOUNCE_MS = 450;
 
@@ -23,22 +25,25 @@ export function PuckFeatureSectionEditor({
   const timerRef = useRef(null);
   const lastEmittedRef = useRef("");
 
-  const data = useMemo(
-    () => ({
-      content: [
-        {
-          type: puckType,
-          props: {
-            id: section._id,
-            ...sectionDataToPuckProps(puckType, section.data || {}, template),
-          },
-        },
-      ],
-      root: { props: {} },
-      zones: {},
-    }),
-    [section._id, section.data, puckType, template]
+  const incomingSignature = useMemo(
+    () => (puckType ? puckSectionEditorSignature(section, puckType, template) : ""),
+    [section, puckType, template]
   );
+
+  const [editorData, setEditorData] = useState(() =>
+    puckType ? buildPuckSectionEditorData(section, puckType, template) : null
+  );
+
+  useEffect(() => {
+    lastEmittedRef.current = "";
+  }, [section._id]);
+
+  useEffect(() => {
+    if (!puckType) return;
+    if (shouldSyncPuckSectionEditorData(incomingSignature, lastEmittedRef.current)) {
+      setEditorData(buildPuckSectionEditorData(section, puckType, template));
+    }
+  }, [incomingSignature, puckType, section, template]);
 
   useEffect(
     () => () => {
@@ -50,9 +55,13 @@ export function PuckFeatureSectionEditor({
   const schedulePersist = useCallback(
     (nextProps) => {
       const payload = puckPropsToSectionData(puckType, nextProps, template, section.data || {});
-      const signature = JSON.stringify(payload);
-      if (signature === lastEmittedRef.current) return;
-      lastEmittedRef.current = signature;
+      const emittedSignature = puckSectionEditorSignature(
+        { ...section, data: payload },
+        puckType,
+        template
+      );
+      if (emittedSignature === lastEmittedRef.current) return;
+      lastEmittedRef.current = emittedSignature;
       if (timerRef.current) clearTimeout(timerRef.current);
       timerRef.current = setTimeout(() => {
         if (!persistDisabled) {
@@ -67,18 +76,19 @@ export function PuckFeatureSectionEditor({
     (nextData) => {
       const item = nextData?.content?.[0];
       if (!item?.props) return;
+      setEditorData(nextData);
       schedulePersist(item.props);
     },
     [schedulePersist]
   );
 
-  if (!puckType || !puckConfig) return null;
+  if (!puckType || !puckConfig || !editorData) return null;
 
   return (
     <div className="puck-feature-section-editor rounded-lg border border-gray-200 dark:border-neutral-700 overflow-hidden">
       <Puck
         config={puckConfig}
-        data={data}
+        data={editorData}
         onChange={handleChange}
         permissions={{ drag: false, insert: false, delete: false, duplicate: false }}
       >
