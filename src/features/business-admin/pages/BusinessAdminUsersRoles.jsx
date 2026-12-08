@@ -8,6 +8,7 @@ import { logApiError } from "@/shared/api/safeLog";
 import { canManageAccountMembers } from "../accountAccess";
 import InviteLinkPanel from "@/features/team/InviteLinkPanel";
 import { labelForAccountRole } from "../accountRoleLabels";
+import { resolveWorkspaceDisplayName } from "@/shared/utils/accountDisplayName";
 
 const ROLES = ["account_admin", "editor", "viewer"];
 
@@ -77,10 +78,11 @@ export default function BusinessAdminUsersRoles() {
         role: inviteRole,
       });
       setLastInvite(res.data?.invite || null);
+      const workspaceLabel = resolveWorkspaceDisplayName(activeAccount, user);
       toast.success(
         res.data?.invite?.emailSent
-          ? "Invitation saved and email sent"
-          : "Invitation saved — copy the link below"
+          ? `Invitation for ${workspaceLabel} saved and email sent`
+          : `Invitation for ${workspaceLabel} saved — copy the link below`
       );
       setInviteEmail("");
       await reloadMembers();
@@ -101,12 +103,14 @@ export default function BusinessAdminUsersRoles() {
     }
   };
 
-  const onRemove = async (membershipId) => {
+  const onRemove = async (member) => {
     if (!canManage) return;
+    const membershipId = member?.id;
+    const wasInvited = member?.status === "invited";
     try {
       await accountsApi.removeMember(activeAccountId, membershipId);
       await reloadMembers();
-      toast.success("Member removed");
+      toast.success(wasInvited ? "Invitation revoked" : "Member removed");
     } catch (error) {
       toast.error(error.response?.data?.error || "Could not remove member");
     }
@@ -193,7 +197,7 @@ export default function BusinessAdminUsersRoles() {
                     </select>
                     <button
                       type="button"
-                      onClick={() => onRemove(member.id)}
+                      onClick={() => onRemove(member)}
                       className="rounded-lg border border-slate-300 dark:border-neutral-600 px-3 py-2 text-sm text-slate-700 dark:text-neutral-200"
                     >
                       Remove

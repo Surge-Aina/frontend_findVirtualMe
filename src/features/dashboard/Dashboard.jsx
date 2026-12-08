@@ -8,6 +8,7 @@ import { portfolioApi } from "@/shared/api/portfolioApi.js";
 import { logApiError } from "@/shared/api/safeLog";
 import { isAccountTeamsEnabled } from "@/shared/config/accountTeams";
 import { AccountContext } from "@/shared/context/AccountContext";
+import ConfirmActionModal from "@/features/developer/ConfirmActionModal";
 
 function getPortfolioDisplayName(portfolio) {
   if (portfolio.portfolioType === "Healthcare") {
@@ -149,6 +150,7 @@ export default function Dashboard() {
   const [adminPortfolios, setAdminPortfolios] = useState([]);
   const [adminListPage, setAdminListPage] = useState(1);
   const [adminListMeta, setAdminListMeta] = useState({ total: 0, totalPages: 1 });
+  const [deleteConfirmPortfolio, setDeleteConfirmPortfolio] = useState(null);
 
   const isAdmin = user?.role === "admin";
   const isSuperAdmin = user?.role === "super_admin";
@@ -166,24 +168,35 @@ export default function Dashboard() {
 
   useEffect(() => {
     const load = async () => {
-      try {
-        const publicRes = await portfolioApi.listPublic();
-        setPublicPortfolios(Array.isArray(publicRes.data?.portfolios) ? publicRes.data.portfolios : []);
-      } catch (error) {
-        logApiError(error, "Error fetching public portfolios");
-        setPublicPortfolios([]);
+      const publicPromise = portfolioApi
+        .listPublic()
+        .then((publicRes) => {
+          setPublicPortfolios(
+            Array.isArray(publicRes.data?.portfolios) ? publicRes.data.portfolios : []
+          );
+        })
+        .catch((error) => {
+          logApiError(error, "Error fetching public portfolios");
+          setPublicPortfolios([]);
+        });
+
+      if (!user || !token) {
+        await publicPromise;
+        return;
       }
 
-      if (!user || !token) return;
+      const minePromise = portfolioApi
+        .getMine()
+        .then((mineRes) => {
+          setMyPortfolios(Array.isArray(mineRes.data?.portfolios) ? mineRes.data.portfolios : []);
+        })
+        .catch((error) => {
+          logApiError(error, "Error fetching my portfolios");
+          setMyPortfolios([]);
+          toast.error("Could not load your portfolios");
+        });
 
-      try {
-        const mineRes = await portfolioApi.getMine();
-        setMyPortfolios(Array.isArray(mineRes.data?.portfolios) ? mineRes.data.portfolios : []);
-      } catch (error) {
-        logApiError(error, "Error fetching my portfolios");
-        setMyPortfolios([]);
-        toast.error("Could not load your portfolios");
-      }
+      await Promise.all([publicPromise, minePromise]);
     };
 
     load();
@@ -345,6 +358,17 @@ export default function Dashboard() {
 
   return (
     <main className="min-h-screen bg-slate-50 dark:bg-neutral-950 pt-24 px-4">
+      {deleteConfirmPortfolio ? (
+        <ConfirmActionModal
+          title="Delete portfolio?"
+          body={`Delete "${getPortfolioDisplayName(deleteConfirmPortfolio)}"? This cannot be undone.`}
+          confirmLabel="Delete"
+          onConfirm={async () => {
+            await handleDeletePortfolio(deleteConfirmPortfolio._id);
+          }}
+          onClose={() => setDeleteConfirmPortfolio(null)}
+        />
+      ) : null}
       <div className="max-w-5xl mx-auto space-y-12">
         {user && (
           <section>
@@ -508,7 +532,7 @@ export default function Dashboard() {
                       type="button"
                       onClick={(event) => {
                         event.stopPropagation();
-                        handleDeletePortfolio(portfolio._id);
+                        setDeleteConfirmPortfolio(portfolio);
                       }}
                       className="px-4 py-2 rounded bg-gray-400 text-white hover:bg-red-500 transition-colors text-sm"
                     >

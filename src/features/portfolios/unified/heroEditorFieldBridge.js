@@ -3,6 +3,18 @@ function trimValue(value) {
   return String(value).trim();
 }
 
+/** Use the stored string as-is for controlled inputs; fall back only when unset. */
+function editorFieldValue(raw, ...fallbacks) {
+  if (raw !== undefined && raw !== null) {
+    return String(raw);
+  }
+  for (const candidate of fallbacks) {
+    const trimmed = trimValue(candidate);
+    if (trimmed) return trimmed;
+  }
+  return "";
+}
+
 export function summarySectionData(portfolioSections) {
   const section = (portfolioSections || []).find((entry) => entry?.type === "summary");
   return section?.data && typeof section.data === "object" ? section.data : {};
@@ -13,29 +25,29 @@ export function heroEditorDisplayFields(data = {}, template, portfolioSections =
   const summary = summarySectionData(portfolioSections);
   if (template === "agent") {
     return {
-      name:
-        trimValue(data.name) ||
-        trimValue(data.title) ||
-        trimValue(summary.name) ||
-        "",
-      title:
-        trimValue(data.title) ||
-        trimValue(data.name) ||
-        trimValue(summary.name) ||
-        "",
-      bio:
-        trimValue(data.bio) ||
-        trimValue(data.description) ||
-        trimValue(data.subtitle) ||
-        trimValue(summary.bio) ||
-        trimValue(summary.summary) ||
-        "",
+      name: editorFieldValue(
+        data.name,
+        data.title,
+        summary.name
+      ),
+      title: editorFieldValue(
+        data.title,
+        data.name,
+        summary.name
+      ),
+      bio: editorFieldValue(
+        data.bio,
+        data.description,
+        data.subtitle,
+        summary.bio,
+        summary.summary
+      ),
     };
   }
   return {
-    name: trimValue(data.name),
-    title: trimValue(data.title),
-    bio: trimValue(data.bio),
+    name: editorFieldValue(data.name),
+    title: editorFieldValue(data.title),
+    bio: editorFieldValue(data.bio),
   };
 }
 
@@ -44,13 +56,15 @@ export function heroEditorApplyChange(data = {}, key, value, template) {
   if (template === "agent") {
     if (key === "name") {
       const priorTitle = trimValue(data.title);
-      if (!priorTitle || priorTitle === trimValue(data.name)) {
+      const priorName = trimValue(data.name);
+      if (!priorTitle || priorTitle === priorName) {
         next.title = value;
       }
     }
     if (key === "bio") {
       const priorDescription = trimValue(data.description);
-      if (!priorDescription || priorDescription === trimValue(data.bio)) {
+      const priorBio = trimValue(data.bio);
+      if (!priorDescription || priorDescription === priorBio) {
         next.description = value;
       }
     }

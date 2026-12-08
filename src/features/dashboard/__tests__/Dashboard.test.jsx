@@ -281,6 +281,8 @@ describe("Dashboard", () => {
     renderDashboard({ ...authLoggedIn, refreshUser });
     await screen.findByText("Delete Me");
     fireEvent.click(screen.getByRole("button", { name: /^Delete$/i }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: /^Delete$/i }));
     await waitFor(() => {
       expect(portfolioApi.delete).toHaveBeenCalledWith("del1");
     });
@@ -349,6 +351,8 @@ describe("Dashboard", () => {
     renderDashboard();
     await screen.findByText("No Delete");
     fireEvent.click(screen.getByRole("button", { name: /^Delete$/i }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: /^Delete$/i }));
     await waitFor(() => {
       expect(toast.error).toHaveBeenCalledWith("Could not delete portfolio");
     });
