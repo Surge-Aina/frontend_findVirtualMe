@@ -145,6 +145,15 @@ describe("featureComponentAdapters", () => {
     expect(roundTrip.saturday).toBe("10-2");
   });
 
+  it("hours preserves custom day range labels through puck round trip", () => {
+    const legacy = { weekdaysLabel: "Tue–Sun", weekdays: "9am – 7pm" };
+    const puck = hoursSectionToPuck(legacy);
+    expect(puck.schedule[0].day).toBe("Tue–Sun");
+    const roundTrip = hoursPuckToSection(puck, legacy);
+    expect(roundTrip.weekdaysLabel).toBe("Tue–Sun");
+    expect(roundTrip.weekdays).toBe("9am – 7pm");
+  });
+
   it("contact maps headline to title and preserves email", () => {
     const legacy = { email: "team@example.com", submitText: "Go" };
     const puck = contactSectionToPuck(legacy);

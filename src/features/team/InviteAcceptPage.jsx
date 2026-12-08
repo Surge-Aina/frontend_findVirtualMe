@@ -9,6 +9,7 @@ import {
   findNewAccountId,
   hasAccountMembership,
   listAccountIds,
+  resolveJoinedWorkspaceLabel,
 } from "./inviteAcceptFlow";
 
 export default function InviteAcceptPage() {
@@ -66,7 +67,11 @@ export default function InviteAcceptPage() {
             return { ok: false, message: "Could not verify workspace membership" };
           }
         }
-        toast.success(`You joined ${res.data?.accountName || "the workspace"}`);
+        const joinedLabel =
+          (await resolveJoinedWorkspaceLabel(accountId, user)) ||
+          res.data?.accountName ||
+          "the workspace";
+        toast.success(`You joined ${joinedLabel}`);
         return { ok: true };
       } catch (error) {
         logApiError(error, "Accept invite failed");

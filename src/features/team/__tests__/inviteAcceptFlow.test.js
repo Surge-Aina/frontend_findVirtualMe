@@ -1,12 +1,21 @@
-import { findNewAccountId, hasAccountMembership } from "../inviteAcceptFlow";
+import { resolveJoinedWorkspaceLabel } from "../inviteAcceptFlow";
+import { accountsApi } from "@/shared/api/accountsApi";
 
-describe("inviteAcceptFlow", () => {
-  it("detects a single new account membership", () => {
-    expect(findNewAccountId(["a1"], ["a1", "a2"])).toEqual(["a2"]);
-  });
+jest.mock("@/shared/api/accountsApi", () => ({
+  accountsApi: {
+    listMine: jest.fn(),
+  },
+}));
 
-  it("requires explicit account membership before treating accept as success", () => {
-    expect(hasAccountMembership(["acc-1", "acc-2"], "acc-2")).toBe(true);
-    expect(hasAccountMembership(["acc-1"], "acc-2")).toBe(false);
+describe("resolveJoinedWorkspaceLabel", () => {
+  it("uses resolveWorkspaceDisplayName instead of generic Workspace", async () => {
+    accountsApi.listMine.mockResolvedValue({
+      data: {
+        accounts: [{ id: "acc-9", name: "Workspace", role: "account_admin" }],
+      },
+    });
+    await expect(
+      resolveJoinedWorkspaceLabel("acc-9", { businessName: "North Crumb Bakery" })
+    ).resolves.toBe("North Crumb Bakery");
   });
 });

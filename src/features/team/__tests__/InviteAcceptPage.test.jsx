@@ -7,6 +7,7 @@ import { AccountContext } from "@/shared/context/AccountContext";
 import { accountsApi } from "@/shared/api/accountsApi";
 
 const mockNavigate = jest.fn();
+const mockToastSuccess = jest.fn();
 
 jest.mock("react-router-dom", () => ({
   ...jest.requireActual("react-router-dom"),
@@ -22,12 +23,13 @@ jest.mock("@/shared/api/accountsApi", () => ({
 }));
 
 jest.mock("react-toastify", () => ({
-  toast: { success: jest.fn(), error: jest.fn() },
+  toast: { success: (...args) => mockToastSuccess(...args), error: jest.fn() },
 }));
 
 describe("InviteAcceptPage", () => {
   beforeEach(() => {
     mockNavigate.mockClear();
+    mockToastSuccess.mockClear();
     accountsApi.acceptInvite.mockReset();
     accountsApi.listMine.mockReset();
   });
@@ -59,6 +61,44 @@ describe("InviteAcceptPage", () => {
     });
     await waitFor(() => {
       expect(mockNavigate).not.toHaveBeenCalledWith("/dashboard", { replace: true });
+    });
+  });
+
+  it("toast uses resolved workspace label after accept", async () => {
+    accountsApi.listMine
+      .mockResolvedValueOnce({ data: { accounts: [{ id: "acc-1" }] } })
+      .mockResolvedValueOnce({
+        data: {
+          accounts: [{ id: "acc-1", name: "Workspace", role: "account_admin" }],
+        },
+      })
+      .mockResolvedValueOnce({
+        data: {
+          accounts: [{ id: "acc-1", name: "Workspace", role: "account_admin" }],
+        },
+      });
+    accountsApi.acceptInvite.mockResolvedValue({
+      data: { accountId: "acc-1", accountName: "Workspace" },
+    });
+
+    render(
+      <AuthContext.Provider
+        value={{
+          token: "t",
+          user: { _id: "u1", email: "u@test.com", businessName: "Harbor Studio" },
+          loading: false,
+        }}
+      >
+        <AccountContext.Provider value={{ refreshAccounts: jest.fn() }}>
+          <MemoryRouter>
+            <InviteAcceptPage />
+          </MemoryRouter>
+        </AccountContext.Provider>
+      </AuthContext.Provider>
+    );
+
+    await waitFor(() => {
+      expect(mockToastSuccess).toHaveBeenCalledWith("You joined Harbor Studio");
     });
   });
 });
