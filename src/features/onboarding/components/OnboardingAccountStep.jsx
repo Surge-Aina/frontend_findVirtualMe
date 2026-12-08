@@ -45,14 +45,14 @@ export default function OnboardingAccountStep({ formId = "onboarding-account-for
       </div>
       <form id={formId} onSubmit={handleSubmit} className="space-y-5">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <motionField
+          <MotionField
             id="account-firstName"
             label="First name"
             value={form.firstName}
             error={errors.firstName}
             onChange={(v) => handleChange("firstName", v)}
           />
-          <motionField
+          <MotionField
             id="account-lastName"
             label="Last name"
             value={form.lastName}
@@ -60,7 +60,7 @@ export default function OnboardingAccountStep({ formId = "onboarding-account-for
             onChange={(v) => handleChange("lastName", v)}
           />
         </div>
-        <motionField
+        <MotionField
           id="account-email"
           label="Email"
           type="email"
@@ -68,7 +68,7 @@ export default function OnboardingAccountStep({ formId = "onboarding-account-for
           error={errors.email}
           onChange={(v) => handleChange("email", v)}
         />
-        <motionField
+        <MotionField
           id="account-password"
           label="Password"
           type="password"
@@ -81,7 +81,7 @@ export default function OnboardingAccountStep({ formId = "onboarding-account-for
   );
 }
 
-function motionField({ id, label, type = "text", value, error, onChange }) {
+function MotionField({ id, label, type = "text", value, error, onChange }) {
   return (
     <div>
       <label htmlFor={id} className="block mb-1 font-medium text-gray-700">
