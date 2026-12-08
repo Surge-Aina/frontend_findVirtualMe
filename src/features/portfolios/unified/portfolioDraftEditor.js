@@ -86,8 +86,7 @@ export function draftMetaFromDetail({ published, draft, hasDraft }) {
   const source = draft.source || "owner";
   const approvalState = draft.approvalState || null;
   const differsFromPublished = published ? !draftContentEquals(published, draft) : true;
-  const hasUnpublishedDraft =
-    approvalState !== "approved" || differsFromPublished;
+  const hasUnpublishedDraft = published ? differsFromPublished : true;
 
   return {
     hasUnpublishedDraft,

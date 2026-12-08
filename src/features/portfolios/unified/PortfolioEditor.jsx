@@ -329,7 +329,9 @@ export default function PortfolioEditor({ portfolioData: prefetched }) {
     const working = workingPortfolioFromDraftDetail(detail);
     if (!working) return false;
     setPortfolio(working);
-    setOriginalPortfolio(clonePortfolio(working));
+    setOriginalPortfolio(
+      detail.published ? clonePortfolio(detail.published) : clonePortfolio(working)
+    );
     setPublishedBaseline(detail.published ? clonePortfolio(detail.published) : null);
     const meta = draftMetaFromDetail({
       published: detail.published,

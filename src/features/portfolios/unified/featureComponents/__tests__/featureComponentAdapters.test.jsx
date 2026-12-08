@@ -98,17 +98,29 @@ describe("featureComponentAdapters", () => {
     expect(screen.getByText("Sam")).toBeInTheDocument();
   });
 
-  it("services maps sectionTitle ↔ title", () => {
+  it("services maps sectionTitle ↔ title and checklist bullets", () => {
     const legacy = {
       sectionTitle: "What we offer",
-      items: [{ title: "Design", description: "UI work" }],
+      items: [
+        {
+          title: "Design",
+          description: "UI work",
+          features: ["Custom orders", "Corporate trays"],
+        },
+      ],
     };
     const puck = servicesSectionToPuck(legacy);
     const section = servicesPuckToSection(puck, legacy);
+    expect(puck.items[0].features).toEqual([
+      { text: "Custom orders" },
+      { text: "Corporate trays" },
+    ]);
+    expect(section.items[0].features).toEqual(["Custom orders", "Corporate trays"]);
 
-    render(<ServicesBlock template="handyman" {...section} />);
+    render(<ServicesBlock template="agent" {...section} editorPreview />);
     expect(screen.getByText("What we offer")).toBeInTheDocument();
     expect(screen.getByText("Design")).toBeInTheDocument();
+    expect(screen.getByText("Custom orders")).toBeInTheDocument();
   });
 
   it("hours maps schedule to weekdays strings", () => {
