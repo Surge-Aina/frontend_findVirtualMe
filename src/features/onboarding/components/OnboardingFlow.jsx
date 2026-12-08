@@ -348,8 +348,9 @@ export default function OnboardingFlow() {
           onBack={goBack}
           primaryLabel="Continue"
           primaryType="button"
+          primaryDataCy="skills-continue"
           onPrimaryClick={() => {
-            document.querySelector("[data-cy=skills-continue]")?.click();
+            document.querySelector("[data-cy=skills-continue-hidden]")?.click();
           }}
         />
       ) : null}

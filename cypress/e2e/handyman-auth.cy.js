@@ -86,12 +86,8 @@ describe("FE-E2E-HM-AUTH-1 — Handyman Studio auth", () => {
     cy.get("[data-cy=goal-card-find-job]").click();
     cy.get("[data-cy=industry-other]").click();
     cy.contains("button", "Customer Service").click();
-    cy.get("[data-cy=skills-continue]").click();
+    cy.clickOnboardingSkillsContinue();
 
-    cy.get("#firstName").type(user.firstName);
-    cy.get("#lastName").type(user.lastName);
-    cy.get("#email").clear().type(user.email);
-    cy.get("#password").type(user.password, { log: false });
     cy.get("#username").type(user.username);
 
     cy.clock();

@@ -17,7 +17,7 @@
     });
 
     // Mock Auth and SignUp so we don't pull in their full logic
-    jest.mock("@/features/auth/AuthPanel", () => (props) => (
+    jest.mock("@/features/auth/AuthPanel", () => () => (
     <div data-testid="auth-modal">
         Auth Component
     </div>

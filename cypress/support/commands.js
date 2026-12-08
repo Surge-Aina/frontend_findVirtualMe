@@ -184,6 +184,14 @@ Cypress.Commands.add("clickCompleteOnboardingSetup", () => {
   cy.contains("button", /complete setup/i).click({ force: true });
 });
 
+Cypress.Commands.add("clickOnboardingSkillsContinue", () => {
+  cy.hideCookieSettingsFab();
+  cy.get('[data-cy="skills-continue"]', { timeout: 20000 })
+    .should("be.visible")
+    .click({ force: true });
+  cy.get("[data-cy=step-userInfo]", { timeout: 20000 }).should("exist");
+});
+
 Cypress.Commands.add("completeOnboardingAccountStep", (user = {}) => {
   const firstName = user.firstName || "Cypress";
   const lastName = user.lastName || "User";

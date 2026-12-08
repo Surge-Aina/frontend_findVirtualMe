@@ -203,12 +203,12 @@ export default function SkillsSelection({
       ) : (
         <button
           type="button"
-          data-cy="skills-continue"
+          data-cy="skills-continue-hidden"
           onClick={handleContinue}
           disabled={selectedSkills.length === 0}
           className="sr-only"
-          tabIndex={-1}
           aria-hidden="true"
+          tabIndex={-1}
         >
           Continue
         </button>

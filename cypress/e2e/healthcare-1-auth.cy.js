@@ -82,13 +82,15 @@ describe("FE-E2E-HC-AUTH-1 — Healthcare Portfolio auth", () => {
     openSignup();
 
     cy.get("[data-cy=goal-card-grow-business]").click();
-    cy.contains(/tell us about yourself/i, { timeout: 20000 }).should("be.visible");
+    cy.get("[data-cy=industry-other]").click();
+    cy.get("[data-cy=skill-customer-service]").click();
+    cy.clickOnboardingSkillsContinue();
 
-    cy.get("#firstName").type(user.firstName);
-    cy.get("#lastName").type(user.lastName);
-    cy.get("#email").type(user.email);
-    cy.get("#password").type(SYNTHETIC_PASSWORD, { log: false });
+    cy.contains(/tell us about your business/i, { timeout: 20000 }).should("be.visible");
+    cy.get("#businessName").type("Cypress Practice");
     cy.get("#username").type(user.username);
+    cy.get("#phone").type("(555) 010-0200");
+    cy.get("#location").type("Cypress, CA");
     cy.clickCompleteOnboardingSetup();
 
     cy.wait("@signup").its("response.statusCode").should("eq", 201);
@@ -174,13 +176,15 @@ describe("FE-E2E-HC-AUTH-1 — Healthcare Portfolio auth", () => {
 
     openSignup();
     cy.get("[data-cy=goal-card-grow-business]").click();
-    cy.contains(/tell us about yourself/i, { timeout: 20000 }).should("be.visible");
+    cy.get("[data-cy=industry-other]").click();
+    cy.get("[data-cy=skill-customer-service]").click();
+    cy.clickOnboardingSkillsContinue();
 
-    cy.get("#firstName").type(user.firstName);
-    cy.get("#lastName").type(user.lastName);
-    cy.get("#email").type(user.email);
-    cy.get("#password").type(SYNTHETIC_PASSWORD, { log: false });
+    cy.contains(/tell us about your business/i, { timeout: 20000 }).should("be.visible");
+    cy.get("#businessName").type("Cypress Practice");
     cy.get("#username").type(user.username);
+    cy.get("#phone").type("(555) 010-0200");
+    cy.get("#location").type("Cypress, CA");
     cy.clickCompleteOnboardingSetup();
 
     cy.contains(/could not finish account setup/i, { timeout: 20000 }).should("be.visible");

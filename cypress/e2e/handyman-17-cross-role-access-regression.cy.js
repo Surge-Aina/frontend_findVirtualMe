@@ -103,13 +103,9 @@ const signupVendor = () => {
 
   cy.contains(/what are your skills\?/i, { timeout: 20000 }).should("be.visible");
   cy.contains(/^customer service$/i).click();
-  cy.contains("button", /^continue$/i).click();
+  cy.clickOnboardingSkillsContinue();
 
   cy.contains(/tell us about yourself/i, { timeout: 20000 }).should("be.visible");
-  cy.get("#firstName").type(vendorUser.firstName);
-  cy.get("#lastName").type(vendorUser.lastName);
-  cy.get("#email").type(vendorUser.email);
-  cy.get("#password").type(SYNTHETIC_PASSWORD, { log: false });
   cy.get("#username").type(vendorUser.username);
 
   cy.clickCompleteOnboardingSetup();

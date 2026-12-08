@@ -103,13 +103,9 @@ describe("Project Manager - Full Sign Up + Onboarding", () => {
 
     // Step 4 - Skills
     cy.get("[data-cy=skill-javascript]").click();
-    cy.get("[data-cy=skills-continue]").click();
+    cy.clickOnboardingSkillsContinue();
 
     // Step 5 - User Info
-    cy.get("#firstName").type(newUser.firstName);
-    cy.get("#lastName").type(newUser.lastName);
-    cy.get("#email").clear().type(newUser.email);
-    cy.get("#password").type(newUser.password);
     cy.get("#username").type(newUser.username);
 
     cy.clock();

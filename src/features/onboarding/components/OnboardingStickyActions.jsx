@@ -5,6 +5,7 @@ export default function OnboardingStickyActions({
   primaryFormId,
   onPrimaryClick,
   primaryType = "button",
+  primaryDataCy,
 }) {
   if (!onBack && !primaryLabel) return null;
 
@@ -30,6 +31,7 @@ export default function OnboardingStickyActions({
             type={primaryType}
             form={primaryFormId}
             onClick={onPrimaryClick}
+            data-cy={primaryDataCy}
             className="px-8 py-2.5 bg-blue-600 text-white rounded-md font-semibold shadow hover:bg-blue-700"
           >
             {primaryLabel}
