@@ -101,4 +101,34 @@ describe("InviteAcceptPage", () => {
       expect(mockToastSuccess).toHaveBeenCalledWith("You joined Harbor Studio");
     });
   });
+
+  it("uses API account name when workspace label lookup fails after accept", async () => {
+    accountsApi.listMine
+      .mockResolvedValueOnce({ data: { accounts: [{ id: "acc-1" }] } })
+      .mockResolvedValueOnce({ data: { accounts: [{ id: "acc-1", name: "Harbor Studio" }] } })
+      .mockRejectedValueOnce(new Error("network"));
+    accountsApi.acceptInvite.mockResolvedValue({
+      data: { accountId: "acc-1", accountName: "Harbor Studio" },
+    });
+
+    render(
+      <AuthContext.Provider
+        value={{
+          token: "t",
+          user: { _id: "u1", email: "u@test.com", businessName: "Other Biz" },
+          loading: false,
+        }}
+      >
+        <AccountContext.Provider value={{ refreshAccounts: jest.fn() }}>
+          <MemoryRouter>
+            <InviteAcceptPage />
+          </MemoryRouter>
+        </AccountContext.Provider>
+      </AuthContext.Provider>
+    );
+
+    await waitFor(() => {
+      expect(mockToastSuccess).toHaveBeenCalledWith("You joined Harbor Studio");
+    });
+  });
 });

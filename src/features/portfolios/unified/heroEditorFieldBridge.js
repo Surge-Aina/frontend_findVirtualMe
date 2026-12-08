@@ -15,8 +15,8 @@ export function heroEditorDisplayFields(data = {}, template, portfolioSections =
     return {
       name:
         trimValue(data.name) ||
-        trimValue(summary.name) ||
         trimValue(data.title) ||
+        trimValue(summary.name) ||
         "",
       title:
         trimValue(data.title) ||
@@ -43,10 +43,16 @@ export function heroEditorApplyChange(data = {}, key, value, template) {
   const next = { ...data, [key]: value };
   if (template === "agent") {
     if (key === "name") {
-      next.title = value;
+      const priorTitle = trimValue(data.title);
+      if (!priorTitle || priorTitle === trimValue(data.name)) {
+        next.title = value;
+      }
     }
     if (key === "bio") {
-      next.description = value;
+      const priorDescription = trimValue(data.description);
+      if (!priorDescription || priorDescription === trimValue(data.bio)) {
+        next.description = value;
+      }
     }
   }
   return next;

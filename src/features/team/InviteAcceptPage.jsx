@@ -67,10 +67,12 @@ export default function InviteAcceptPage() {
             return { ok: false, message: "Could not verify workspace membership" };
           }
         }
-        const joinedLabel =
-          (await resolveJoinedWorkspaceLabel(accountId, user)) ||
-          res.data?.accountName ||
-          "the workspace";
+        let joinedLabel = res.data?.accountName || "the workspace";
+        try {
+          joinedLabel = (await resolveJoinedWorkspaceLabel(accountId, user)) || joinedLabel;
+        } catch (labelError) {
+          logApiError(labelError, "Resolve workspace label after invite failed");
+        }
         toast.success(`You joined ${joinedLabel}`);
         return { ok: true };
       } catch (error) {

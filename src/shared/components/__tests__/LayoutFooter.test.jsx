@@ -77,12 +77,11 @@
         expect(main.className).toContain("pt-20");
     });
 
-    test("shows loading shell instead of Navbar while auth hydrates", () => {
+    test("still renders page content while auth hydrates", () => {
         renderWithRoute("/dashboard", undefined, { loading: true });
 
-        expect(screen.queryByTestId("navbar")).toBeNull();
-        expect(screen.getByText(/loading/i)).toBeInTheDocument();
-        expect(screen.queryByText("Child content")).toBeNull();
+        expect(screen.getByTestId("navbar")).toBeInTheDocument();
+        expect(screen.getByText("Child content")).toBeInTheDocument();
     });
     });
 

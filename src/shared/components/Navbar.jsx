@@ -15,7 +15,7 @@ export default function Navbar() {
   const [showAuth, setShowAuth] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   // const { contextLoggedIn, contextLogout } = useContext(AuthContext);
-  const { logout, user } = useContext(AuthContext);
+  const { logout, user, loading: authLoading } = useContext(AuthContext);
   const { activeAccount } = useContext(AccountContext);
   const showBusinessAdminShell = Boolean(
     user && isBusinessAdminShellVisible({ user, activeAccount })
@@ -77,9 +77,16 @@ export default function Navbar() {
               <span className="relative z-10">Developers</span>
               <span className="absolute inset-0 w-1/3 h-full bg-blue-200/40 transform -skew-x-12 -translate-x-full group-hover:translate-x-full transition-transform duration-700"></span>
             </button>
-            {showBusinessAdminShell ? <BusinessAdminModeSwitch /> : null}
-            {user && <AccountSwitcher />}
-            {user && user.role === "admin" && (
+            {authLoading ? (
+              <span
+                className="hidden md:inline-block h-10 w-28 rounded-lg bg-slate-200/70 dark:bg-neutral-800 animate-pulse"
+                aria-busy="true"
+                aria-label="Loading account"
+              />
+            ) : null}
+            {!authLoading && showBusinessAdminShell ? <BusinessAdminModeSwitch /> : null}
+            {!authLoading && user && <AccountSwitcher />}
+            {!authLoading && user && user.role === "admin" && (
               <button
                 className="relative transition-colors text-slate-800 dark:text-neutral-200 px-2 py-2 xl:px-4 rounded-xl overflow-hidden group"
                 onClick={() => navigate("/admin-choice")}
@@ -103,7 +110,13 @@ export default function Navbar() {
 
           {/* Auth buttons */}
           <div className="flex items-center space-x-3">
-            {user ? (
+            {authLoading ? (
+              <span
+                className="inline-block h-10 w-24 rounded-lg bg-slate-200/70 dark:bg-neutral-800 animate-pulse"
+                aria-busy="true"
+                aria-label="Loading account"
+              />
+            ) : user ? (
               <>
                 {/* Profile button */}
                 <button
