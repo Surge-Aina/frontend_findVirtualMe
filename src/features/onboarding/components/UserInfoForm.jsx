@@ -1,6 +1,11 @@
 import React, { useState } from "react";
 
-export default function UserInfoForm({ onComplete, onBack }) {
+export default function UserInfoForm({
+  onComplete,
+  onBack,
+  formId = "onboarding-user-form",
+  hideInlineActions = false,
+}) {
   const [userInfo, setUserInfo] = useState({
     firstName: "",
     lastName: "",
@@ -66,6 +71,7 @@ export default function UserInfoForm({ onComplete, onBack }) {
       </div>
 
       <form
+        id={formId}
         onSubmit={handleSubmit}
         className="space-y-6 opacity-0 animate-fade-in-up"
         style={{ animationDelay: "300ms" }}
@@ -183,22 +189,23 @@ export default function UserInfoForm({ onComplete, onBack }) {
           />
         </div>
 
-        {/* Form Actions */}
-        <div className="flex justify-between items-center pt-6">
-          <button
-            type="button"
-            onClick={onBack}
-            className="px-6 py-2 text-gray-600 hover:text-gray-800 transition-colors"
-          >
-            Back
-          </button>
-          <button
-            type="submit"
-            className="px-8 py-2 bg-blue-600 text-white rounded-md font-semibold shadow hover:bg-blue-700 transition-all"
-          >
-            Complete Setup
-          </button>
-        </div>
+        {!hideInlineActions ? (
+          <div className="flex justify-between items-center pt-6">
+            <button
+              type="button"
+              onClick={onBack}
+              className="px-6 py-2 text-gray-600 hover:text-gray-800 transition-colors"
+            >
+              Back
+            </button>
+            <button
+              type="submit"
+              className="px-8 py-2 bg-blue-600 text-white rounded-md font-semibold shadow hover:bg-blue-700 transition-all"
+            >
+              Complete Setup
+            </button>
+          </div>
+        ) : null}
       </form>
       {/* custom animation styles */}
       <style>

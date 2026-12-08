@@ -5,6 +5,8 @@ import IndustrySelection from "./IndustrySelection";
 import ExperienceSelection from "./ExperienceSelection";
 import SkillsSelection from "./SkillsSelection";
 import UserInfoForm from "./UserInfoForm";
+import OnboardingStickyActions from "./OnboardingStickyActions";
+import OnboardingProfileSummary from "./OnboardingProfileSummary";
 import axios from "axios";
 import { toast } from "react-toastify";
 import { useNavigate } from "react-router-dom";
@@ -63,12 +65,7 @@ export default function OnboardingFlow() {
   */
   const handleGoalSelect = (goal) => {
     setData((prev) => ({ ...prev, goal }));
-    // if user is a business, skip to complete
-    if (goal === "grow-business") {
-      setCurrentStep("userInfo");
-    } else {
-      setCurrentStep("industry");
-    }
+    setCurrentStep("industry");
   };
 
   // handle selection of industry
@@ -117,11 +114,7 @@ export default function OnboardingFlow() {
         }
         break;
       case "userInfo":
-        if (data.goal === "grow-business") {
-          setCurrentStep("goal");
-        } else {
-          setCurrentStep("skills");
-        }
+        setCurrentStep("skills");
         break;
       default:
         break;
@@ -130,19 +123,12 @@ export default function OnboardingFlow() {
 
   // get the labels for each step to show in progress bar
   const getStepLabels = () => {
-    const baseSteps = ["Goal"];
-    if (data.file) {
-      return ["Goal", "Profile"];
-    }
-    if (data.goal === "grow-business") {
-      return ["Goal", "Profile"]; // changing the flow for business users, no need to select industry or skills
-    }
-    baseSteps.push("Industry");
+    const steps = ["Goal", "Industry"];
     if (data.industry === "tech") {
-      baseSteps.push("Experience");
+      steps.push("Experience");
     }
-    baseSteps.push("Skills", "Profile");
-    return baseSteps;
+    steps.push("Skills", "Profile");
+    return steps;
   };
 
   // get the current step number for progress bar
@@ -250,27 +236,14 @@ export default function OnboardingFlow() {
               </p>
               {/* show profile summary if not a business user */}
 
-              <div className="bg-white rounded-lg p-6 border border-gray-200 text-left">
-                <h3 className="mb-4 text-gray-900">Your Profile Summary:</h3>
-                <div className="space-y-2 text-sm text-gray-600">
-                  <p>
-                    <strong>Goal:</strong> {data.goal}
-                  </p>
-                  <p>
-                    <strong>Industry:</strong> {data.industry}
-                  </p>
-                  {data.experience && (
-                    <p>
-                      <strong>Experience:</strong> {data.experience}
-                    </p>
-                  )}
-                  {data.skills.length > 0 && (
-                    <p>
-                      <strong>Skills:</strong> {data.skills.join(", ")}
-                    </p>
-                  )}
-                </div>
-              </div>
+              <OnboardingProfileSummary data={data} className="mb-8" />
+              <button
+                type="button"
+                onClick={() => navigate("/dashboard")}
+                className="inline-flex items-center justify-center rounded-lg bg-blue-600 px-8 py-3 text-white font-semibold hover:bg-blue-700"
+              >
+                Go to dashboard
+              </button>
             </div>
           </div>
         )}
@@ -280,7 +253,10 @@ export default function OnboardingFlow() {
 
   // render onboarding steps and progress bar
   return (
-    <div className="min-h-screen bg-gray-50 p-6" data-cy="onboarding-container">
+    <div
+      className={`min-h-screen bg-gray-50 p-6 ${currentStep === "userInfo" ? "pb-28" : ""}`}
+      data-cy="onboarding-container"
+    >
       <div className="max-w-6xl mx-auto">
         {/* show progress bar at the top */}
         <ProgressBar
@@ -323,11 +299,24 @@ export default function OnboardingFlow() {
           {currentStep === "userInfo" && (
             <div data-cy="step-userInfo">
               {" "}
-              <UserInfoForm onComplete={handleUserInfoComplete} onBack={goBack} />{" "}
+              <UserInfoForm
+                formId="onboarding-user-form"
+                hideInlineActions
+                onComplete={handleUserInfoComplete}
+                onBack={goBack}
+              />{" "}
             </div>
           )}
         </div>
       </div>
+      {currentStep === "userInfo" ? (
+        <OnboardingStickyActions
+          onBack={goBack}
+          primaryLabel="Complete Setup"
+          primaryFormId="onboarding-user-form"
+          primaryType="submit"
+        />
+      ) : null}
     </div>
   );
 }

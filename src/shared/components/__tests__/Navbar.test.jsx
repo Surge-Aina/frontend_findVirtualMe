@@ -17,8 +17,8 @@
     });
 
     // Mock Auth and SignUp so we don't pull in their full logic
-    jest.mock("@/features/auth/Auth.jsx", () => (props) => (
-    <div data-testid="auth-modal" onClick={props.onSignUpClick}>
+    jest.mock("@/features/auth/AuthPanel", () => (props) => (
+    <div data-testid="auth-modal">
         Auth Component
     </div>
     ));
@@ -129,19 +129,17 @@
         const cta = screen.getByText(/Log in \/ Sign up/i);
         fireEvent.click(cta);
 
-        // Auth modal rendered
-        const authModal = screen.getByTestId("auth-modal");
-        expect(authModal).toBeInTheDocument();
+        expect(screen.getByTestId("auth-modal")).toBeInTheDocument();
 
-        // Click inside Auth → triggers onSignUpClick, switching to signup mode
-        fireEvent.click(authModal);
+        fireEvent.click(
+          screen.getByRole("button", { name: /Don't have an account\? Sign up/i })
+        );
+        expect(screen.getByTestId("signup-modal")).toBeInTheDocument();
 
-        const signupModal = screen.getByTestId("signup-modal");
-        expect(signupModal).toBeInTheDocument();
-
-        // Click inside SignUp → triggers onLoginClick, switching back to login mode
-        fireEvent.click(signupModal);
-        // Both branches exercised; no explicit mode assertion needed.
+        fireEvent.click(
+          screen.getByRole("button", { name: /Already have an account\? Log in/i })
+        );
+        expect(screen.getByTestId("auth-modal")).toBeInTheDocument();
     });
 
     test("auth modal close button hides the modal", () => {
@@ -150,16 +148,14 @@
         const cta = screen.getByText(/Log in \/ Sign up/i);
         fireEvent.click(cta);
 
-        // Modal should be visible
-        expect(screen.getByTestId("auth-modal")).toBeInTheDocument();
+        expect(screen.getByTestId("navbar-auth-modal")).toBeInTheDocument();
+        expect(screen.getAllByRole("button", { name: /Close/i })).toHaveLength(1);
 
-        // Click the close (×) button
         const closeBtn = screen.getByRole("button", { name: /Close/i });
         fireEvent.click(closeBtn);
 
         // Modal should disappear
-        expect(screen.queryByTestId("auth-modal")).toBeNull();
-        expect(screen.queryByTestId("signup-modal")).toBeNull();
+        expect(screen.queryByTestId("navbar-auth-modal")).toBeNull();
     });
 
     test("auth modal bottom links toggle between login and signup modes", () => {

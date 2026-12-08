@@ -1,5 +1,5 @@
 import { useState, useContext } from "react";
-import Auth from "@/features/auth/Auth.jsx";
+import AuthPanel from "@/features/auth/AuthPanel";
 import SignUp from "@/features/auth/SignUp.jsx";
 import { motion } from "framer-motion";
 import { useNavigate } from "react-router-dom";
@@ -142,32 +142,39 @@ export default function Navbar() {
                   <div
                     className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 dark:bg-black/60 min-h-screen"
                     style={{ backdropFilter: "blur(2px)" }}
+                    onClick={() => setShowAuth(false)}
                   >
-                    <div className="relative max-w-md w-full mx-auto bg-gradient-to-br from-slate-100 to-slate-300 dark:from-neutral-800 dark:to-neutral-900 border border-slate-300 dark:border-neutral-600 rounded-2xl shadow-2xl px-4 py-8 sm:px-10 sm:py-12 z-10">
+                    <div
+                      className="relative max-w-md w-full mx-auto bg-gradient-to-br from-slate-100 to-slate-300 dark:from-neutral-800 dark:to-neutral-900 border border-slate-300 dark:border-neutral-600 rounded-2xl shadow-2xl px-4 py-8 sm:px-10 sm:py-12 z-10"
+                      onClick={(e) => e.stopPropagation()}
+                      data-testid="navbar-auth-modal"
+                    >
                       <button
                         onClick={() => setShowAuth(false)}
-                        className="absolute top-4 right-4 text-slate-700 dark:text-neutral-300 text-xl font-bold hover:text-slate-900 dark:hover:text-white"
+                        className="absolute top-4 right-4 text-slate-700 dark:text-neutral-300 text-xl font-bold hover:text-slate-900 dark:hover:text-white z-20"
                         aria-label="Close"
                       >
                         ×
                       </button>
                       {authMode === "login" ? (
                         <>
-                          <Auth onSignUpClick={() => setAuthMode("signup")} onClose={() => setShowAuth(false)} />
-                          <div className="mt-4 text-center">
+                          <AuthPanel onClose={() => setShowAuth(false)} showOnboardingLink={false} />
+                          <div className="mt-4 text-center relative z-20">
                             <button
+                              type="button"
                               className="text-blue-600 dark:text-blue-400 font-semibold underline"
                               onClick={() => setAuthMode("signup")}
                             >
-                              Don't have an account? Sign up
+                              Don&apos;t have an account? Sign up
                             </button>
                           </div>
                         </>
                       ) : (
                         <>
-                          <SignUp onClose={() => setShowAuth(false)} onLoginClick={() => setAuthMode("login")} />
+                          <SignUp embedded onClose={() => setShowAuth(false)} />
                           <div className="mt-4 text-center">
                             <button
+                              type="button"
                               className="text-blue-600 dark:text-blue-400 font-semibold underline"
                               onClick={() => setAuthMode("login")}
                             >
