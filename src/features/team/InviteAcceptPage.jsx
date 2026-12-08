@@ -49,7 +49,11 @@ export default function InviteAcceptPage() {
 
     const runAccept = async () => {
       setStatus("accepting");
-      const accountIdsBefore = await listAccountIds().catch(() => []);
+      let accountsSnapshotFailed = false;
+      const accountIdsBefore = await listAccountIds().catch(() => {
+        accountsSnapshotFailed = true;
+        return [];
+      });
 
       try {
         const res = await accountsApi.acceptInvite(inviteToken);
@@ -73,6 +77,9 @@ export default function InviteAcceptPage() {
           : null;
 
         if (message.toLowerCase().includes("not valid")) {
+          if (accountsSnapshotFailed) {
+            return { ok: false, message: message || "Could not accept invitation" };
+          }
           await refreshAccounts();
           const accountIdsAfter = await listAccountIds().catch(() => []);
           if (
