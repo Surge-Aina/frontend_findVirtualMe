@@ -8,7 +8,6 @@ import { Menu, X, User } from "lucide-react";
 import FvMark from "./FvMark";
 import AccountSwitcher from "./AccountSwitcher";
 import BusinessAdminModeSwitch from "@/features/business-admin/BusinessAdminModeSwitch";
-import { isBusinessAdminEnabled } from "@/shared/config/businessAdmin";
 
 export default function Navbar() {
   const [showAuth, setShowAuth] = useState(false);
@@ -72,7 +71,7 @@ export default function Navbar() {
               <span className="relative z-10">Developers</span>
               <span className="absolute inset-0 w-1/3 h-full bg-blue-200/40 transform -skew-x-12 -translate-x-full group-hover:translate-x-full transition-transform duration-700"></span>
             </button>
-            {user && isBusinessAdminEnabled() && <BusinessAdminModeSwitch />}
+            {user && <BusinessAdminModeSwitch />}
             {user && <AccountSwitcher />}
             {user && user.role === "admin" && (
               <button
@@ -246,7 +245,7 @@ export default function Navbar() {
                 Admin
               </button>
             )}
-            {user && isBusinessAdminEnabled() && (
+            {user && (
               <div
                 className="w-full px-6 py-2 flex justify-center"
                 data-testid="navbar-mobile-business-admin-mode"

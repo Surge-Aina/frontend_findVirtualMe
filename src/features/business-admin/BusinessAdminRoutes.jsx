@@ -1,5 +1,8 @@
 import { Route, Navigate } from "react-router-dom";
-import { isBusinessAdminEnabled } from "@/shared/config/businessAdmin";
+import { useContext } from "react";
+import { AuthContext } from "@/shared/context/AuthContext";
+import { AccountContext } from "@/shared/context/AccountContext";
+import { isBusinessAdminShellVisible } from "@/shared/config/businessAdmin";
 import BusinessAdminRoute from "./BusinessAdminRoute";
 import BusinessAdminLayout from "./BusinessAdminLayout";
 import BusinessAdminOverview from "./pages/BusinessAdminOverview";
@@ -8,7 +11,10 @@ import BusinessAdminPlaceholder from "./pages/BusinessAdminPlaceholder";
 import { BUSINESS_ADMIN_BASE_PATH, getBusinessAdminNavItems } from "./registry";
 
 export function BusinessAdminAppRoutes() {
-  if (!isBusinessAdminEnabled()) {
+  const { user } = useContext(AuthContext);
+  const { activeAccount } = useContext(AccountContext);
+
+  if (!isBusinessAdminShellVisible({ user, activeAccount })) {
     return null;
   }
 
