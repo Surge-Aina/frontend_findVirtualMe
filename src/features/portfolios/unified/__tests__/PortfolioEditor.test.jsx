@@ -525,6 +525,25 @@ describe("PortfolioEditor", () => {
     expect(auth.refreshUser).toHaveBeenCalled();
   });
 
+  it("probes ai-edit-access with skipAuthToast so 403 stays quiet", async () => {
+    setMatchMedia(true);
+    axiosAuth.get.mockImplementation((url, config) => {
+      if (url === "/api/users/ai-edit-access") {
+        expect(config?.skipAuthToast).toBe(true);
+        return Promise.reject({ response: { status: 403 } });
+      }
+      return Promise.resolve({ data: {} });
+    });
+    portfolioApi.getDraft.mockRejectedValue({ response: { data: { error: "DRAFTS_DISABLED" } } });
+    renderEditor(agentPortfolio);
+    await waitFor(() => {
+      expect(axiosAuth.get).toHaveBeenCalledWith(
+        "/api/users/ai-edit-access",
+        expect.objectContaining({ skipAuthToast: true })
+      );
+    });
+  });
+
   it("renders agent design and AI panels and applies an AI proposal", async () => {
     const user = userEvent.setup();
     setMatchMedia(true);
