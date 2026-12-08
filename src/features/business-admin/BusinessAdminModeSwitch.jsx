@@ -11,7 +11,12 @@ export default function BusinessAdminModeSwitch() {
   const location = useLocation();
   const navigate = useNavigate();
 
-  if (!isBusinessAdminShellVisible({ user, activeAccount }) || !token || !user) {
+  if (
+    user?.role === "super_admin" ||
+    !isBusinessAdminShellVisible({ user, activeAccount }) ||
+    !token ||
+    !user
+  ) {
     return null;
   }
 

@@ -62,4 +62,45 @@ describe("BusinessAdminModeSwitch", () => {
     expect(screen.getByRole("tab", { name: /website/i })).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: /business admin/i })).toBeInTheDocument();
   });
+
+  it("hides the mode switch for super_admin when the allow-list is empty", () => {
+    isBusinessAdminShellVisible.mockReturnValue(false);
+    const superAuth = {
+      ...authValue,
+      user: { _id: "sa1", role: "super_admin", email: "super@example.test" },
+    };
+    const emptyAllowAccount = {
+      ...accountValue,
+      activeAccount: { id: "acc1", name: "Workspace", features: { adminShell: false } },
+    };
+    const { container } = render(
+      <AuthContext.Provider value={superAuth}>
+        <AccountContext.Provider value={emptyAllowAccount}>
+          <MemoryRouter>
+            <BusinessAdminModeSwitch />
+          </MemoryRouter>
+        </AccountContext.Provider>
+      </AuthContext.Provider>
+    );
+    expect(container).toBeEmptyDOMElement();
+    expect(screen.queryByRole("tablist", { name: /dashboard mode/i })).not.toBeInTheDocument();
+  });
+
+  it("hides the mode switch for super_admin even when shell visibility is true", () => {
+    isBusinessAdminShellVisible.mockReturnValue(true);
+    const superAuth = {
+      ...authValue,
+      user: { _id: "sa1", role: "super_admin", email: "super@example.test" },
+    };
+    const { container } = render(
+      <AuthContext.Provider value={superAuth}>
+        <AccountContext.Provider value={accountValue}>
+          <MemoryRouter>
+            <BusinessAdminModeSwitch />
+          </MemoryRouter>
+        </AccountContext.Provider>
+      </AuthContext.Provider>
+    );
+    expect(container).toBeEmptyDOMElement();
+  });
 });
