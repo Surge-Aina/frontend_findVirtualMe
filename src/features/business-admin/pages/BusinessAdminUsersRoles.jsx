@@ -1,4 +1,4 @@
-import { useContext, useEffect, useState } from "react";
+import { useCallback, useContext, useEffect, useState } from "react";
 import { toast } from "react-toastify";
 import { AccountContext } from "@/shared/context/AccountContext";
 import { AuthContext } from "@/shared/context/AuthContext";
@@ -16,27 +16,36 @@ export default function BusinessAdminUsersRoles() {
   const [inviteEmail, setInviteEmail] = useState("");
   const [inviteRole, setInviteRole] = useState("editor");
   const [loadingMembers, setLoadingMembers] = useState(false);
+  const [membersLoadError, setMembersLoadError] = useState(null);
 
   const teamsOn = isAccountTeamsEnabled();
   const canManage = teamsOn && canManageAccountMembers(activeAccount, user);
 
-  const reloadMembers = async () => {
+  const reloadMembers = useCallback(async () => {
     if (!teamsOn || !activeAccountId) return;
     setLoadingMembers(true);
+    setMembersLoadError(null);
     try {
       const res = await accountsApi.listMembers(activeAccountId);
       setMembers(Array.isArray(res.data?.members) ? res.data.members : []);
     } catch (error) {
+      if (error.response?.status === 403) {
+        setMembers([]);
+        setMembersLoadError(
+          "You don't have permission to view team members for this workspace."
+        );
+        return;
+      }
       logApiError(error, "Error loading team members");
       toast.error("Could not load team members");
     } finally {
       setLoadingMembers(false);
     }
-  };
+  }, [activeAccountId, teamsOn]);
 
   useEffect(() => {
     reloadMembers();
-  }, [activeAccountId, teamsOn]);
+  }, [reloadMembers]);
 
   if (!teamsOn) {
     return (
@@ -143,7 +152,11 @@ export default function BusinessAdminUsersRoles() {
 
       <section className="bg-white dark:bg-neutral-900 rounded-2xl shadow-md p-6 border border-slate-200 dark:border-neutral-700">
         <h3 className="font-semibold text-slate-800 dark:text-neutral-100 mb-4">Members</h3>
-        {loadingMembers ? (
+        {membersLoadError ? (
+          <p className="text-sm text-slate-600 dark:text-neutral-400" role="alert">
+            {membersLoadError}
+          </p>
+        ) : loadingMembers ? (
           <p className="text-sm text-slate-500">Loading…</p>
         ) : (
           <ul className="divide-y divide-slate-200 dark:divide-neutral-700">
@@ -151,7 +164,7 @@ export default function BusinessAdminUsersRoles() {
               <li key={member.id} className="py-4 flex flex-col sm:flex-row sm:items-center gap-3">
                 <div className="flex-1 min-w-0">
                   <div className="font-medium text-slate-800 dark:text-neutral-100 truncate">
-                    {member.email}
+                    {member.name || member.email || "Member"}
                   </div>
                   <div className="text-xs text-slate-500 capitalize">{member.status}</div>
                 </div>

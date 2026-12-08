@@ -1,5 +1,5 @@
 import { BusinessAdminAppRoutes } from "../BusinessAdminRoutes";
-import { getBusinessAdminNavItems } from "../registry";
+import { BUSINESS_ADMIN_BASE_PATH, getBusinessAdminNavItems } from "../registry";
 
 jest.mock("@/shared/config/businessAdmin", () => ({
   isBusinessAdminEnabled: jest.fn(),
@@ -17,7 +17,7 @@ describe("BusinessAdminAppRoutes", () => {
     isBusinessAdminEnabled.mockReturnValue(true);
     const tree = BusinessAdminAppRoutes();
     expect(tree).not.toBeNull();
-    expect(tree.props.path).toBe("/admin/business");
+    expect(tree.props.path).toBe(BUSINESS_ADMIN_BASE_PATH);
     expect(getBusinessAdminNavItems().some((item) => item.id === "users")).toBe(true);
   });
 });

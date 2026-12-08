@@ -5,7 +5,7 @@ import BusinessAdminLayout from "./BusinessAdminLayout";
 import BusinessAdminOverview from "./pages/BusinessAdminOverview";
 import BusinessAdminUsersRoles from "./pages/BusinessAdminUsersRoles";
 import BusinessAdminPlaceholder from "./pages/BusinessAdminPlaceholder";
-import { getBusinessAdminNavItems } from "./registry";
+import { BUSINESS_ADMIN_BASE_PATH, getBusinessAdminNavItems } from "./registry";
 
 export function BusinessAdminAppRoutes() {
   if (!isBusinessAdminEnabled()) {
@@ -16,7 +16,7 @@ export function BusinessAdminAppRoutes() {
 
   return (
     <Route
-      path="/admin/business"
+      path={BUSINESS_ADMIN_BASE_PATH}
       element={
         <BusinessAdminRoute>
           <BusinessAdminLayout />
@@ -32,7 +32,7 @@ export function BusinessAdminAppRoutes() {
           element={<BusinessAdminPlaceholder title={item.label} />}
         />
       ))}
-      <Route path="*" element={<Navigate to="/admin/business" replace />} />
+      <Route path="*" element={<Navigate to={BUSINESS_ADMIN_BASE_PATH} replace />} />
     </Route>
   );
 }

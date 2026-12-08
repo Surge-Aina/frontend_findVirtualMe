@@ -29,6 +29,12 @@
     </div>
     ));
 
+    jest.mock("@/shared/config/businessAdmin", () => ({
+    isBusinessAdminEnabled: jest.fn(() => false),
+    }));
+
+    const { isBusinessAdminEnabled } = require("@/shared/config/businessAdmin");
+
     const renderNavbar = (user = null) => {
     const login = jest.fn();
     const logout = jest.fn();
@@ -63,6 +69,7 @@
     describe("Navbar", () => {
     beforeEach(() => {
         mockNavigate.mockClear();
+        isBusinessAdminEnabled.mockReturnValue(false);
     });
 
     test("renders brand and auth button when logged out", () => {
@@ -207,6 +214,16 @@
 
         expect(logout).toHaveBeenCalled();
         expect(mockNavigate).toHaveBeenCalledWith("/");
+    });
+
+    test("mobile menu omits business admin wrapper when flag is off", () => {
+        renderNavbar({ name: "User", role: "member" });
+
+        const openMenuBtn = screen.getByLabelText("Open menu");
+        fireEvent.click(openMenuBtn);
+
+        expect(screen.queryByTestId("navbar-mobile-business-admin-mode")).not.toBeInTheDocument();
+        expect(screen.queryByRole("tablist", { name: /dashboard mode/i })).not.toBeInTheDocument();
     });
 
     test("mobile menu toggles and profile link navigates", () => {
