@@ -40,4 +40,32 @@ describe("heroEditorFieldBridge", () => {
     expect(next.name).toBe("North Bakery");
     expect(next.title).toBe("Artisan cakes and pastries in Pune");
   });
+
+  it("keeps interior and trailing spaces in agent hero display fields while typing", () => {
+    const display = heroEditorDisplayFields(
+      { title: "Demo Crumb Bakery", name: "Demo Crumb Bakery two", bio: "Fresh bread daily" },
+      "agent",
+      []
+    );
+    expect(display.name).toBe("Demo Crumb Bakery two");
+    expect(display.bio).toBe("Fresh bread daily");
+
+    const withEdgeSpace = heroEditorDisplayFields(
+      { title: "Demo Crumb Bakery", name: "Demo Crumb Bakery two " },
+      "agent",
+      []
+    );
+    expect(withEdgeSpace.name).toBe("Demo Crumb Bakery two ");
+  });
+
+  it("preserves spaces in bio edits mirrored to description", () => {
+    const next = heroEditorApplyChange(
+      { title: "Biz" },
+      "bio",
+      "Line one and line two",
+      "agent"
+    );
+    expect(next.bio).toBe("Line one and line two");
+    expect(next.description).toBe("Line one and line two");
+  });
 });

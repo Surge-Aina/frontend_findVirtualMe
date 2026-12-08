@@ -65,10 +65,11 @@ export default function TeamPage() {
         role: inviteRole,
       });
       setLastInvite(res.data?.invite || null);
+      const workspaceLabel = resolveWorkspaceDisplayName(activeAccount, user);
       toast.success(
         res.data?.invite?.emailSent
-          ? "Invitation saved and email sent"
-          : "Invitation saved — copy the link below"
+          ? `Invitation for ${workspaceLabel} saved and email sent`
+          : `Invitation for ${workspaceLabel} saved — copy the link below`
       );
       setInviteEmail("");
       const listRes = await accountsApi.listMembers(activeAccountId);
@@ -90,12 +91,14 @@ export default function TeamPage() {
     }
   };
 
-  const onRemove = async (membershipId) => {
+  const onRemove = async (member) => {
+    const membershipId = member?.id;
+    const wasInvited = member?.status === "invited";
     try {
       await accountsApi.removeMember(activeAccountId, membershipId);
       const res = await accountsApi.listMembers(activeAccountId);
       setMembers(Array.isArray(res.data?.members) ? res.data.members : []);
-      toast.success("Member removed");
+      toast.success(wasInvited ? "Invitation revoked" : "Member removed");
     } catch (error) {
       toast.error(error.response?.data?.error || "Could not remove member");
     }
@@ -178,7 +181,7 @@ export default function TeamPage() {
                 </span>
                 <button
                   type="button"
-                  onClick={() => onRemove(member.id)}
+                  onClick={() => onRemove(member)}
                   className="rounded-lg border border-slate-300 dark:border-neutral-600 px-3 py-2 text-sm text-slate-700 dark:text-neutral-200"
                 >
                   Remove

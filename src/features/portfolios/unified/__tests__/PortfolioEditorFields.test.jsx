@@ -201,6 +201,37 @@ describe("HeroEditor", () => {
       screen.getByDisplayValue("Wood-fired sourdough and celebration cakes.")
     ).toBeInTheDocument();
   });
+
+  it("keeps spaces when typing multi-word agent hero name and bio", async () => {
+    const user = userEvent.setup();
+    function HeroHarness() {
+      const [data, setData] = React.useState({
+        title: "Demo Crumb Bakery",
+        description: "Tagline only",
+      });
+      return (
+        <PortfolioEditorContext.Provider value={{ portfolioId: "p1" }}>
+          <HeroEditor
+            template="agent"
+            data={data}
+            onChange={setData}
+            portfolioSections={[]}
+          />
+        </PortfolioEditorContext.Provider>
+      );
+    }
+    render(<HeroHarness />);
+
+    const nameInput = screen.getByText("Name").closest("div")?.querySelector("input");
+    expect(nameInput).toBeTruthy();
+    await user.type(nameInput, " two");
+    expect(nameInput).toHaveValue("Demo Crumb Bakery two");
+
+    const bioInput = screen.getByDisplayValue("Tagline only");
+    await user.clear(bioInput);
+    await user.type(bioInput, "Artisan cakes and fresh bread");
+    expect(screen.getByDisplayValue("Artisan cakes and fresh bread")).toBeInTheDocument();
+  });
 });
 
 describe("ContactEditor", () => {
