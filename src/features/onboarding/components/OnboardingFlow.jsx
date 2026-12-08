@@ -192,7 +192,7 @@ export default function OnboardingFlow() {
           // wait before redirect
           const timer = setTimeout(() => {
             //navigate(`/onboarding_info/${userId}`);------------
-            navigate("/onboarding_info");
+            navigate("/dashboard");
           }, 4000);
           return () => clearTimeout(timer);
         } catch (error) {
@@ -299,7 +299,11 @@ export default function OnboardingFlow() {
           {currentStep === "industry" && (
             <div data-cy="step-industry">
               {" "}
-              <IndustrySelection onSelect={handleIndustrySelect} onBack={goBack} />
+              <IndustrySelection
+                onSelect={handleIndustrySelect}
+                onBack={goBack}
+                isBusinessGoal={isBusinessGoal}
+              />
             </div>
           )}
           {/* show experience selection step */}

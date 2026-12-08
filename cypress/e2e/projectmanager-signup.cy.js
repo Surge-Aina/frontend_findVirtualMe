@@ -114,8 +114,10 @@ describe("Project Manager - Full Sign Up + Onboarding", () => {
     cy.wait("@loginRequest");
     cy.tick(4000);
 
-    cy.location("pathname", { timeout: 10000 }).should("include", "/onboarding_info");
+    cy.location("pathname", { timeout: 10000 }).should("include", "/dashboard");
 
+    cy.contains("button", "Add Portfolio").click();
+    cy.location("pathname", { timeout: 10000 }).should("eq", "/resume");
     cy.contains("Choose a Template").should("be.visible");
     cy.contains("Product Manager").click();
     cy.wait("@createPortfolio");

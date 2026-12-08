@@ -65,7 +65,7 @@ export default function ExperienceSelection({ onSelect, onBack }) {
         >
           Back
         </button>
-        <span className="text-sm text-gray-500">50% complete</span>
+        <span />
       </div>
       {/* custom animation styles */}
       <style>

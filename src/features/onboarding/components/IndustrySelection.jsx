@@ -1,7 +1,20 @@
-import React from "react";
-import { Code, Palette, Megaphone, TrendingUp, GraduationCap, MoreHorizontal } from "lucide-react";
+import React, { useMemo } from "react";
+import {
+  Code,
+  Palette,
+  Megaphone,
+  TrendingUp,
+  GraduationCap,
+  MoreHorizontal,
+  Croissant,
+  Coffee,
+  Sparkles,
+  Dumbbell,
+  Home,
+  ShoppingBag,
+} from "lucide-react";
 
-const industries = [
+const careerIndustries = [
   {
     id: "tech",
     title: "Tech & Software",
@@ -58,14 +71,81 @@ const industries = [
   },
 ];
 
-export default function IndustrySelection({ onSelect, onBack }) {
+const localBusinessIndustries = [
+  {
+    id: "food-bakery",
+    title: "Food & Bakery",
+    description: "Bakeries, catering, and specialty food businesses",
+    icon: Croissant,
+    bgColor: "bg-amber-50",
+    iconColor: "text-amber-700",
+    hoverBg: "hover:bg-amber-100",
+  },
+  {
+    id: "restaurant-cafe",
+    title: "Restaurant & Cafe",
+    description: "Dining, coffee shops, and quick-service venues",
+    icon: Coffee,
+    bgColor: "bg-orange-50",
+    iconColor: "text-orange-700",
+    hoverBg: "hover:bg-orange-100",
+  },
+  {
+    id: "beauty-wellness",
+    title: "Beauty & Wellness",
+    description: "Salons, spas, and personal care services",
+    icon: Sparkles,
+    bgColor: "bg-pink-50",
+    iconColor: "text-pink-700",
+    hoverBg: "hover:bg-pink-100",
+  },
+  {
+    id: "health-fitness",
+    title: "Health & Fitness",
+    description: "Studios, trainers, and wellness programs",
+    icon: Dumbbell,
+    bgColor: "bg-emerald-50",
+    iconColor: "text-emerald-700",
+    hoverBg: "hover:bg-emerald-100",
+  },
+  {
+    id: "home-services",
+    title: "Home Services",
+    description: "Repairs, cleaning, landscaping, and trades",
+    icon: Home,
+    bgColor: "bg-sky-50",
+    iconColor: "text-sky-700",
+    hoverBg: "hover:bg-sky-100",
+  },
+  {
+    id: "retail",
+    title: "Retail",
+    description: "Shops, boutiques, and product-led brands",
+    icon: ShoppingBag,
+    bgColor: "bg-violet-50",
+    iconColor: "text-violet-700",
+    hoverBg: "hover:bg-violet-100",
+  },
+  careerIndustries.find((entry) => entry.id === "other"),
+].filter(Boolean);
+
+export default function IndustrySelection({ onSelect, onBack, isBusinessGoal = false }) {
+  const industries = useMemo(
+    () => (isBusinessGoal ? localBusinessIndustries : careerIndustries),
+    [isBusinessGoal]
+  );
+
   return (
     <div className="max-w-5xl mx-auto">
       {/* fade-in animation for header */}
       <div className="text-center mb-12 opacity-0 animate-fade-in" style={{ animationDelay: "0ms" }}>
-        <h1 className="mb-4 text-gray-900">What type of work do you do?</h1>
+        <h1 className="mb-4 text-gray-900">
+          {isBusinessGoal ? "What kind of business is it?" : "What type of work do you do?"}
+        </h1>
         <p className="text-gray-600 max-w-2xl mx-auto">
-          This helps us customize your portfolio and connect you with relevant opportunities
+          {isBusinessGoal
+            ? "We will tailor services, skills, and copy suggestions for your industry."
+            : "This helps us customize your portfolio and connect you with relevant opportunities"}
         </p>
       </div>
 
@@ -105,7 +185,7 @@ export default function IndustrySelection({ onSelect, onBack }) {
         >
           Back
         </button>
-        <span className="text-sm text-gray-500">25% complete</span>
+        <span />
       </div>
       {/* custom animation styles */}
       <style>

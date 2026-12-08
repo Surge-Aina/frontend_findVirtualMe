@@ -113,7 +113,7 @@ const signupVendor = () => {
   cy.wait("@signup").its("response.statusCode").should("be.oneOf", [200, 201]);
   cy.wait("@login").its("response.statusCode").should("be.oneOf", [200, 201]);
 
-  cy.url({ timeout: 20000 }).should("include", "/onboarding_info");
+  cy.url({ timeout: 20000 }).should("include", "/dashboard");
 };
 
 describe("FE-E2E-HM-ADMIN-4 — Cross-Role Access Regression", () => {

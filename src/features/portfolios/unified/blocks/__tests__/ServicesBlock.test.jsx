@@ -50,6 +50,17 @@ describe("ServicesBlock", () => {
     expect(img).toHaveAttribute("src", "https://example.com/x.png");
   });
 
+  it("agent template still renders saved service rows (no render-time stripping)", () => {
+    render(
+      <ServicesBlock
+        template="agent"
+        items={[{ title: "Core services", description: "Legacy saved copy" }]}
+      />
+    );
+    expect(screen.getByRole("heading", { name: /core services/i })).toBeInTheDocument();
+    expect(screen.getByText("Legacy saved copy")).toBeInTheDocument();
+  });
+
   it("agent template renders services when items exist", () => {
     render(
       <ServicesBlock

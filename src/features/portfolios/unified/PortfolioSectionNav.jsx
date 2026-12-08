@@ -3,6 +3,7 @@ import { FaFileAlt, FaBars, FaTimes } from "react-icons/fa";
 import { useLocation, useNavigate } from "react-router-dom";
 import { SECTION_LABELS } from "./sectionNavLabels";
 import { PortfolioNavBrandMark } from "./PortfolioNavBrand";
+import { filterSectionsForPublicNav } from "./portfolioSectionVisibility";
 
 /**
  * Sticky anchor nav for all v2 portfolio templates (replaces ProjectManager-only nav).
@@ -45,7 +46,8 @@ export default function PortfolioSectionNav({
 
   if (disabled) return null;
 
-  const sorted = [...sections].sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+  const navigableSections = filterSectionsForPublicNav(sections, template);
+  const sorted = [...navigableSections].sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
   const hasHero = sorted.some((s) => s.type === "hero");
   const seen = new Set();
   const links = [];

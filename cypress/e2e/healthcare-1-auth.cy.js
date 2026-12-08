@@ -96,12 +96,14 @@ describe("FE-E2E-HC-AUTH-1 — Healthcare Portfolio auth", () => {
     cy.wait("@signup").its("response.statusCode").should("eq", 201);
     cy.wait("@login").its("response.statusCode").should("eq", 200);
 
-    cy.location("pathname", { timeout: 20000 }).should("eq", "/onboarding_info");
+    cy.location("pathname", { timeout: 20000 }).should("eq", "/dashboard");
     cy.window().then((win) => {
       expect(win.localStorage.getItem("token")).to.eq("cypress-hc-token");
       expect(win.localStorage.getItem("email")).to.eq(user.email);
     });
 
+    cy.contains("button", "Add Portfolio").click();
+    cy.location("pathname", { timeout: 20000 }).should("eq", "/resume");
     cy.contains("Choose a Template").should("be.visible");
     cy.contains("Healthcare Professional").click();
 
