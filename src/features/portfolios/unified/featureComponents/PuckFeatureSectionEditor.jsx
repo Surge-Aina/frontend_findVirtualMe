@@ -22,6 +22,7 @@ export function PuckFeatureSectionEditor({
   puckConfig,
   onPersistSection,
   persistDisabled = false,
+  editorDiscardEpoch = 0,
 }) {
   const puckType = puckTypeForBlockType(section.type);
   const timerRef = useRef(null);
@@ -43,6 +44,20 @@ export function PuckFeatureSectionEditor({
     lastSyncedIncomingRef.current = "";
     setPuckRemountKey(0);
   }, [section._id]);
+
+  useEffect(() => {
+    if (editorDiscardEpoch < 1) return;
+    if (timerRef.current) {
+      clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+    lastEmittedRef.current = "";
+    if (!puckType) return;
+    const nextData = buildPuckSectionEditorData(section, puckType, template);
+    lastSyncedIncomingRef.current = puckSectionEditorSignature(section, puckType, template);
+    setEditorData(nextData);
+    setPuckRemountKey((key) => key + 1);
+  }, [editorDiscardEpoch, puckType, section, template]);
 
   useEffect(() => {
     if (!puckType) return;
