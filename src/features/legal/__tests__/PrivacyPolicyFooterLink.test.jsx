@@ -46,7 +46,9 @@ describe("PrivacyPolicyFooterLink", () => {
 
     await user.click(screen.getByRole("button", { name: /^privacy policy$/i }));
 
-    expect(screen.getByRole("heading", { name: /^privacy policy$/i })).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: /findvirtual\.me privacy policy \(platform\)/i })
+    ).toBeInTheDocument();
     expect(screen.getByTestId("platform-privacy-embed")).toBeInTheDocument();
   });
 
@@ -61,6 +63,7 @@ describe("PrivacyPolicyFooterLink", () => {
   it("loads and shows portfolio-specific policy when portfolio is set", async () => {
     axios.get.mockResolvedValue({
       data: {
+        source: "custom",
         name: "Seller policy",
         privacyPolicyText: "Custom privacy text for this portfolio.",
       },
@@ -89,10 +92,11 @@ describe("PrivacyPolicyFooterLink", () => {
     expect(
       screen.getByRole("heading", { level: 3, name: /seller policy/i })
     ).toBeInTheDocument();
+    expect(screen.queryByTestId("platform-privacy-embed")).not.toBeInTheDocument();
   });
 
-  it("treats 404 as no portfolio policy without surfacing an error", async () => {
-    axios.get.mockRejectedValue({ response: { status: 404 } });
+  it("shows platform policy when API returns platform source", async () => {
+    axios.get.mockResolvedValue({ data: { source: "platform" } });
 
     const user = userEvent.setup();
     renderWithPortfolio(<PrivacyPolicyFooterLink />, {
@@ -105,8 +109,9 @@ describe("PrivacyPolicyFooterLink", () => {
     await user.click(screen.getByRole("button", { name: /^privacy policy$/i }));
 
     expect(
-      screen.queryByText(/portfolio-specific privacy policy could not be loaded/i)
-    ).not.toBeInTheDocument();
+      screen.getByRole("heading", { name: /findvirtual\.me privacy policy \(platform\)/i })
+    ).toBeInTheDocument();
+    expect(screen.getByTestId("platform-privacy-embed")).toBeInTheDocument();
   });
 
   it("shows error when portfolio policy request fails with non-404", async () => {
@@ -126,7 +131,7 @@ describe("PrivacyPolicyFooterLink", () => {
 
       await waitFor(() => {
         expect(
-          screen.getByText(/portfolio-specific privacy policy could not be loaded/i)
+          screen.getByText(/could not load policy settings/i)
         ).toBeInTheDocument();
       });
     } finally {
