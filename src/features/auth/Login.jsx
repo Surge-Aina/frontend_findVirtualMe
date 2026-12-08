@@ -4,6 +4,7 @@ import { AuthContext } from "@/shared/context/AuthContext.jsx";
 import MaintenanceNotice from "@/shared/components/MaintenanceNotice";
 import { useMaintenance } from "@/shared/maintenance/MaintenanceProvider";
 import PhoneLoginSection from "@/features/auth/phoneLogin/PhoneLoginSection";
+import { safeReturnPath } from "@/shared/utils/safeReturnPath";
 
 export default function Login() {
   const { login } = useContext(AuthContext);
@@ -33,7 +34,7 @@ export default function Login() {
     setSubmitting(true);
     try {
       await login(form.identifier.trim(), form.password);
-      navigate(returnTo && returnTo.startsWith("/") ? returnTo : "/dashboard");
+      navigate(safeReturnPath(returnTo) || "/dashboard");
     } catch {
       setError("Sign-in failed. Check your email or username and password.");
     } finally {

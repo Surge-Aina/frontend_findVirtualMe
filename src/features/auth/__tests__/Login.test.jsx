@@ -22,9 +22,9 @@ jest.mock("@/features/auth/phoneLogin/PhoneLoginSection", () => ({
 describe("Login page", () => {
   let mockLogin;
 
-  const renderPage = () =>
+  const renderPage = (initialEntry = "/login") =>
     render(
-      <MemoryRouter>
+      <MemoryRouter initialEntries={[initialEntry]}>
         <MaintenanceProvider>
           <AuthContext.Provider value={{ login: mockLogin, setUserAfterLogin: jest.fn() }}>
             <Login />
@@ -77,6 +77,36 @@ describe("Login page", () => {
     renderPage();
     expect(screen.getByRole("button", { name: "Sign In" })).toBeDisabled();
     expect(screen.getByRole("status")).toHaveTextContent(/temporarily unavailable/i);
+  });
+
+  test("navigates to returnTo when it is a safe same-origin path", async () => {
+    renderPage("/login?returnTo=%2Finvite%2Faccept");
+    fireEvent.change(screen.getByLabelText(/email or username/i), {
+      target: { value: "ada" },
+    });
+    fireEvent.change(screen.getByLabelText(/^password$/i), {
+      target: { value: "secret" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Sign In" }));
+
+    await waitFor(() => expect(mockLogin).toHaveBeenCalled());
+    expect(mockNavigate).toHaveBeenCalledWith("/invite/accept");
+  });
+
+  test.each([
+    ["protocol-relative", "/login?returnTo=%2F%2Fevil.example"],
+    ["backslash", "/login?returnTo=%2F%5Cevil"],
+  ])("falls back to dashboard for unsafe returnTo (%s)", async (_label, entry) => {
+    renderPage(entry);
+    fireEvent.change(screen.getByLabelText(/email or username/i), {
+      target: { value: "ada" },
+    });
+    fireEvent.change(screen.getByLabelText(/^password$/i), {
+      target: { value: "secret" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Sign In" }));
+    await waitFor(() => expect(mockLogin).toHaveBeenCalled());
+    expect(mockNavigate).toHaveBeenCalledWith("/dashboard");
   });
 
   test("shows a sign-in failure message", async () => {
