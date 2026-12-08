@@ -34,3 +34,11 @@ export function puckSectionEditorSignature(section, puckType, template) {
 export function puckSectionEditorUiState() {
   return { itemSelector: { index: 0 } };
 }
+
+/** Section-only editors must pass children through root render or Preview stays blank. */
+export function puckSectionEditorRootConfig() {
+  return {
+    fields: {},
+    render: ({ children }) => children ?? null,
+  };
+}

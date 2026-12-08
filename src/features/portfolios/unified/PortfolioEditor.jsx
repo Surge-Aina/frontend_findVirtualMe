@@ -576,7 +576,7 @@ export default function PortfolioEditor({ portfolioData: prefetched }) {
 
     setAiAccessLoading(true);
     axiosAuth
-      .get("/api/users/ai-edit-access")
+      .get("/api/users/ai-edit-access", { skipAuthToast: true })
       .then((res) => {
         if (!cancelled) {
           setHasAiAccess(Boolean(res.data?.hasAccess));

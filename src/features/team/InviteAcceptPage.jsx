@@ -5,6 +5,11 @@ import { AuthContext } from "@/shared/context/AuthContext";
 import { AccountContext } from "@/shared/context/AccountContext";
 import { accountsApi } from "@/shared/api/accountsApi";
 import { logApiError } from "@/shared/api/safeLog";
+import {
+  findNewAccountId,
+  hasAccountMembership,
+  listAccountIds,
+} from "./inviteAcceptFlow";
 
 export default function InviteAcceptPage() {
   const [searchParams] = useSearchParams();
@@ -13,7 +18,7 @@ export default function InviteAcceptPage() {
   const { refreshAccounts } = useContext(AccountContext);
   const [status, setStatus] = useState("idle");
   const inviteToken = searchParams.get("token") || "";
-  const acceptStartedRef = useRef(false);
+  const acceptInFlightRef = useRef(null);
 
   useEffect(() => {
     if (!inviteToken) {
@@ -27,37 +32,81 @@ export default function InviteAcceptPage() {
       return;
     }
     if (!user) return;
-    if (acceptStartedRef.current) return;
-    acceptStartedRef.current = true;
 
-    let cancelled = false;
-    (async () => {
-      setStatus("accepting");
-      try {
-        const res = await accountsApi.acceptInvite(inviteToken);
-        await refreshAccounts();
-        if (cancelled) return;
-        setStatus("success");
-        toast.success(`You joined ${res.data?.accountName || "the workspace"}`);
-        navigate("/dashboard", { replace: true });
-      } catch (error) {
-        logApiError(error, "Accept invite failed");
-        if (cancelled) return;
-        const message = error.response?.data?.error || "";
-        if (message.toLowerCase().includes("not valid")) {
-          try {
-            await refreshAccounts();
+    if (acceptInFlightRef.current) {
+      acceptInFlightRef.current
+        .then((outcome) => {
+          if (outcome?.ok) {
             setStatus("success");
             navigate("/dashboard", { replace: true });
-            return;
-          } catch {
-            // fall through to error UI
+          }
+        })
+        .catch(() => {});
+      return;
+    }
+
+    let cancelled = false;
+
+    const runAccept = async () => {
+      setStatus("accepting");
+      const accountIdsBefore = await listAccountIds().catch(() => []);
+
+      try {
+        const res = await accountsApi.acceptInvite(inviteToken);
+        const accountId = res.data?.accountId ? String(res.data.accountId) : null;
+        await refreshAccounts();
+        if (cancelled) return { ok: false };
+        if (accountId) {
+          const accountIdsAfter = await listAccountIds().catch(() => []);
+          if (!hasAccountMembership(accountIdsAfter, accountId)) {
+            return { ok: false, message: "Could not verify workspace membership" };
           }
         }
-        setStatus("error");
-        toast.error(message || "Could not accept invitation");
+        toast.success(`You joined ${res.data?.accountName || "the workspace"}`);
+        return { ok: true };
+      } catch (error) {
+        logApiError(error, "Accept invite failed");
+        if (cancelled) return { ok: false };
+        const message = error.response?.data?.error || "";
+        const responseAccountId = error.response?.data?.accountId
+          ? String(error.response.data.accountId)
+          : null;
+
+        if (message.toLowerCase().includes("not valid")) {
+          await refreshAccounts();
+          const accountIdsAfter = await listAccountIds().catch(() => []);
+          if (
+            responseAccountId &&
+            hasAccountMembership(accountIdsAfter, responseAccountId)
+          ) {
+            return { ok: true };
+          }
+          const joined = findNewAccountId(accountIdsBefore, accountIdsAfter);
+          if (joined.length === 1) {
+            return { ok: true };
+          }
+          return { ok: false, message: message || "Could not accept invitation" };
+        }
+
+        return { ok: false, message: message || "Could not accept invitation" };
       }
-    })();
+    };
+
+    acceptInFlightRef.current = runAccept()
+      .then((outcome) => {
+        if (cancelled) return outcome;
+        if (outcome?.ok) {
+          setStatus("success");
+          navigate("/dashboard", { replace: true });
+        } else {
+          setStatus("error");
+          if (outcome?.message) toast.error(outcome.message);
+        }
+        return outcome;
+      })
+      .finally(() => {
+        acceptInFlightRef.current = null;
+      });
 
     return () => {
       cancelled = true;

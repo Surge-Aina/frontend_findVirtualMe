@@ -6,6 +6,7 @@ import { puckPropsToSectionData } from "./featureComponentAdapters";
 import {
   buildPuckSectionEditorData,
   puckSectionEditorSignature,
+  puckSectionEditorRootConfig,
   puckSectionEditorUiState,
   shouldSyncPuckSectionEditorData,
 } from "./puckSectionEditorData";
@@ -104,7 +105,7 @@ export function PuckFeatureSectionEditor({
     if (!puckConfig) return null;
     return {
       ...puckConfig,
-      root: { fields: {}, render: () => null },
+      root: puckSectionEditorRootConfig(),
     };
   }, [puckConfig]);
 

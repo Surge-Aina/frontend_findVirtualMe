@@ -56,6 +56,11 @@ describe("PuckFeatureSectionEditor", () => {
     );
     expect(lastPuckProps?.ui).toEqual({ itemSelector: { index: 0 } });
     expect(lastPuckProps?.config?.components?.Services).toBeTruthy();
+    const RootRender = lastPuckProps?.config?.root?.render;
+    expect(typeof RootRender).toBe("function");
+    const preview = RootRender({ children: <div data-testid="puck-preview-child">Preview</div> });
+    const { getByTestId } = render(preview);
+    expect(getByTestId("puck-preview-child")).toBeInTheDocument();
   });
 
   it("remounts Puck so parent section updates appear in the rendered editor", () => {

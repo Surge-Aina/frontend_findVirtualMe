@@ -1,5 +1,8 @@
+import React from "react";
+import { render, screen } from "@testing-library/react";
 import {
   buildPuckSectionEditorData,
+  puckSectionEditorRootConfig,
   puckSectionEditorUiState,
 } from "../puckSectionEditorData";
 
@@ -39,5 +42,16 @@ describe("puckSectionEditorData", () => {
 
   it("selects the lone puck content item for Fields and Preview", () => {
     expect(puckSectionEditorUiState()).toEqual({ itemSelector: { index: 0 } });
+  });
+
+  it("passes children through root render so Puck Preview can mount", () => {
+    const root = puckSectionEditorRootConfig();
+    const RootRender = root.render;
+    render(
+      <RootRender>
+        <div data-testid="services-preview">Sourdough bread</div>
+      </RootRender>
+    );
+    expect(screen.getByTestId("services-preview")).toHaveTextContent("Sourdough bread");
   });
 });
