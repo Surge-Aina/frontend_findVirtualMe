@@ -22,9 +22,5 @@ export default function BusinessAdminRoute({ children }) {
     );
   }
 
-  if (user?.role === "super_admin") {
-    return <Navigate to="/admin-choice" replace />;
-  }
-
   return children;
 }

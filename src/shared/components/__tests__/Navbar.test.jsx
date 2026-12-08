@@ -196,13 +196,13 @@
         expect(mockNavigate).toHaveBeenCalledWith("/");
     });
 
-    test("mobile menu hides business admin tabs when shell is off", () => {
+    test("mobile menu hides business admin wrapper when shell is off", () => {
         renderNavbar({ name: "User", role: "member" });
 
         const openMenuBtn = screen.getByLabelText("Open menu");
         fireEvent.click(openMenuBtn);
 
-        expect(screen.getByTestId("navbar-mobile-business-admin-mode")).toBeInTheDocument();
+        expect(screen.queryByTestId("navbar-mobile-business-admin-mode")).not.toBeInTheDocument();
         expect(screen.queryByRole("tablist", { name: /dashboard mode/i })).not.toBeInTheDocument();
     });
 

@@ -24,9 +24,9 @@ describe("businessAdmin config", () => {
       isBusinessAdminShellVisible({
         env: envOff,
         user: { role: "super_admin" },
-        activeAccount: null,
+        activeAccount: { features: { adminShell: false } },
       })
-    ).toBe(true);
+    ).toBe(false);
     expect(
       isBusinessAdminShellVisible({
         env: envOff,

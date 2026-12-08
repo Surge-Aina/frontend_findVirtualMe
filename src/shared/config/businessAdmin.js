@@ -17,6 +17,5 @@ export function isBusinessAdminShellVisible({
   activeAccount = null,
 } = {}) {
   if (isBusinessAdminBuildEnabled(env)) return true;
-  if (user?.role === "super_admin") return true;
   return activeAccount?.features?.adminShell === true;
 }
