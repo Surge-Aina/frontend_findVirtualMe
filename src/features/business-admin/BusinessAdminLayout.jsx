@@ -1,5 +1,5 @@
 import { NavLink, Outlet } from "react-router-dom";
-import AccountSwitcher from "@/shared/components/AccountSwitcher";
+import BusinessAdminWorkspacePicker from "./BusinessAdminWorkspacePicker";
 import { getBusinessAdminNavItems, businessAdminHref } from "./registry";
 
 export default function BusinessAdminLayout() {
@@ -15,8 +15,8 @@ export default function BusinessAdminLayout() {
           <p className="text-xs text-slate-500 dark:text-neutral-400 mt-1">
             Account operations and integrations
           </p>
-          <div className="mt-4">
-            <AccountSwitcher />
+          <div className="mt-4 border-t border-slate-200 dark:border-neutral-700 pt-4">
+            <BusinessAdminWorkspacePicker />
           </div>
         </header>
         <nav className="flex flex-col gap-1" aria-label="Business admin">

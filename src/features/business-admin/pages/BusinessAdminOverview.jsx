@@ -2,6 +2,8 @@ import { useContext } from "react";
 import { AccountContext } from "@/shared/context/AccountContext";
 import { AuthContext } from "@/shared/context/AuthContext";
 import { isAccountTeamsEnabled } from "@/shared/config/accountTeams";
+import { resolveWorkspaceDisplayName } from "@/shared/utils/accountDisplayName";
+import { labelForAccountRole } from "../accountRoleLabels";
 
 export default function BusinessAdminOverview() {
   const { user } = useContext(AuthContext);
@@ -22,12 +24,14 @@ export default function BusinessAdminOverview() {
         <dl className="grid gap-3 text-sm">
           <div>
             <dt className="text-slate-500 dark:text-neutral-400">Workspace</dt>
-            <dd className="font-medium text-slate-800 dark:text-neutral-100">{activeAccount.name}</dd>
+            <dd className="font-medium text-slate-800 dark:text-neutral-100">
+              {resolveWorkspaceDisplayName(activeAccount, user)}
+            </dd>
           </div>
           <div>
             <dt className="text-slate-500 dark:text-neutral-400">Your role</dt>
-            <dd className="font-medium text-slate-800 dark:text-neutral-100 capitalize">
-              {activeAccount.role?.replace(/_/g, " ") || "—"}
+            <dd className="font-medium text-slate-800 dark:text-neutral-100">
+              {labelForAccountRole(activeAccount.role)}
             </dd>
           </div>
           <div>

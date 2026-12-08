@@ -67,4 +67,11 @@ describe("BusinessAdminRoute", () => {
     renderRoute({ _id: "u1", role: "customer" });
     expect(screen.getByText("Business shell")).toBeInTheDocument();
   });
+
+  it("shows unavailable message instead of a blank page when shell is hidden", () => {
+    isBusinessAdminShellVisible.mockReturnValue(false);
+    renderRoute({ _id: "u1", role: "customer" });
+    expect(screen.getByText(/isn.t available for this workspace/i)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /back to dashboard/i })).toHaveAttribute("href", "/dashboard");
+  });
 });
