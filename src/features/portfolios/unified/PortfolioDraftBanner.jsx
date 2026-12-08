@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
 import { FaGlobeAmericas, FaRocket } from "react-icons/fa";
 import {
-  formatApprovalState,
+  draftApprovalLabel,
   formatDraftSourceLabel,
 } from "./portfolioDraftEditor";
 
@@ -16,7 +16,7 @@ export function PortfolioDraftBanner({
 }) {
   if (!draftsEnabled) return null;
 
-  const approvalLabel = formatApprovalState(approvalState);
+  const approvalLabel = draftApprovalLabel(approvalState, draftSource);
   const sourceLabel = formatDraftSourceLabel(draftSource);
   const showAiPending =
     approvalState === "pending_owner" && (draftSource === "ai" || draftSource === "api");

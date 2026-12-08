@@ -29,3 +29,8 @@ export function shouldSyncPuckSectionEditorData(incomingSignature, lastEmittedSi
 export function puckSectionEditorSignature(section, puckType, template) {
   return JSON.stringify(buildPuckSectionEditorData(section, puckType, template));
 }
+
+/** Puck Fields/Preview stay empty until a content item is selected in ui state. */
+export function puckSectionEditorUiState() {
+  return { itemSelector: { index: 0 } };
+}

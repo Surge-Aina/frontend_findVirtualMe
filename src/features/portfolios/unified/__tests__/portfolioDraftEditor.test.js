@@ -1,4 +1,5 @@
 import {
+  draftApprovalLabel,
   draftContentEquals,
   draftMetaFromDetail,
   mergeDraftMutationPortfolio,
@@ -76,5 +77,16 @@ describe("draftMetaFromDetail", () => {
       hasDraft: true,
     });
     expect(meta.hasUnpublishedDraft).toBe(true);
+  });
+});
+
+describe("draftApprovalLabel", () => {
+  it("hides pending copy for owner-authored drafts", () => {
+    expect(draftApprovalLabel("pending_owner", "owner")).toBeNull();
+  });
+
+  it("shows pending copy for AI and API drafts", () => {
+    expect(draftApprovalLabel("pending_owner", "ai")).toBe("Pending your approval");
+    expect(draftApprovalLabel("pending_owner", "api")).toBe("Pending your approval");
   });
 });
