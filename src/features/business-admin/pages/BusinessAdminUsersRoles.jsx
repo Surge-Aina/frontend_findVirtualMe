@@ -6,6 +6,7 @@ import { isAccountTeamsEnabled } from "@/shared/config/accountTeams";
 import { accountsApi } from "@/shared/api/accountsApi";
 import { logApiError } from "@/shared/api/safeLog";
 import { canManageAccountMembers } from "../accountAccess";
+import InviteLinkPanel from "@/features/team/InviteLinkPanel";
 
 const ROLES = ["account_admin", "editor", "viewer"];
 
@@ -17,6 +18,7 @@ export default function BusinessAdminUsersRoles() {
   const [inviteRole, setInviteRole] = useState("editor");
   const [loadingMembers, setLoadingMembers] = useState(false);
   const [membersLoadError, setMembersLoadError] = useState(null);
+  const [lastInvite, setLastInvite] = useState(null);
 
   const teamsOn = isAccountTeamsEnabled();
   const canManage = teamsOn && canManageAccountMembers(activeAccount, user);
@@ -69,11 +71,16 @@ export default function BusinessAdminUsersRoles() {
     event.preventDefault();
     if (!canManage) return;
     try {
-      await accountsApi.addMember(activeAccountId, {
+      const res = await accountsApi.addMember(activeAccountId, {
         email: inviteEmail.trim(),
         role: inviteRole,
       });
-      toast.success("Member saved");
+      setLastInvite(res.data?.invite || null);
+      toast.success(
+        res.data?.invite?.emailSent
+          ? "Invitation saved and email sent"
+          : "Invitation saved — copy the link below"
+      );
       setInviteEmail("");
       await reloadMembers();
       await refreshAccounts();
@@ -98,6 +105,7 @@ export default function BusinessAdminUsersRoles() {
     try {
       await accountsApi.removeMember(activeAccountId, membershipId);
       await reloadMembers();
+      toast.success("Member removed");
     } catch (error) {
       toast.error(error.response?.data?.error || "Could not remove member");
     }
@@ -147,6 +155,7 @@ export default function BusinessAdminUsersRoles() {
               Add
             </button>
           </div>
+          <InviteLinkPanel invite={lastInvite} emailSent={lastInvite?.emailSent} />
         </form>
       ) : null}
 

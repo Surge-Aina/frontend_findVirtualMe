@@ -6,6 +6,7 @@ import { AccountContext } from "@/shared/context/AccountContext";
 import { isAccountTeamsEnabled } from "@/shared/config/accountTeams";
 import { accountsApi } from "@/shared/api/accountsApi";
 import { logApiError } from "@/shared/api/safeLog";
+import InviteLinkPanel from "./InviteLinkPanel";
 
 const ROLES = ["account_admin", "editor", "viewer"];
 
@@ -16,6 +17,7 @@ export default function TeamPage() {
   const [members, setMembers] = useState([]);
   const [inviteEmail, setInviteEmail] = useState("");
   const [inviteRole, setInviteRole] = useState("editor");
+  const [lastInvite, setLastInvite] = useState(null);
 
   const teamsOn = isAccountTeamsEnabled();
   const canManage =
@@ -56,11 +58,16 @@ export default function TeamPage() {
   const onInvite = async (event) => {
     event.preventDefault();
     try {
-      await accountsApi.addMember(activeAccountId, {
+      const res = await accountsApi.addMember(activeAccountId, {
         email: inviteEmail.trim(),
         role: inviteRole,
       });
-      toast.success("Member saved");
+      setLastInvite(res.data?.invite || null);
+      toast.success(
+        res.data?.invite?.emailSent
+          ? "Invitation saved and email sent"
+          : "Invitation saved — copy the link below"
+      );
       setInviteEmail("");
       const res = await accountsApi.listMembers(activeAccountId);
       setMembers(Array.isArray(res.data?.members) ? res.data.members : []);
@@ -86,6 +93,7 @@ export default function TeamPage() {
       await accountsApi.removeMember(activeAccountId, membershipId);
       const res = await accountsApi.listMembers(activeAccountId);
       setMembers(Array.isArray(res.data?.members) ? res.data.members : []);
+      toast.success("Member removed");
     } catch (error) {
       toast.error(error.response?.data?.error || "Could not remove member");
     }
@@ -133,6 +141,7 @@ export default function TeamPage() {
               Add
             </button>
           </div>
+          <InviteLinkPanel invite={lastInvite} emailSent={lastInvite?.emailSent} />
         </form>
 
         <section className="bg-white dark:bg-neutral-900 rounded-2xl shadow-md p-6 border border-slate-200 dark:border-neutral-700">
@@ -141,7 +150,9 @@ export default function TeamPage() {
             {members.map((member) => (
               <li key={member.id} className="py-4 flex flex-col sm:flex-row sm:items-center gap-3">
                 <div className="flex-1 min-w-0">
-                  <MemberRowEmail email={member.email} userId={member.userId} />
+                  <div className="font-medium text-slate-800 dark:text-neutral-100 truncate">
+                    {member.name || member.email || "Member"}
+                  </div>
                   <div className="text-xs text-slate-500 capitalize">{member.status}</div>
                 </div>
                 <select
@@ -168,14 +179,5 @@ export default function TeamPage() {
         </section>
       </div>
     </main>
-  );
-}
-
-function MemberRowEmail({ email, userId }) {
-  return (
-    <div className="font-medium text-slate-800 dark:text-neutral-100 truncate">
-      {email}
-      {userId ? <span className="text-xs text-slate-400 ml-2">({userId})</span> : null}
-    </div>
   );
 }

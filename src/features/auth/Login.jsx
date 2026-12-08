@@ -1,5 +1,5 @@
 import { useState, useContext } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { AuthContext } from "@/shared/context/AuthContext.jsx";
 import MaintenanceNotice from "@/shared/components/MaintenanceNotice";
 import { useMaintenance } from "@/shared/maintenance/MaintenanceProvider";
@@ -8,6 +8,8 @@ import PhoneLoginSection from "@/features/auth/phoneLogin/PhoneLoginSection";
 export default function Login() {
   const { login } = useContext(AuthContext);
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const returnTo = searchParams.get("returnTo");
   const [form, setForm] = useState({ identifier: "", password: "" });
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -31,7 +33,7 @@ export default function Login() {
     setSubmitting(true);
     try {
       await login(form.identifier.trim(), form.password);
-      navigate("/dashboard");
+      navigate(returnTo && returnTo.startsWith("/") ? returnTo : "/dashboard");
     } catch {
       setError("Sign-in failed. Check your email or username and password.");
     } finally {
