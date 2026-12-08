@@ -7,6 +7,8 @@ import { isAccountTeamsEnabled } from "@/shared/config/accountTeams";
 import { accountsApi } from "@/shared/api/accountsApi";
 import { logApiError } from "@/shared/api/safeLog";
 import InviteLinkPanel from "./InviteLinkPanel";
+import { labelForAccountRole } from "@/features/business-admin/accountRoleLabels";
+import { resolveWorkspaceDisplayName } from "@/shared/utils/accountDisplayName";
 
 const ROLES = ["account_admin", "editor", "viewer"];
 
@@ -105,7 +107,11 @@ export default function TeamPage() {
         <header>
           <h1 className="text-2xl font-semibold text-slate-800 dark:text-neutral-100">Team</h1>
           <p className="text-sm text-slate-600 dark:text-neutral-400 mt-1">
-            Members and roles for the active workspace.
+            Members and roles for{" "}
+            <span className="font-medium text-slate-800 dark:text-neutral-200">
+              {resolveWorkspaceDisplayName(activeAccount, user)}
+            </span>
+            .
           </p>
         </header>
 
@@ -130,7 +136,7 @@ export default function TeamPage() {
             >
               {ROLES.map((role) => (
                 <option key={role} value={role}>
-                  {role}
+                  {labelForAccountRole(role)}
                 </option>
               ))}
             </select>
@@ -158,14 +164,18 @@ export default function TeamPage() {
                 <select
                   value={member.role}
                   onChange={(e) => onRoleChange(member.id, e.target.value)}
+                  aria-label={`Role for ${member.name || member.email || "member"}`}
                   className="rounded-lg border border-slate-200 dark:border-neutral-600 bg-white dark:bg-neutral-800 px-3 py-2 text-sm"
                 >
                   {ROLES.map((role) => (
                     <option key={role} value={role}>
-                      {role}
+                      {labelForAccountRole(role)}
                     </option>
                   ))}
                 </select>
+                <span className="text-xs text-slate-500 dark:text-neutral-400 sm:hidden">
+                  {labelForAccountRole(member.role)}
+                </span>
                 <button
                   type="button"
                   onClick={() => onRemove(member.id)}

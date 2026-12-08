@@ -1,10 +1,22 @@
 import { resolveWorkspaceDisplayName } from "../accountDisplayName";
 
 describe("resolveWorkspaceDisplayName", () => {
-  it("uses business name when account label is generic Workspace", () => {
+  it("uses owner business name when account label is generic Workspace", () => {
     expect(
-      resolveWorkspaceDisplayName({ name: "Workspace" }, { businessName: "Demo Crumb Bakery" })
+      resolveWorkspaceDisplayName(
+        { name: "Workspace", role: "account_admin" },
+        { businessName: "Demo Crumb Bakery" }
+      )
     ).toBe("Demo Crumb Bakery");
+  });
+
+  it("does not use invitee business name for a shared workspace", () => {
+    expect(
+      resolveWorkspaceDisplayName(
+        { name: "Workspace", role: "editor" },
+        { businessName: "My Personal Biz" }
+      )
+    ).toBe("Workspace");
   });
 
   it("keeps a custom account name", () => {
