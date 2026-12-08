@@ -1,0 +1,28 @@
+import { useContext } from "react";
+import { Navigate } from "react-router-dom";
+import { AuthContext } from "@/shared/context/AuthContext";
+import { isBusinessAdminEnabled } from "@/shared/config/businessAdmin";
+
+export default function BusinessAdminRoute({ children }) {
+  const { user, token, loading } = useContext(AuthContext);
+
+  if (!isBusinessAdminEnabled()) {
+    return <Navigate to="/dashboard" replace />;
+  }
+
+  if (!token) {
+    return <Navigate to="/login" replace />;
+  }
+
+  if (loading || (token && user === null)) {
+    return (
+      <div className="max-w-3xl mx-auto px-4 py-12 text-slate-600 dark:text-neutral-300">Loading…</div>
+    );
+  }
+
+  if (user?.role === "super_admin") {
+    return <Navigate to="/admin-choice" replace />;
+  }
+
+  return children;
+}
