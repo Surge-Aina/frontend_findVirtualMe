@@ -69,8 +69,8 @@ export default function TeamPage() {
           : "Invitation saved — copy the link below"
       );
       setInviteEmail("");
-      const res = await accountsApi.listMembers(activeAccountId);
-      setMembers(Array.isArray(res.data?.members) ? res.data.members : []);
+      const listRes = await accountsApi.listMembers(activeAccountId);
+      setMembers(Array.isArray(listRes.data?.members) ? listRes.data.members : []);
       await refreshAccounts();
     } catch (error) {
       logApiError(error, "Invite member failed");
