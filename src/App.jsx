@@ -67,6 +67,7 @@ import PrivacyPolicyPage from "@/features/legal/PrivacyPolicyPage.jsx";
 import TermsOfServicePage from "@/features/legal/TermsOfServicePage.jsx";
 import ContactPage from "@/features/landing/ContactPage.jsx";
 import PricingPage from "@/features/landing/PricingPage.jsx";
+import { BusinessAdminAppRoutes } from "@/features/business-admin/BusinessAdminRoutes.jsx";
 
 // Unified portfolio (sections/blocks architecture)
 import PortfolioRenderer from "@/features/portfolios/unified/PortfolioRenderer.jsx";
@@ -132,6 +133,7 @@ export default function App() {
           {/* Main Routes */}
           <Route path="/" element={<About onGetStarted={handleGetStarted} />} />
           <Route path="/dashboard" element={<Dashboard onRequestAdmin={handleRequestAdmin} />} />
+          {BusinessAdminAppRoutes()}
           <Route path="/team" element={<TeamPage />} />
           <Route path="/developer" element={<DeveloperApiKeysPage />} />
           <Route path="/developer/webhooks" element={<WebhooksPage />} />

@@ -7,6 +7,7 @@ import { AuthContext } from "../context/AuthContext.jsx";
 import { Menu, X, User } from "lucide-react";
 import FvMark from "./FvMark";
 import AccountSwitcher from "./AccountSwitcher";
+import BusinessAdminModeSwitch from "@/features/business-admin/BusinessAdminModeSwitch";
 
 export default function Navbar() {
   const [showAuth, setShowAuth] = useState(false);
@@ -71,6 +72,7 @@ export default function Navbar() {
               <span className="relative z-10">Developers</span>
               <span className="absolute inset-0 w-1/3 h-full bg-blue-200/40 transform -skew-x-12 -translate-x-full group-hover:translate-x-full transition-transform duration-700"></span>
             </button>
+            {user && <BusinessAdminModeSwitch />}
             {user && <AccountSwitcher />}
             {user && user.role === "admin" && (
               <button
@@ -248,6 +250,11 @@ export default function Navbar() {
               >
                 Admin
               </button>
+            )}
+            {user && (
+              <div className="w-full px-6 py-2 flex justify-center">
+                <BusinessAdminModeSwitch />
+              </div>
             )}
             {user && (
               <button
