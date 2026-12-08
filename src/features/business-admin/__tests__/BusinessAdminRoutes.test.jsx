@@ -42,16 +42,18 @@ function runRoutes() {
 }
 
 describe("BusinessAdminAppRoutes", () => {
-  it("returns null when the shell is hidden", () => {
+  it("always returns a route tree so deep links can mount guards", () => {
     isBusinessAdminShellVisible.mockReturnValue(false);
-    expect(runRoutes()).toBeNull();
-  });
-
-  it("returns a route tree when the shell is visible", () => {
-    isBusinessAdminShellVisible.mockReturnValue(true);
     const tree = runRoutes();
     expect(tree).not.toBeNull();
     expect(tree.props.path).toBe(BUSINESS_ADMIN_BASE_PATH);
+  });
+
+  it("includes configured placeholder modules such as accounting", () => {
+    isBusinessAdminShellVisible.mockReturnValue(true);
+    const tree = runRoutes();
+    expect(tree).not.toBeNull();
     expect(getBusinessAdminNavItems().some((item) => item.id === "users")).toBe(true);
+    expect(getBusinessAdminNavItems().some((item) => item.segment === "accounting")).toBe(true);
   });
 });

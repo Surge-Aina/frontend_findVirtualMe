@@ -7,6 +7,7 @@ import { accountsApi } from "@/shared/api/accountsApi";
 import { logApiError } from "@/shared/api/safeLog";
 import { canManageAccountMembers } from "../accountAccess";
 import InviteLinkPanel from "@/features/team/InviteLinkPanel";
+import { labelForAccountRole } from "../accountRoleLabels";
 
 const ROLES = ["account_admin", "editor", "viewer"];
 
@@ -105,7 +106,6 @@ export default function BusinessAdminUsersRoles() {
     try {
       await accountsApi.removeMember(activeAccountId, membershipId);
       await reloadMembers();
-      toast.success("Member removed");
     } catch (error) {
       toast.error(error.response?.data?.error || "Could not remove member");
     }
@@ -144,7 +144,7 @@ export default function BusinessAdminUsersRoles() {
             >
               {ROLES.map((role) => (
                 <option key={role} value={role}>
-                  {role}
+                  {labelForAccountRole(role)}
                 </option>
               ))}
             </select>
@@ -186,7 +186,7 @@ export default function BusinessAdminUsersRoles() {
                     >
                       {ROLES.map((role) => (
                         <option key={role} value={role}>
-                          {role}
+                          {labelForAccountRole(role)}
                         </option>
                       ))}
                     </select>
@@ -199,8 +199,8 @@ export default function BusinessAdminUsersRoles() {
                     </button>
                   </>
                 ) : (
-                  <span className="text-sm capitalize text-slate-600 dark:text-neutral-300">
-                    {member.role?.replace(/_/g, " ")}
+                  <span className="text-sm text-slate-600 dark:text-neutral-300">
+                    {labelForAccountRole(member.role)}
                   </span>
                 )}
               </li>
