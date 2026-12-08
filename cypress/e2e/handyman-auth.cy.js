@@ -97,7 +97,7 @@ describe("FE-E2E-HM-AUTH-1 — Handyman Studio auth", () => {
     cy.wait("@login");
     cy.tick(4000);
 
-    cy.location("pathname", { timeout: 20000 }).should("eq", "/onboarding_info");
+    cy.location("pathname", { timeout: 20000 }).should("eq", "/dashboard");
     cy.window().then((win) => {
       expect(win.localStorage.getItem("token")).to.eq("hm-auth-token");
       expect(win.localStorage.getItem("email")).to.eq(user.email);
