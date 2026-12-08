@@ -1,6 +1,6 @@
 import { useState, useContext } from "react";
-import Auth from "@/features/auth/Auth.jsx";
-import SignUp from "@/features/auth/SignUp.jsx";
+import AuthPanel from "@/features/auth/AuthPanel";
+import { createPortal } from "react-dom";
 import { motion } from "framer-motion";
 import { useNavigate } from "react-router-dom";
 import { AuthContext } from "../context/AuthContext.jsx";
@@ -12,7 +12,6 @@ import { isBusinessAdminEnabled } from "@/shared/config/businessAdmin";
 
 export default function Navbar() {
   const [showAuth, setShowAuth] = useState(false);
-  const [authMode, setAuthMode] = useState("login");
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   // const { contextLoggedIn, contextLogout } = useContext(AuthContext);
   const { logout, user } = useContext(AuthContext);
@@ -133,55 +132,50 @@ export default function Navbar() {
                 <button
                   data-testid="open-auth-modal"
                   className="relative px-4 py-2 rounded-xl transition-colors text-slate-800 dark:text-neutral-200 overflow-hidden group border border-blue-300 dark:border-blue-700"
-                  onClick={() => {
-                    setShowAuth(true);
-                    setAuthMode("login");
-                  }}
+                  onClick={() => setShowAuth(true)}
                 >
                   <span className="relative z-10">Log in / Sign up</span>
                   <span className="absolute inset-0 w-1/3 h-full bg-blue-200/40 transform -skew-x-12 -translate-x-full group-hover:translate-x-full transition-transform duration-700"></span>
                 </button>
-                {showAuth && (
-                  <div
-                    className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 dark:bg-black/60 min-h-screen"
-                    style={{ backdropFilter: "blur(2px)" }}
-                  >
-                    <div className="relative max-w-md w-full mx-auto bg-gradient-to-br from-slate-100 to-slate-300 dark:from-neutral-800 dark:to-neutral-900 border border-slate-300 dark:border-neutral-600 rounded-2xl shadow-2xl px-4 py-8 sm:px-10 sm:py-12 z-10">
-                      <button
-                        onClick={() => setShowAuth(false)}
-                        className="absolute top-4 right-4 text-slate-700 dark:text-neutral-300 text-xl font-bold hover:text-slate-900 dark:hover:text-white"
-                        aria-label="Close"
+                {showAuth &&
+                  createPortal(
+                    <div
+                      data-testid="backdrop"
+                      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 dark:bg-black/60 min-h-screen"
+                      style={{ backdropFilter: "blur(2px)" }}
+                      onClick={() => setShowAuth(false)}
+                    >
+                      <div
+                        className="relative max-w-md w-full mx-4 sm:mx-auto bg-gradient-to-br from-slate-100 to-slate-300 dark:from-neutral-800 dark:to-neutral-900 border border-slate-300 dark:border-neutral-600 rounded-2xl shadow-2xl px-4 py-8 sm:px-10 sm:py-12"
+                        onClick={(e) => e.stopPropagation()}
+                        data-testid="navbar-auth-modal"
                       >
-                        ×
-                      </button>
-                      {authMode === "login" ? (
-                        <>
-                          <Auth onSignUpClick={() => setAuthMode("signup")} onClose={() => setShowAuth(false)} />
-                          <div className="mt-4 text-center">
-                            <button
-                              className="text-blue-600 dark:text-blue-400 font-semibold underline"
-                              onClick={() => setAuthMode("signup")}
-                            >
-                              Don't have an account? Sign up
-                            </button>
-                          </div>
-                        </>
-                      ) : (
-                        <>
-                          <SignUp onClose={() => setShowAuth(false)} onLoginClick={() => setAuthMode("login")} />
-                          <div className="mt-4 text-center">
-                            <button
-                              className="text-blue-600 dark:text-blue-400 font-semibold underline"
-                              onClick={() => setAuthMode("login")}
-                            >
-                              Already have an account? Log in
-                            </button>
-                          </div>
-                        </>
-                      )}
-                    </div>
-                  </div>
-                )}
+                        <button
+                          type="button"
+                          onClick={() => setShowAuth(false)}
+                          className="absolute top-4 right-4 text-slate-700 dark:text-neutral-300 text-xl font-bold hover:text-slate-900 dark:hover:text-white z-20"
+                          aria-label="Close"
+                        >
+                          ×
+                        </button>
+                        <AuthPanel onClose={() => setShowAuth(false)} showOnboardingLink={false} />
+                        <p className="mt-4 text-center text-sm text-slate-600 dark:text-neutral-300">
+                          Don&apos;t have an account?{" "}
+                          <button
+                            type="button"
+                            className="text-blue-600 dark:text-blue-400 font-semibold underline relative z-20"
+                            onClick={() => {
+                              setShowAuth(false);
+                              navigate("/onboarding");
+                            }}
+                          >
+                            Sign up
+                          </button>
+                        </p>
+                      </div>
+                    </div>,
+                    document.body
+                  )}
               </>
             )}
           </div>

@@ -157,6 +157,56 @@ Cypress.Commands.add("ensurePMPortfolio", () => {
     });
 });
 
+/** Open navbar login modal (single shell). */
+Cypress.Commands.add("openNavbarAuthModal", () => {
+  cy.get('[data-testid="open-auth-modal"]', { timeout: 20000 })
+    .should("be.visible")
+    .click({ force: true });
+  cy.get('[data-testid="navbar-auth-modal"]', { timeout: 20000 }).should("exist");
+});
+
+/** Switch navbar auth modal from login to embedded sign-up form. */
+Cypress.Commands.add("navbarSwitchToSignUp", () => {
+  cy.contains("button", /don't have an account\? sign up/i).click();
+  cy.contains("h2", "Sign Up").should("be.visible");
+});
+
+/** Sticky cookie FAB overlaps onboarding footer actions in preview e2e. */
+Cypress.Commands.add("hideCookieSettingsFab", () => {
+  cy.document().then((doc) => {
+    const el = doc.querySelector('[aria-label="Cookie Settings"]');
+    if (el) el.style.display = "none";
+  });
+});
+
+Cypress.Commands.add("clickCompleteOnboardingSetup", () => {
+  cy.hideCookieSettingsFab();
+  cy.contains("button", /complete setup/i).click({ force: true });
+});
+
+Cypress.Commands.add("clickOnboardingSkillsContinue", () => {
+  cy.hideCookieSettingsFab();
+  cy.get('[data-cy="skills-continue"]', { timeout: 20000 })
+    .should("be.visible")
+    .click({ force: true });
+  cy.get("[data-cy=step-userInfo]", { timeout: 20000 }).should("exist");
+});
+
+Cypress.Commands.add("completeOnboardingAccountStep", (user = {}) => {
+  const firstName = user.firstName || "Cypress";
+  const lastName = user.lastName || "User";
+  const email = user.email || `cypress_${Date.now()}@example.invalid`;
+  const password = user.password || "Cypress-Only-1!";
+
+  cy.get("[data-cy=step-account]", { timeout: 20000 }).should("exist");
+  cy.get("#account-firstName").clear().type(firstName);
+  cy.get("#account-lastName").clear().type(lastName);
+  cy.get("#account-email").clear().type(email);
+  cy.get("#account-password").clear().type(password, { log: false });
+  cy.get('[data-testid="onboarding-sticky-actions"]').contains("button", /continue/i).click();
+  cy.get("[data-cy=step-goal]").should("exist");
+});
+
 Cypress.Commands.add("clearAllProjects", () => {
   cy.get("body").then(($body) => {
     if ($body.find('[data-testid="edit-project-btn"]').length > 0) {

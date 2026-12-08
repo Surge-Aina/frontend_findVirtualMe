@@ -80,23 +80,18 @@ describe("FE-E2E-HM-AUTH-1 — Handyman Studio auth", () => {
       body: meResponse,
     }).as("getMe");
 
-    cy.visit("/");
-    cy.contains("button", /log in\s*\/\s*sign up/i).click();
-    cy.contains("button", /^sign up$/i).click();
+    cy.visit("/onboarding");
+    cy.completeOnboardingAccountStep(user);
 
     cy.get("[data-cy=goal-card-find-job]").click();
     cy.get("[data-cy=industry-other]").click();
     cy.contains("button", "Customer Service").click();
-    cy.get("[data-cy=skills-continue]").click();
+    cy.clickOnboardingSkillsContinue();
 
-    cy.get("#firstName").type(user.firstName);
-    cy.get("#lastName").type(user.lastName);
-    cy.get("#email").clear().type(user.email);
-    cy.get("#password").type(user.password, { log: false });
     cy.get("#username").type(user.username);
 
     cy.clock();
-    cy.contains("Complete Setup").click();
+    cy.clickCompleteOnboardingSetup();
 
     cy.wait("@signup");
     cy.wait("@login");
@@ -154,7 +149,7 @@ describe("FE-E2E-HM-AUTH-1 — Handyman Studio auth", () => {
     }).as("getPublicList");
 
     cy.visit("/");
-    cy.contains("button", /log in\s*\/\s*sign up/i).click();
+    cy.openNavbarAuthModal();
     fillLoginForm(user.email, user.password);
     cy.contains("button", /^sign in$/i).click();
 

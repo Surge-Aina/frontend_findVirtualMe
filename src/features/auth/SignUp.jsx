@@ -7,7 +7,7 @@ import { useNavigate } from "react-router-dom";
 import MaintenanceNotice from "@/shared/components/MaintenanceNotice";
 import { useMaintenance } from "@/shared/maintenance/MaintenanceProvider";
 
-export default function SignUp() {
+export default function SignUp({ embedded = false, onClose }) {
   const apiUrl = import.meta.env.VITE_BACKEND_API;
   const [form, setForm] = useState({ name: "", email: "", password: "", username: "" });
   const [success, setSuccess] = useState(false);
@@ -41,6 +41,7 @@ export default function SignUp() {
 
       setSuccess(true);
       toast.success("Sign up successful!");
+      if (onClose) onClose();
       navigate("/dashboard");
     } catch (err) {
       logApiError(err, "Sign up failed");
@@ -49,7 +50,13 @@ export default function SignUp() {
   };
 
   return (
-    <div className="max-w-md mx-auto mt-20 p-6 bg-white dark:bg-neutral-900 rounded-xl shadow-md border border-transparent dark:border-neutral-700">
+    <div
+      className={
+        embedded
+          ? "w-full"
+          : "max-w-md mx-auto mt-20 p-6 bg-white dark:bg-neutral-900 rounded-xl shadow-md border border-transparent dark:border-neutral-700"
+      }
+    >
       <h2 className="text-2xl font-semibold mb-4 text-center text-slate-800 dark:text-neutral-100">Sign Up</h2>
       <MaintenanceNotice />
       <form className="space-y-4" onSubmit={handleSignUp}>

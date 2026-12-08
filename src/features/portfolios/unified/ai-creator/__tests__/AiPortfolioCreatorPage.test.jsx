@@ -94,6 +94,26 @@ describe("AiPortfolioCreatorPage", () => {
     localStorage.setItem("token", "tok");
   });
 
+  it("shows plan limit toast when API returns PLAN_LIMIT", async () => {
+    portfolioApi.generateAgent.mockRejectedValueOnce({
+      response: {
+        data: {
+          code: "PLAN_LIMIT",
+          message: "Upgrade to create more AI portfolios.",
+        },
+      },
+    });
+    renderPage();
+    fireEvent.change(
+      screen.getByPlaceholderText(/Example: Create a warm consulting portfolio/i),
+      { target: { value: "A prompt" } }
+    );
+    fireEvent.click(screen.getByRole("button", { name: /create portfolio/i }));
+    await waitFor(() => {
+      expect(toast.error).toHaveBeenCalledWith("Upgrade to create more AI portfolios.");
+    });
+  });
+
   it("shows unsupported-block toast with suggestions from API", async () => {
     portfolioApi.generateAgent.mockRejectedValueOnce({
       response: {

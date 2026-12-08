@@ -1,4 +1,5 @@
 import { FaCheck } from "react-icons/fa";
+import { isGenericServiceItem, isGenericServicesIntro, pickPublicCopy } from "./generatedCopy";
 
 function HealthcareServices({ items = [] }) {
   return (
@@ -76,8 +77,12 @@ function HandymanServices({ sectionTitle, sectionIntro, items = [] }) {
 }
 
 function AgentServices(data) {
-  const items = Array.isArray(data.items) ? data.items : [];
+  const rawItems = Array.isArray(data.items) ? data.items : [];
+  const items = rawItems.filter((service) => !isGenericServiceItem(service));
   if (items.length === 0) return null;
+
+  const sectionIntro = pickPublicCopy(data.sectionIntro);
+  const showIntro = sectionIntro && !isGenericServicesIntro(sectionIntro);
 
   return (
     <section className="py-16">
@@ -86,10 +91,9 @@ function AgentServices(data) {
           <h2 className="text-3xl font-bold text-[color:var(--agent-text)] mb-4">
             {data.sectionTitle || "Services"}
           </h2>
-          {(data.sectionIntro || data.viewAllText || data.bookButtonText) && (
+          {showIntro && (
             <p className="text-[color:var(--agent-muted)] max-w-3xl mb-10">
-              {data.sectionIntro ||
-                "Choose the mix of offers, specialties, or deliverables that best describes this custom portfolio."}
+              {sectionIntro}
             </p>
           )}
           <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">

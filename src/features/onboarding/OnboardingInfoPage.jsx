@@ -2,6 +2,11 @@ import React, { useContext } from "react";
 import { useNavigate } from "react-router-dom";
 import { AuthContext } from "@/shared/context/AuthContext";
 import PortfolioTemplateOptions from "./components/PortfolioTemplateOptions";
+import {
+  labelForExperience,
+  labelForGoal,
+  labelForIndustry,
+} from "./onboardingLabels";
 
 export default function OnboardingInfoPage() {
   const navigate = useNavigate();
@@ -34,15 +39,22 @@ export default function OnboardingInfoPage() {
             {user.bio}
           </p>
         )}
-        <p className="mb-2">
-          <strong>Goal:</strong> {user.goal}
-        </p>
-        <p className="mb-2">
-          <strong>Industry:</strong> {user.industry}
-        </p>
-        <p className="mb-2">
-          <strong>Experience Level:</strong> {user.experienceLevel}
-        </p>
+        {labelForGoal(user.goal) ? (
+          <p className="mb-2">
+            <strong>Goal:</strong> {labelForGoal(user.goal)}
+          </p>
+        ) : null}
+        {labelForIndustry(user.industry) ? (
+          <p className="mb-2">
+            <strong>Industry:</strong> {labelForIndustry(user.industry)}
+          </p>
+        ) : null}
+        {labelForExperience(user.experience ?? user.experienceLevel) ? (
+          <p className="mb-2">
+            <strong>Experience:</strong>{" "}
+            {labelForExperience(user.experience ?? user.experienceLevel)}
+          </p>
+        ) : null}
         {user.skills && user.skills.length > 0 && (
           <p className="mb-2">
             <strong>Skills:</strong> {user.skills.join(", ")}

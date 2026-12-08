@@ -1,5 +1,6 @@
 import { FaEnvelope, FaPhone, FaMapMarkerAlt, FaFileAlt } from "react-icons/fa";
 import { usePortfolioView } from "../context/PortfolioViewContext";
+import { isMeaningfulContactValue } from "./contactDisplay";
 
 function SocialRow({ socialLinks, variant = "pm" }) {
   if (!socialLinks) return null;
@@ -51,6 +52,12 @@ export default function SummaryBlock({ template, ...data }) {
   const displayTitle = data.title || (isPM ? "Your professional title" : "");
   const showPlaceholderHint = isPM && !data.name && !data.title && !data.bio && !data.summary;
   const socialLinks = isPM && ctx?.socialLinks ? ctx.socialLinks : null;
+  const contactEmail = ctx?.contactData?.email;
+  const summaryEmailNorm = String(data.email || "").trim().toLowerCase();
+  const contactEmailNorm = String(contactEmail || "").trim().toLowerCase();
+  const showEmailInSummary =
+    isMeaningfulContactValue(data.email) &&
+    (!isMeaningfulContactValue(contactEmail) || summaryEmailNorm !== contactEmailNorm);
 
   if (isDS) {
     return (
@@ -135,24 +142,20 @@ export default function SummaryBlock({ template, ...data }) {
                 <span className="text-[var(--ds-dim)]">--contact--</span>
               </div>
               <div className="mt-3 flex flex-wrap gap-4 text-sm font-mono">
-                {(data.email || isPM) && (
+                {isMeaningfulContactValue(data.email) && (
                   <a
-                    href={data.email ? `mailto:${data.email}` : undefined}
-                    className={`flex items-center gap-2 ${
-                      data.email ? "text-emerald-400/90 hover:text-emerald-300" : "text-[var(--ds-dim)] italic pointer-events-none"
-                    }`}
+                    href={`mailto:${data.email}`}
+                    className="flex items-center gap-2 text-emerald-400/90 hover:text-emerald-300"
                   >
-                    <FaEnvelope /> {data.email || "you@email.com"}
+                    <FaEnvelope /> {data.email}
                   </a>
                 )}
-                {(data.phone || isPM) && (
+                {isMeaningfulContactValue(data.phone) && (
                   <a
-                    href={data.phone ? `tel:${data.phone}` : undefined}
-                    className={`flex items-center gap-2 ${
-                      data.phone ? "text-emerald-400/90 hover:text-emerald-300" : "text-[var(--ds-dim)] italic pointer-events-none"
-                    }`}
+                    href={`tel:${data.phone}`}
+                    className="flex items-center gap-2 text-emerald-400/90 hover:text-emerald-300"
                   >
-                    <FaPhone /> {data.phone || "+1 (555) 000-0000"}
+                    <FaPhone /> {data.phone}
                   </a>
                 )}
                 {(data.location || isPM) && (
@@ -249,20 +252,20 @@ export default function SummaryBlock({ template, ...data }) {
             )}
 
             <div className="mt-6 border-t pt-6 flex flex-wrap gap-4 text-sm border-[color:var(--agent-border)] text-[color:var(--agent-text)]">
-              {(data.email || (isPM && !data.email)) && (
+              {showEmailInSummary && (
                 <a
-                  href={data.email ? `mailto:${data.email}` : undefined}
-                  className={`flex items-center gap-2 ${data.email ? "hover:opacity-80" : "text-[color:var(--agent-muted)] italic pointer-events-none"}`}
+                  href={`mailto:${data.email}`}
+                  className="flex items-center gap-2 hover:opacity-80"
                 >
-                  <FaEnvelope /> {data.email || "you@email.com"}
+                  <FaEnvelope /> {data.email}
                 </a>
               )}
-              {(data.phone || (isPM && !data.phone)) && (
+              {isMeaningfulContactValue(data.phone) && (
                 <a
-                  href={data.phone ? `tel:${data.phone}` : undefined}
-                  className={`flex items-center gap-2 ${data.phone ? "hover:opacity-80" : "text-[color:var(--agent-muted)] italic pointer-events-none"}`}
+                  href={`tel:${data.phone}`}
+                  className="flex items-center gap-2 hover:opacity-80"
                 >
-                  <FaPhone /> {data.phone || "+1 (555) 000-0000"}
+                  <FaPhone /> {data.phone}
                 </a>
               )}
               {data.resumeUrl && (
@@ -350,20 +353,20 @@ export default function SummaryBlock({ template, ...data }) {
           )}
 
           <div className="mt-6 border-t border-white/10 pt-6 flex flex-wrap gap-4 text-sm text-slate-300">
-            {(data.email || (isPM && !data.email)) && (
+            {isMeaningfulContactValue(data.email) && (
               <a
-                href={data.email ? `mailto:${data.email}` : undefined}
-                className={`flex items-center gap-2 ${data.email ? "hover:text-blue-400" : "text-slate-500 italic pointer-events-none"}`}
+                href={`mailto:${data.email}`}
+                className="flex items-center gap-2 hover:text-blue-400"
               >
-                <FaEnvelope /> {data.email || "you@email.com"}
+                <FaEnvelope /> {data.email}
               </a>
             )}
-            {(data.phone || (isPM && !data.phone)) && (
+            {isMeaningfulContactValue(data.phone) && (
               <a
-                href={data.phone ? `tel:${data.phone}` : undefined}
-                className={`flex items-center gap-2 ${data.phone ? "hover:text-blue-400" : "text-slate-500 italic pointer-events-none"}`}
+                href={`tel:${data.phone}`}
+                className="flex items-center gap-2 hover:text-blue-400"
               >
-                <FaPhone /> {data.phone || "+1 (555) 000-0000"}
+                <FaPhone /> {data.phone}
               </a>
             )}
             {data.resumeUrl && (

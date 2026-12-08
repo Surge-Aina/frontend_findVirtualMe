@@ -63,6 +63,17 @@ describe("SummaryBlock", () => {
     expect(screen.getByText("Short sum")).toBeInTheDocument();
   });
 
+  it("does not render placeholder phone when phone is empty", () => {
+    render(
+      wrap(
+        <SummaryBlock template="agent" name="Sam" title="Owner" email="sam@example.test" />,
+        { ...basePortfolio, template: "agent" }
+      )
+    );
+    expect(screen.queryByText("+1 (555) 000-0000")).not.toBeInTheDocument();
+    expect(screen.getByText("sam@example.test")).toBeInTheDocument();
+  });
+
   it("shows social Connect links when portfolio has socialLinks", () => {
     render(
       wrap(

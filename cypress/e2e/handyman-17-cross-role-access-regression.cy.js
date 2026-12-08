@@ -59,7 +59,7 @@ const resetSession = () => {
 };
 
 const loginViaModal = (email) => {
-  cy.contains("button, a", /log in.*sign up/i, { timeout: 20000 }).should("exist").click({ force: true });
+  cy.openNavbarAuthModal();
 
   cy.get('input#email, input[name="email"]').first().should("exist").clear().type(email);
 
@@ -86,12 +86,14 @@ const signupVendor = () => {
     },
   }).as("signup");
 
-  cy.visit("/");
-
-  cy.contains("button, a", /log in.*sign up/i, { timeout: 20000 }).should("exist").click({ force: true });
-
-  cy.contains("button, a", /^sign up$/i, { timeout: 20000 }).click();
+  cy.visit("/onboarding");
   cy.location("pathname", { timeout: 20000 }).should("eq", "/onboarding");
+  cy.completeOnboardingAccountStep({
+    firstName: vendorUser.firstName,
+    lastName: vendorUser.lastName,
+    email: vendorUser.email,
+    password: SYNTHETIC_PASSWORD,
+  });
 
   cy.contains(/what's your main goal\?/i, { timeout: 20000 }).should("be.visible");
   cy.contains(/find a job/i).click();
@@ -101,16 +103,12 @@ const signupVendor = () => {
 
   cy.contains(/what are your skills\?/i, { timeout: 20000 }).should("be.visible");
   cy.contains(/^customer service$/i).click();
-  cy.contains("button", /^continue$/i).click();
+  cy.clickOnboardingSkillsContinue();
 
   cy.contains(/tell us about yourself/i, { timeout: 20000 }).should("be.visible");
-  cy.get("#firstName").type(vendorUser.firstName);
-  cy.get("#lastName").type(vendorUser.lastName);
-  cy.get("#email").type(vendorUser.email);
-  cy.get("#password").type(SYNTHETIC_PASSWORD, { log: false });
   cy.get("#username").type(vendorUser.username);
 
-  cy.contains("button", /complete setup/i).click();
+  cy.clickCompleteOnboardingSetup();
 
   cy.wait("@signup").its("response.statusCode").should("be.oneOf", [200, 201]);
   cy.wait("@login").its("response.statusCode").should("be.oneOf", [200, 201]);

@@ -3,6 +3,7 @@ import axios from "axios";
 import { toast } from "react-toastify";
 import { FaPhone, FaEnvelope, FaMapMarkerAlt, FaClock, FaWhatsapp } from "react-icons/fa";
 import { usePortfolioView } from "../context/PortfolioViewContext";
+import { isMeaningfulContactValue } from "./contactDisplay";
 
 function HealthcareContact(data) {
   const [form, setForm] = useState({ name: "", email: "", phone: "", subject: "", message: "" });
@@ -233,7 +234,10 @@ function HandymanContact(data) {
 function ProjectManagerContact({ template = "projectManager", ...data }) {
   const ctx = usePortfolioView();
   const portfolioId = ctx?.portfolioId;
-  const hasAny = data.email || data.phone || data.location;
+  const showEmail = isMeaningfulContactValue(data.email);
+  const showPhone = isMeaningfulContactValue(data.phone);
+  const showLocation = isMeaningfulContactValue(data.location);
+  const hasAny = showEmail || showPhone || showLocation;
   const isDS = template === "dataScientist";
   const isAgent = template === "agent";
 
@@ -298,25 +302,25 @@ function ProjectManagerContact({ template = "projectManager", ...data }) {
           </p>
         )}
         <div className={`flex flex-wrap gap-6 justify-center ${isDS ? "text-[var(--ds-text-muted)] font-mono text-sm" : isAgent ? "text-[color:var(--agent-text)] text-sm" : "text-slate-300"}`}>
-          {(data.email || !hasAny) && (
+          {showEmail && (
             <a
-              href={data.email ? `mailto:${data.email}` : undefined}
-              className={`flex items-center gap-2 transition-colors ${data.email ? (isAgent ? "hover:opacity-80" : "hover:text-blue-400") : isAgent ? "text-[color:var(--agent-muted)] italic pointer-events-none" : "text-slate-500 italic pointer-events-none"}`}
+              href={`mailto:${data.email}`}
+              className={`flex items-center gap-2 transition-colors ${isAgent ? "hover:opacity-80" : "hover:text-blue-400"}`}
             >
-              <FaEnvelope /> {data.email || "you@email.com"}
+              <FaEnvelope /> {data.email}
             </a>
           )}
-          {(data.phone || !hasAny) && (
+          {showPhone && (
             <a
-              href={data.phone ? `tel:${data.phone}` : undefined}
-              className={`flex items-center gap-2 transition-colors ${data.phone ? (isAgent ? "hover:opacity-80" : "hover:text-blue-400") : isAgent ? "text-[color:var(--agent-muted)] italic pointer-events-none" : "text-slate-500 italic pointer-events-none"}`}
+              href={`tel:${data.phone}`}
+              className={`flex items-center gap-2 transition-colors ${isAgent ? "hover:opacity-80" : "hover:text-blue-400"}`}
             >
-              <FaPhone /> {data.phone || "+1 (555) 000-0000"}
+              <FaPhone /> {data.phone}
             </a>
           )}
-          {(data.location || !hasAny) && (
-            <span className={`flex items-center gap-2 ${data.location ? "" : isAgent ? "text-[color:var(--agent-muted)] italic" : "text-slate-500 italic"}`}>
-              <FaMapMarkerAlt /> {data.location || "City, Country"}
+          {showLocation && (
+            <span className="flex items-center gap-2">
+              <FaMapMarkerAlt /> {data.location}
             </span>
           )}
         </div>

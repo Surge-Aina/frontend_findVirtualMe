@@ -88,13 +88,9 @@ describe("Project Manager - Full Sign Up + Onboarding", () => {
       },
     }).as("getMe");
 
-    // Open modal
-    cy.contains("Log in / Sign up").click({ force: true });
-
-    // Go to onboarding
-    cy.contains("button", "Sign Up").scrollIntoView().click({ force: true });
-
+    cy.visit("/onboarding");
     cy.url().should("include", "/onboarding");
+    cy.completeOnboardingAccountStep(newUser);
 
     // Step 1 - Goal
     cy.get("[data-cy=goal-card-find-job]").click();
@@ -107,17 +103,13 @@ describe("Project Manager - Full Sign Up + Onboarding", () => {
 
     // Step 4 - Skills
     cy.get("[data-cy=skill-javascript]").click();
-    cy.get("[data-cy=skills-continue]").click();
+    cy.clickOnboardingSkillsContinue();
 
     // Step 5 - User Info
-    cy.get("#firstName").type(newUser.firstName);
-    cy.get("#lastName").type(newUser.lastName);
-    cy.get("#email").clear().type(newUser.email);
-    cy.get("#password").type(newUser.password);
     cy.get("#username").type(newUser.username);
 
     cy.clock();
-    cy.contains("Complete Setup").click();
+    cy.clickCompleteOnboardingSetup();
     cy.wait("@signupRequest");
     cy.wait("@loginRequest");
     cy.tick(4000);
