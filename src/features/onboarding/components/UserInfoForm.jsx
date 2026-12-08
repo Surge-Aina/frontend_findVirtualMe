@@ -171,27 +171,29 @@ export default function UserInfoForm({
         ) : null}
 
         {!account ? (
-        <div>
-          <label htmlFor="password" className="block mb-1 font-medium text-gray-700">
-            Password *
-          </label>
-          <input
-            id="password"
-            type="password"
-            value={userInfo.password}
-            onChange={(e) => handleInputChange("password", e.target.value)}
-            className={`w-full px-3 py-2 border rounded-md ${errors.password ? "border-red-500" : "border-gray-300"}`}
-            placeholder="Enter a password"
-          />
-          {errors.password && <p className="text-red-500 text-sm mt-1">{errors.password}</p>}
-        </div>
-        <div className="mt-2 space-y-1 text-sm">
-          <PasswordRule valid={passwordChecks.length} label="At least 8 characters" />
-          <PasswordRule valid={passwordChecks.upper} label="One uppercase letter" />
-          <PasswordRule valid={passwordChecks.lower} label="One lowercase letter" />
-          <PasswordRule valid={passwordChecks.number} label="One number" />
-          <PasswordRule valid={passwordChecks.special} label="One special character" />
-        </div>
+          <>
+            <div>
+              <label htmlFor="password" className="block mb-1 font-medium text-gray-700">
+                Password *
+              </label>
+              <input
+                id="password"
+                type="password"
+                value={userInfo.password}
+                onChange={(e) => handleInputChange("password", e.target.value)}
+                className={`w-full px-3 py-2 border rounded-md ${errors.password ? "border-red-500" : "border-gray-300"}`}
+                placeholder="Enter a password"
+              />
+              {errors.password && <p className="text-red-500 text-sm mt-1">{errors.password}</p>}
+            </div>
+            <div className="mt-2 space-y-1 text-sm">
+              <PasswordRule valid={passwordChecks.length} label="At least 8 characters" />
+              <PasswordRule valid={passwordChecks.upper} label="One uppercase letter" />
+              <PasswordRule valid={passwordChecks.lower} label="One lowercase letter" />
+              <PasswordRule valid={passwordChecks.number} label="One number" />
+              <PasswordRule valid={passwordChecks.special} label="One special character" />
+            </div>
+          </>
         ) : null}
 
         {/* Username */}
