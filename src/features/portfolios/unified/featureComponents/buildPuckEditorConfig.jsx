@@ -32,8 +32,33 @@ export function buildPuckEditorConfig(serializableConfig, template) {
     }
     const blockType = definition?.metadata?.blockType;
     const Block = blockType ? BLOCK_COMPONENTS[blockType] : null;
+    let fields = definition.fields;
+    if (type === "Services" && definition?.fields?.items) {
+      const itemFields = definition.fields.items;
+      fields = {
+        ...definition.fields,
+        items: {
+          ...itemFields,
+          getItemSummary: (item) => {
+            const label = String(item?.title || "").trim();
+            return label || "Service";
+          },
+          arrayFields: {
+            ...itemFields.arrayFields,
+            features: itemFields.arrayFields?.features
+              ? {
+                  ...itemFields.arrayFields.features,
+                  getItemSummary: (row) => String(row?.text || "").trim() || "Bullet",
+                }
+              : itemFields.arrayFields?.features,
+          },
+        },
+      };
+    }
+
     const componentConfig = {
       ...definition,
+      fields,
       render: (props) => {
         if (!Block) return null;
         const blockData = blockDataFromPuckRenderProps(type, props, template);
@@ -54,7 +79,13 @@ export function buildPuckEditorConfig(serializableConfig, template) {
             />
           );
         }
-        return <Block template={template} {...blockData} />;
+        const block = (
+          <Block template={template} {...blockData} editorPreview />
+        );
+        if (template === "agent" && blockType === "services") {
+          return <div className="portfolio-theme-agent min-h-[12rem]">{block}</div>;
+        }
+        return block;
       },
     };
 

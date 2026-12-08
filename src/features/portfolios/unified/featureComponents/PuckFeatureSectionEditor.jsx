@@ -99,13 +99,21 @@ export function PuckFeatureSectionEditor({
     [schedulePersist]
   );
 
-  if (!puckType || !puckConfig || !editorData) return null;
+  const sectionOnlyPuckConfig = useMemo(() => {
+    if (!puckConfig) return null;
+    return {
+      ...puckConfig,
+      root: { fields: {}, render: () => null },
+    };
+  }, [puckConfig]);
+
+  if (!puckType || !sectionOnlyPuckConfig || !editorData) return null;
 
   return (
     <div className="puck-feature-section-editor rounded-lg border border-gray-200 dark:border-neutral-700 overflow-hidden">
       <Puck
         key={puckRemountKey}
-        config={puckConfig}
+        config={sectionOnlyPuckConfig}
         data={editorData}
         onChange={handleChange}
         permissions={{ drag: false, insert: false, delete: false, duplicate: false }}

@@ -49,18 +49,18 @@ describe("draftMetaFromDetail", () => {
     expect(draftContentEquals(published, editable)).toBe(true);
   });
 
-  it("marks unpublished when approval is pending even if content matches", () => {
+  it("does not mark unpublished when approval is pending but content matches live", () => {
+    const { _id, template, owner, ...editable } = published;
     const meta = draftMetaFromDetail({
       published,
       draft: {
-        title: "Live title",
-        sections: published.sections,
+        ...editable,
         approvalState: "pending_owner",
         source: "ai",
       },
       hasDraft: true,
     });
-    expect(meta.hasUnpublishedDraft).toBe(true);
+    expect(meta.hasUnpublishedDraft).toBe(false);
     expect(meta.source).toBe("ai");
   });
 

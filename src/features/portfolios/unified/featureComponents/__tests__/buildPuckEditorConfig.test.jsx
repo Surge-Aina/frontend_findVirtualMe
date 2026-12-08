@@ -20,6 +20,33 @@ describe("buildPuckEditorConfig", () => {
     expect(config.components.ContactLeadForm.label).toBe("Contact");
   });
 
+  it("labels Services array items by title", () => {
+    const withServices = {
+      ...serializable,
+      components: {
+        Services: {
+          label: "Services",
+          fields: {
+            title: { type: "text" },
+            items: {
+              type: "array",
+              arrayFields: {
+                title: { type: "text" },
+                features: { type: "array", arrayFields: { text: { type: "text" } } },
+              },
+            },
+          },
+          defaultProps: { title: "Services", items: [] },
+          metadata: { blockType: "services" },
+        },
+      },
+    };
+    const config = buildPuckEditorConfig(withServices, "agent");
+    const itemsField = config.components.Services.fields.items;
+    expect(itemsField.getItemSummary({ title: "Corporate trays" })).toBe("Corporate trays");
+    expect(itemsField.getItemSummary({ title: "" })).toBe("Service");
+  });
+
   it("replaces VoucherOffer voucherId with owner voucher picker", () => {
     const withVoucher = {
       ...serializable,

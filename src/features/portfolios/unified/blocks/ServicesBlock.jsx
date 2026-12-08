@@ -76,7 +76,7 @@ function HandymanServices({ sectionTitle, sectionIntro, items = [] }) {
   );
 }
 
-function AgentServices(data) {
+function AgentServices({ editorPreview: _editorPreview, ...data }) {
   const items = Array.isArray(data.items) ? data.items : [];
   if (items.length === 0 || !items.some((service) => String(service?.title || "").trim())) {
     return null;
@@ -144,9 +144,9 @@ function AgentServices(data) {
   );
 }
 
-export default function ServicesBlock({ template, ...data }) {
+export default function ServicesBlock({ template, editorPreview, ...data }) {
   if (template === "agent") {
-    return <AgentServices {...data} />;
+    return <AgentServices editorPreview={editorPreview} {...data} />;
   }
   if (template === "handyman") {
     return <HandymanServices {...data} />;
