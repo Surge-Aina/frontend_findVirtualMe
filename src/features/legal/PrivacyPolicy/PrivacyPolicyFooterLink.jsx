@@ -64,12 +64,21 @@ export default function PrivacyPolicyFooterLink({
       <div
         className="fixed inset-0 bg-black/50 z-[9998]"
         onClick={() => setOpen(false)}
+        aria-hidden="true"
       />
-      <div className="fixed inset-0 z-[9999] flex items-start justify-center p-4 md:p-8 overflow-y-auto">
+      <div
+        className="fixed inset-0 z-[9999] flex items-start justify-center p-4 md:p-8 overflow-y-auto"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="privacy-modal-title"
+      >
         <div className="w-full max-w-3xl my-8 bg-white rounded-2xl shadow-2xl border border-gray-200 flex flex-col max-h-[85vh]">
           <div className="flex items-center justify-between px-5 py-4 border-b border-gray-200">
             <div>
-              <h2 className="text-base font-semibold text-gray-900">
+              <h2
+                id="privacy-modal-title"
+                className="text-base font-semibold text-gray-900"
+              >
                 {customPolicy ? "Privacy Policy" : PLATFORM_PRIVACY_MODAL_TITLE}
               </h2>
               {!customPolicy && (
@@ -79,7 +88,8 @@ export default function PrivacyPolicyFooterLink({
             <button
               type="button"
               onClick={() => setOpen(false)}
-              className="text-gray-500 hover:text-gray-700 text-sm px-2 py-1 rounded-md hover:bg-gray-100"
+              className="text-gray-500 hover:text-gray-700 text-sm px-2 py-1 rounded-md hover:bg-gray-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+              aria-label="Close privacy policy"
             >
               Close
             </button>
