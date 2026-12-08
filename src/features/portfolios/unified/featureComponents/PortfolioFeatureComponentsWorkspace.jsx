@@ -10,7 +10,7 @@ import {
   mergeFeatureComponentOrder,
   pickFeatureContentDiff,
 } from "./puckPortfolioSync";
-import { formatApprovalState, formatDraftSourceLabel } from "../portfolioDraftEditor";
+import { draftApprovalLabel, formatDraftSourceLabel } from "../portfolioDraftEditor";
 import { puckPropsToSectionData, sectionToPuckComponentData } from "./puckBlockTypeMap";
 
 function mergePreservedSectionData(puckType, existingData, puckProps, siteTemplate) {
@@ -50,7 +50,7 @@ export function PortfolioFeatureComponentsWorkspace({
     []
   );
 
-  const approvalLabel = formatApprovalState(approvalState);
+  const approvalLabel = draftApprovalLabel(approvalState, source);
   const sourceLabel = formatDraftSourceLabel(source);
   const showPendingReview = approvalState === "pending_owner" && (source === "ai" || source === "api");
 

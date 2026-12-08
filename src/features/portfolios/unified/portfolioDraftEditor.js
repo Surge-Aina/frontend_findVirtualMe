@@ -132,3 +132,12 @@ export function formatApprovalState(state) {
       return state;
   }
 }
+
+/** Owner-authored drafts should not show AI/API-style “pending approval” copy. */
+export function draftApprovalLabel(approvalState, draftSource) {
+  if (approvalState !== "pending_owner") return null;
+  if (draftSource === "ai" || draftSource === "api") {
+    return formatApprovalState(approvalState);
+  }
+  return null;
+}

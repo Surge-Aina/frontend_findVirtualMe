@@ -6,6 +6,7 @@ import { puckPropsToSectionData } from "./featureComponentAdapters";
 import {
   buildPuckSectionEditorData,
   puckSectionEditorSignature,
+  puckSectionEditorUiState,
   shouldSyncPuckSectionEditorData,
 } from "./puckSectionEditorData";
 
@@ -115,6 +116,7 @@ export function PuckFeatureSectionEditor({
         key={puckRemountKey}
         config={sectionOnlyPuckConfig}
         data={editorData}
+        ui={puckSectionEditorUiState()}
         onChange={handleChange}
         permissions={{ drag: false, insert: false, delete: false, duplicate: false }}
       >
@@ -129,7 +131,7 @@ export function PuckFeatureSectionEditor({
             <p className="text-xs font-medium text-gray-500 dark:text-neutral-400 mb-3">
               Preview
             </p>
-            <Puck.Preview />
+            <Puck.Preview id={section._id} />
           </div>
         </div>
       </Puck>
