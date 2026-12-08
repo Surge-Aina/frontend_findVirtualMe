@@ -234,10 +234,7 @@ function HandymanContact(data) {
 function ProjectManagerContact({ template = "projectManager", ...data }) {
   const ctx = usePortfolioView();
   const portfolioId = ctx?.portfolioId;
-  const summaryEmail = ctx?.summaryData?.email;
-  const showEmail =
-    isMeaningfulContactValue(data.email) &&
-    String(data.email).trim().toLowerCase() !== String(summaryEmail || "").trim().toLowerCase();
+  const showEmail = isMeaningfulContactValue(data.email);
   const showPhone = isMeaningfulContactValue(data.phone);
   const showLocation = isMeaningfulContactValue(data.location);
   const hasAny = showEmail || showPhone || showLocation;

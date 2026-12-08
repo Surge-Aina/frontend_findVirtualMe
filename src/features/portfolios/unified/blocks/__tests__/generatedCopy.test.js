@@ -1,4 +1,9 @@
-import { isPromptLeakText, isGenericServiceItem, pickPublicCopy } from "../generatedCopy";
+import {
+  humanizeSlugLabel,
+  isPromptLeakText,
+  isGenericServiceItem,
+  pickPublicCopy,
+} from "../generatedCopy";
 
 describe("generatedCopy", () => {
   it("detects prompt leaks and goal slugs", () => {
@@ -9,6 +14,10 @@ describe("generatedCopy", () => {
 
   it("picks first non-leak candidate", () => {
     expect(pickPublicCopy("grow-business", "Welcome to our shop")).toBe("Welcome to our shop");
+  });
+
+  it("keeps hyphens in slug labels", () => {
+    expect(humanizeSlugLabel("e-commerce")).toBe("E-Commerce");
   });
 
   it("flags generic fallback services", () => {

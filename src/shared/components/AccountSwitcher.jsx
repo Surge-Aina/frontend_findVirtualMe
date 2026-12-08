@@ -14,7 +14,7 @@ export default function AccountSwitcher() {
     useContext(AccountContext);
 
   if (!isAccountTeamsEnabled() || !user || user.role === "super_admin") {
-    return <span className="inline-block min-w-[7rem] shrink-0" aria-hidden />;
+    return null;
   }
 
   if (loading && !accounts.length) {
@@ -28,7 +28,7 @@ export default function AccountSwitcher() {
   }
 
   if (!accounts.length) {
-    return <span className="inline-block min-w-[7rem] shrink-0" aria-hidden />;
+    return null;
   }
 
   const workspaceName = activeAccount?.name || accounts[0]?.name || "Workspace";

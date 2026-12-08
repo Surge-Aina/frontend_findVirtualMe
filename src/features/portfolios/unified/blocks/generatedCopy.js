@@ -24,7 +24,7 @@ export function humanizeSlugLabel(text) {
     return v
       .split("-")
       .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
-      .join(" ");
+      .join("-");
   }
   return v;
 }

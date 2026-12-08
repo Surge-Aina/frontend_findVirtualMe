@@ -53,9 +53,11 @@ export default function SummaryBlock({ template, ...data }) {
   const showPlaceholderHint = isPM && !data.name && !data.title && !data.bio && !data.summary;
   const socialLinks = isPM && ctx?.socialLinks ? ctx.socialLinks : null;
   const contactEmail = ctx?.contactData?.email;
+  const summaryEmailNorm = String(data.email || "").trim().toLowerCase();
+  const contactEmailNorm = String(contactEmail || "").trim().toLowerCase();
   const showEmailInSummary =
     isMeaningfulContactValue(data.email) &&
-    !(isAgent && isMeaningfulContactValue(contactEmail));
+    (!isMeaningfulContactValue(contactEmail) || summaryEmailNorm !== contactEmailNorm);
 
   if (isDS) {
     return (
