@@ -171,6 +171,27 @@ describe("PortfolioEditor draft mode", () => {
     expect(screen.queryByText(/version history/i)).not.toBeInTheDocument();
   });
 
+  it("does not mark unsaved on open when draft matches saved draft", async () => {
+    portfolioApi.getDraft.mockResolvedValue({
+      data: {
+        hasDraft: true,
+        published: { ...examplePortfolio, title: "Live Title" },
+        draft: {
+          portfolioId: "example-portfolio-id",
+          source: "owner",
+          approvalState: "approved",
+          title: "Draft Title",
+          sections: examplePortfolio.sections,
+        },
+      },
+    });
+
+    renderEditor();
+    expect(await screen.findByDisplayValue("Draft Title")).toBeInTheDocument();
+    expect(screen.queryByText(/unsaved changes/i)).not.toBeInTheDocument();
+    expect(screen.getByText(/draft — not live yet/i)).toBeInTheDocument();
+  });
+
   it("shows draft banner and publish when drafts are enabled", async () => {
     portfolioApi.getDraft.mockResolvedValue({
       data: {
