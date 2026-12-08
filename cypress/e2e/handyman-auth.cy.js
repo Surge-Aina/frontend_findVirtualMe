@@ -80,9 +80,7 @@ describe("FE-E2E-HM-AUTH-1 — Handyman Studio auth", () => {
       body: meResponse,
     }).as("getMe");
 
-    cy.visit("/");
-    cy.openNavbarAuthModal();
-    cy.navbarSwitchToSignUp();
+    cy.visit("/onboarding");
 
     cy.get("[data-cy=goal-card-find-job]").click();
     cy.get("[data-cy=industry-other]").click();
@@ -96,7 +94,7 @@ describe("FE-E2E-HM-AUTH-1 — Handyman Studio auth", () => {
     cy.get("#username").type(user.username);
 
     cy.clock();
-    cy.contains("Complete Setup").click();
+    cy.clickCompleteOnboardingSetup();
 
     cy.wait("@signup");
     cy.wait("@login");

@@ -106,7 +106,7 @@ const signupVendor = () => {
   cy.get("#password").type(SYNTHETIC_PASSWORD, { log: false });
   cy.get("#username").type(vendorUser.username);
 
-  cy.contains("button", /complete setup/i).click();
+  cy.clickCompleteOnboardingSetup();
 
   cy.wait("@signup").its("response.statusCode").should("be.oneOf", [200, 201]);
   cy.wait("@login").its("response.statusCode").should("be.oneOf", [200, 201]);

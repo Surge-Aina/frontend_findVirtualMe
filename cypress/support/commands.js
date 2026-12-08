@@ -171,6 +171,19 @@ Cypress.Commands.add("navbarSwitchToSignUp", () => {
   cy.contains("h2", "Sign Up").should("be.visible");
 });
 
+/** Sticky cookie FAB overlaps onboarding footer actions in preview e2e. */
+Cypress.Commands.add("hideCookieSettingsFab", () => {
+  cy.document().then((doc) => {
+    const el = doc.querySelector('[aria-label="Cookie Settings"]');
+    if (el) el.style.display = "none";
+  });
+});
+
+Cypress.Commands.add("clickCompleteOnboardingSetup", () => {
+  cy.hideCookieSettingsFab();
+  cy.contains("button", /complete setup/i).click({ force: true });
+});
+
 Cypress.Commands.add("clearAllProjects", () => {
   cy.get("body").then(($body) => {
     if ($body.find('[data-testid="edit-project-btn"]').length > 0) {

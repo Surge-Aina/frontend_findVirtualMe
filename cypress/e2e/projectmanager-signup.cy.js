@@ -112,7 +112,7 @@ describe("Project Manager - Full Sign Up + Onboarding", () => {
     cy.get("#username").type(newUser.username);
 
     cy.clock();
-    cy.contains("Complete Setup").click();
+    cy.clickCompleteOnboardingSetup();
     cy.wait("@signupRequest");
     cy.wait("@loginRequest");
     cy.tick(4000);

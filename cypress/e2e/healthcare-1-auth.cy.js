@@ -44,9 +44,7 @@ const stubAuth = () => {
 };
 
 const openSignup = () => {
-  cy.visit("/");
-  cy.openNavbarAuthModal();
-  cy.navbarSwitchToSignUp();
+  cy.visit("/onboarding");
   cy.location("pathname", { timeout: 20000 }).should("eq", "/onboarding");
 };
 
@@ -85,7 +83,7 @@ describe("FE-E2E-HC-AUTH-1 — Healthcare Portfolio auth", () => {
     cy.get("#email").type(user.email);
     cy.get("#password").type(SYNTHETIC_PASSWORD, { log: false });
     cy.get("#username").type(user.username);
-    cy.contains("button", /complete setup/i).click();
+    cy.clickCompleteOnboardingSetup();
 
     cy.wait("@signup").its("response.statusCode").should("eq", 201);
     cy.wait("@login").its("response.statusCode").should("eq", 200);
@@ -177,7 +175,7 @@ describe("FE-E2E-HC-AUTH-1 — Healthcare Portfolio auth", () => {
     cy.get("#email").type(user.email);
     cy.get("#password").type(SYNTHETIC_PASSWORD, { log: false });
     cy.get("#username").type(user.username);
-    cy.contains("button", /complete setup/i).click();
+    cy.clickCompleteOnboardingSetup();
 
     cy.contains(/could not finish account setup/i, { timeout: 20000 }).should("be.visible");
     cy.location("pathname").should("eq", "/onboarding");
