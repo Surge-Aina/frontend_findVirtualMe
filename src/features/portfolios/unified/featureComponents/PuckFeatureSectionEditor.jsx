@@ -24,6 +24,8 @@ export function PuckFeatureSectionEditor({
   const puckType = puckTypeForBlockType(section.type);
   const timerRef = useRef(null);
   const lastEmittedRef = useRef("");
+  const lastSyncedIncomingRef = useRef("");
+  const [puckRemountKey, setPuckRemountKey] = useState(0);
 
   const incomingSignature = useMemo(
     () => (puckType ? puckSectionEditorSignature(section, puckType, template) : ""),
@@ -36,13 +38,27 @@ export function PuckFeatureSectionEditor({
 
   useEffect(() => {
     lastEmittedRef.current = "";
+    lastSyncedIncomingRef.current = "";
+    setPuckRemountKey(0);
   }, [section._id]);
 
   useEffect(() => {
     if (!puckType) return;
-    if (shouldSyncPuckSectionEditorData(incomingSignature, lastEmittedRef.current)) {
-      setEditorData(buildPuckSectionEditorData(section, puckType, template));
+    if (!shouldSyncPuckSectionEditorData(incomingSignature, lastEmittedRef.current)) {
+      return;
     }
+    const hasPendingPersist = timerRef.current != null;
+    const needsRemount =
+      !hasPendingPersist &&
+      lastSyncedIncomingRef.current !== "" &&
+      incomingSignature !== lastSyncedIncomingRef.current;
+
+    if (needsRemount) {
+      setPuckRemountKey((key) => key + 1);
+    }
+    const nextData = buildPuckSectionEditorData(section, puckType, template);
+    lastSyncedIncomingRef.current = incomingSignature;
+    setEditorData(nextData);
   }, [incomingSignature, puckType, section, template]);
 
   useEffect(
@@ -64,6 +80,7 @@ export function PuckFeatureSectionEditor({
       lastEmittedRef.current = emittedSignature;
       if (timerRef.current) clearTimeout(timerRef.current);
       timerRef.current = setTimeout(() => {
+        timerRef.current = null;
         if (!persistDisabled) {
           onPersistSection(payload);
         }
@@ -87,6 +104,7 @@ export function PuckFeatureSectionEditor({
   return (
     <div className="puck-feature-section-editor rounded-lg border border-gray-200 dark:border-neutral-700 overflow-hidden">
       <Puck
+        key={puckRemountKey}
         config={puckConfig}
         data={editorData}
         onChange={handleChange}
