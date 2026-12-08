@@ -4,6 +4,7 @@ import Layout from "@/shared/components/Layout";
 import About from "@/features/landing/About";
 import Dashboard from "@/features/dashboard/Dashboard";
 import TeamPage from "@/features/team/TeamPage.jsx";
+import InviteAcceptPage from "@/features/team/InviteAcceptPage.jsx";
 import Tip from "@/shared/components/Tip";
 import Footer from "@/shared/components/Footer";
 import "./App.css";
@@ -135,6 +136,7 @@ export default function App() {
           <Route path="/dashboard" element={<Dashboard onRequestAdmin={handleRequestAdmin} />} />
           {BusinessAdminAppRoutes()}
           <Route path="/team" element={<TeamPage />} />
+          <Route path="/invite/accept" element={<InviteAcceptPage />} />
           <Route path="/developer" element={<DeveloperApiKeysPage />} />
           <Route path="/developer/webhooks" element={<WebhooksPage />} />
           <Route path="/developer/apps" element={<DeveloperAppsPage />} />

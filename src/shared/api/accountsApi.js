@@ -8,6 +8,7 @@ export const accountsApi = {
   create: (data) => axiosAuth.post(BASE, data),
   listMembers: (accountId) => axiosAuth.get(`${BASE}/${accountId}/members`),
   addMember: (accountId, body) => axiosAuth.post(`${BASE}/${accountId}/members`, body),
+  acceptInvite: (token) => axiosAuth.post(`${BASE}/invites/accept`, { token }),
   updateMember: (accountId, membershipId, body) =>
     axiosAuth.patch(`${BASE}/${accountId}/members/${membershipId}`, body),
   removeMember: (accountId, membershipId) =>
