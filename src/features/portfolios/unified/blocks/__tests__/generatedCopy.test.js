@@ -12,6 +12,12 @@ describe("generatedCopy", () => {
     expect(isPromptLeakText("Friendly neighborhood bakery")).toBe(false);
   });
 
+  it("humanizeSlugLabel hides raw industry slug other", () => {
+    const { humanizeSlugLabel } = require("../generatedCopy");
+    expect(humanizeSlugLabel("other")).toBe("");
+    expect(humanizeSlugLabel("food-bakery")).toBe("Food & Bakery");
+  });
+
   it("picks first non-leak candidate", () => {
     expect(pickPublicCopy("grow-business", "Welcome to our shop")).toBe("Welcome to our shop");
   });

@@ -3,6 +3,21 @@ const PROMPT_LEAK_RE =
 
 const GOAL_SLUGS = new Set(["grow-business", "find-job", "showcase-work", "attract-clients"]);
 
+const INDUSTRY_LABELS = {
+  tech: "Tech & Software",
+  design: "Design & Creative",
+  marketing: "Marketing & Communications",
+  finance: "Finance",
+  education: "Education",
+  "food-bakery": "Food & Bakery",
+  "restaurant-cafe": "Restaurant & Cafe",
+  "beauty-wellness": "Beauty & Wellness",
+  "health-fitness": "Health & Fitness",
+  "home-services": "Home Services",
+  retail: "Retail",
+  other: "",
+};
+
 const GENERIC_SERVICE_TITLES = new Set(["core service", "strategy support"]);
 
 const GENERIC_SERVICE_INTRO =
@@ -20,6 +35,8 @@ export function humanizeSlugLabel(text) {
   const v = String(text || "").trim();
   if (!v || isPromptLeakText(v)) return "";
   if (GOAL_SLUGS.has(v.toLowerCase())) return "";
+  const industryLabel = INDUSTRY_LABELS[v.toLowerCase()];
+  if (industryLabel !== undefined) return industryLabel;
   if (/^[a-z0-9]+(-[a-z0-9]+)+$/.test(v)) {
     return v
       .split("-")

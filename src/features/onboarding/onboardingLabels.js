@@ -11,8 +11,23 @@ export const INDUSTRY_LABELS = {
   marketing: "Marketing & Communications",
   finance: "Finance",
   education: "Education",
+  "food-bakery": "Food & Bakery",
+  "restaurant-cafe": "Restaurant & Cafe",
+  "beauty-wellness": "Beauty & Wellness",
+  "health-fitness": "Health & Fitness",
+  "home-services": "Home Services",
+  retail: "Retail",
   other: "Other",
 };
+
+export const LOCAL_BUSINESS_INDUSTRY_IDS = [
+  "food-bakery",
+  "restaurant-cafe",
+  "beauty-wellness",
+  "health-fitness",
+  "home-services",
+  "retail",
+];
 
 export const EXPERIENCE_LABELS = {
   entry: "Entry level",

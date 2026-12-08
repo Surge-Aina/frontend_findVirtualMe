@@ -1,5 +1,5 @@
 import { FaCheck } from "react-icons/fa";
-import { isGenericServiceItem, isGenericServicesIntro, pickPublicCopy } from "./generatedCopy";
+import { isGenericServicesIntro, pickPublicCopy } from "./generatedCopy";
 
 function HealthcareServices({ items = [] }) {
   return (
@@ -77,9 +77,10 @@ function HandymanServices({ sectionTitle, sectionIntro, items = [] }) {
 }
 
 function AgentServices(data) {
-  const rawItems = Array.isArray(data.items) ? data.items : [];
-  const items = rawItems.filter((service) => !isGenericServiceItem(service));
-  if (items.length === 0) return null;
+  const items = Array.isArray(data.items) ? data.items : [];
+  if (items.length === 0 || !items.some((service) => String(service?.title || "").trim())) {
+    return null;
+  }
 
   const sectionIntro = pickPublicCopy(data.sectionIntro);
   const showIntro = sectionIntro && !isGenericServicesIntro(sectionIntro);

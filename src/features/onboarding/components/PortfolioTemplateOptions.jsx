@@ -7,6 +7,15 @@ import { logApiError } from "@/shared/api/safeLog";
 import { portfolioApi } from "@/shared/api/portfolioApi.js";
 import { useNavigate } from "react-router-dom";
 
+function resolvePortfolioTitle(user) {
+  const business = String(user?.businessName || "").trim();
+  if (business) return business;
+  if (user?.firstName && user?.lastName) {
+    return `${user.firstName} ${user.lastName}`.trim();
+  }
+  return user?.name || "My portfolio";
+}
+
 export default function PortfolioTemplateOptions() {
   const [creatingHealthcare, setCreatingHealthcare] = useState(false);
   const [creatingHandyman, setCreatingHandyman] = useState(false);
@@ -33,13 +42,12 @@ export default function PortfolioTemplateOptions() {
             return;
           }
 
-          const title =
-            user?.firstName && user?.lastName
-              ? `${user.firstName} ${user.lastName}`.trim()
-              : user?.name || "My portfolio";
+          const title = resolvePortfolioTitle(user);
+          const businessName = String(user?.businessName || "").trim();
 
           const createRes = await portfolioApi.create("projectManager", {
             title,
+            ...(businessName ? { businessName } : {}),
           });
 
           const created = createRes.data?.portfolio;
@@ -85,13 +93,12 @@ export default function PortfolioTemplateOptions() {
             return;
           }
 
-          const title =
-            user?.firstName && user?.lastName
-              ? `${user.firstName} ${user.lastName}`.trim()
-              : user?.name || "My handyman portfolio";
+          const title = resolvePortfolioTitle(user);
+          const businessName = String(user?.businessName || "").trim();
 
           const createRes = await portfolioApi.create("handyman", {
             title,
+            ...(businessName ? { businessName } : {}),
             socialLinks: {},
           });
 
