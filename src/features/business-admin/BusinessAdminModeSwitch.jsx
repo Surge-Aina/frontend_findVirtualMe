@@ -1,15 +1,22 @@
 import { useContext } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { AuthContext } from "@/shared/context/AuthContext";
-import { isBusinessAdminEnabled } from "@/shared/config/businessAdmin";
+import { AccountContext } from "@/shared/context/AccountContext";
+import { isBusinessAdminShellVisible } from "@/shared/config/businessAdmin";
 import { BUSINESS_ADMIN_BASE_PATH, isBusinessAdminPath } from "./registry";
 
 export default function BusinessAdminModeSwitch() {
   const { user, token } = useContext(AuthContext);
+  const { activeAccount } = useContext(AccountContext);
   const location = useLocation();
   const navigate = useNavigate();
 
-  if (!isBusinessAdminEnabled() || !token || !user || user.role === "super_admin") {
+  if (
+    user?.role === "super_admin" ||
+    !isBusinessAdminShellVisible({ user, activeAccount }) ||
+    !token ||
+    !user
+  ) {
     return null;
   }
 

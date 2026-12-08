@@ -30,10 +30,20 @@
     ));
 
     jest.mock("@/shared/config/businessAdmin", () => ({
-    isBusinessAdminEnabled: jest.fn(() => false),
+    isBusinessAdminShellVisible: jest.fn(() => false),
     }));
 
-    const { isBusinessAdminEnabled } = require("@/shared/config/businessAdmin");
+    const { isBusinessAdminShellVisible } = require("@/shared/config/businessAdmin");
+    const { AccountContext } = require("@/shared/context/AccountContext");
+
+    const accountContextValue = {
+        accounts: [],
+        activeAccountId: null,
+        activeAccount: null,
+        setActiveAccountId: jest.fn(),
+        refreshAccounts: jest.fn(),
+        loading: false,
+    };
 
     const renderNavbar = (user = null) => {
     const login = jest.fn();
@@ -42,9 +52,11 @@
     return {
         ...render(
         <AuthContext.Provider value={{ user, login, logout }}>
+            <AccountContext.Provider value={accountContextValue}>
             <MemoryRouter>
             <Navbar />
             </MemoryRouter>
+            </AccountContext.Provider>
         </AuthContext.Provider>
         ),
         login,
@@ -69,7 +81,7 @@
     describe("Navbar", () => {
     beforeEach(() => {
         mockNavigate.mockClear();
-        isBusinessAdminEnabled.mockReturnValue(false);
+        isBusinessAdminShellVisible.mockReturnValue(false);
     });
 
     test("renders brand and auth button when logged out", () => {
@@ -184,7 +196,7 @@
         expect(mockNavigate).toHaveBeenCalledWith("/");
     });
 
-    test("mobile menu omits business admin wrapper when flag is off", () => {
+    test("mobile menu hides business admin wrapper when shell is off", () => {
         renderNavbar({ name: "User", role: "member" });
 
         const openMenuBtn = screen.getByLabelText("Open menu");

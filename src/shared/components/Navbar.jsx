@@ -4,17 +4,22 @@ import { createPortal } from "react-dom";
 import { motion } from "framer-motion";
 import { useNavigate } from "react-router-dom";
 import { AuthContext } from "../context/AuthContext.jsx";
+import { AccountContext } from "@/shared/context/AccountContext";
+import { isBusinessAdminShellVisible } from "@/shared/config/businessAdmin";
 import { Menu, X, User } from "lucide-react";
 import FvMark from "./FvMark";
 import AccountSwitcher from "./AccountSwitcher";
 import BusinessAdminModeSwitch from "@/features/business-admin/BusinessAdminModeSwitch";
-import { isBusinessAdminEnabled } from "@/shared/config/businessAdmin";
 
 export default function Navbar() {
   const [showAuth, setShowAuth] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   // const { contextLoggedIn, contextLogout } = useContext(AuthContext);
   const { logout, user } = useContext(AuthContext);
+  const { activeAccount } = useContext(AccountContext);
+  const showBusinessAdminShell = Boolean(
+    user && isBusinessAdminShellVisible({ user, activeAccount })
+  );
 
   const navigate = useNavigate();
   const navigateHome = () => {
@@ -72,7 +77,7 @@ export default function Navbar() {
               <span className="relative z-10">Developers</span>
               <span className="absolute inset-0 w-1/3 h-full bg-blue-200/40 transform -skew-x-12 -translate-x-full group-hover:translate-x-full transition-transform duration-700"></span>
             </button>
-            {user && isBusinessAdminEnabled() && <BusinessAdminModeSwitch />}
+            {showBusinessAdminShell ? <BusinessAdminModeSwitch /> : null}
             {user && <AccountSwitcher />}
             {user && user.role === "admin" && (
               <button
@@ -246,14 +251,14 @@ export default function Navbar() {
                 Admin
               </button>
             )}
-            {user && isBusinessAdminEnabled() && (
+            {showBusinessAdminShell ? (
               <div
                 className="w-full px-6 py-2 flex justify-center"
                 data-testid="navbar-mobile-business-admin-mode"
               >
                 <BusinessAdminModeSwitch />
               </div>
-            )}
+            ) : null}
             {user && (
               <button
                 className="w-full text-left px-6 py-3 text-slate-800 dark:text-neutral-200 hover:bg-blue-100 dark:hover:bg-neutral-800 rounded-lg flex items-center"

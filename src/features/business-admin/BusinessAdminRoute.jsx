@@ -1,12 +1,14 @@
 import { useContext } from "react";
 import { Navigate } from "react-router-dom";
 import { AuthContext } from "@/shared/context/AuthContext";
-import { isBusinessAdminEnabled } from "@/shared/config/businessAdmin";
+import { AccountContext } from "@/shared/context/AccountContext";
+import { isBusinessAdminShellVisible } from "@/shared/config/businessAdmin";
 
 export default function BusinessAdminRoute({ children }) {
   const { user, token, loading } = useContext(AuthContext);
+  const { activeAccount } = useContext(AccountContext);
 
-  if (!isBusinessAdminEnabled()) {
+  if (!isBusinessAdminShellVisible({ user, activeAccount })) {
     return <Navigate to="/dashboard" replace />;
   }
 
