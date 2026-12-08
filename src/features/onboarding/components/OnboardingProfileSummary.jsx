@@ -6,6 +6,8 @@ import {
 
 export function buildProfileSummaryRows(data) {
   const rows = [];
+  const businessName = data.userInfo?.businessName || data.businessName;
+  if (businessName) rows.push({ label: "Business", value: businessName });
   const goalLabel = labelForGoal(data.goal);
   if (goalLabel) rows.push({ label: "Goal", value: goalLabel });
   const industryLabel = labelForIndustry(data.industry);

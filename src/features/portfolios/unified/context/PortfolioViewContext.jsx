@@ -11,6 +11,7 @@ export function PortfolioViewProvider({ children, portfolio }) {
     if (!portfolio) return null;
     const summarySection = (portfolio.sections || []).find((s) => s.type === "summary");
     const servicesSection = (portfolio.sections || []).find((s) => s.type === "services");
+    const contactSection = (portfolio.sections || []).find((s) => s.type === "contact");
     return {
       portfolioId: portfolio._id,
       template: portfolio.template,
@@ -18,6 +19,7 @@ export function PortfolioViewProvider({ children, portfolio }) {
       title: portfolio.title,
       socialLinks: portfolio.socialLinks || {},
       summaryData: summarySection?.data || {},
+      contactData: contactSection?.data || {},
       servicesItems: servicesSection?.data?.items || [],
     };
   }, [portfolio]);

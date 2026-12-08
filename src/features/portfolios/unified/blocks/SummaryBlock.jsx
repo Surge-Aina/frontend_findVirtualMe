@@ -52,6 +52,10 @@ export default function SummaryBlock({ template, ...data }) {
   const displayTitle = data.title || (isPM ? "Your professional title" : "");
   const showPlaceholderHint = isPM && !data.name && !data.title && !data.bio && !data.summary;
   const socialLinks = isPM && ctx?.socialLinks ? ctx.socialLinks : null;
+  const contactEmail = ctx?.contactData?.email;
+  const showEmailInSummary =
+    isMeaningfulContactValue(data.email) &&
+    !(isAgent && isMeaningfulContactValue(contactEmail));
 
   if (isDS) {
     return (
@@ -246,7 +250,7 @@ export default function SummaryBlock({ template, ...data }) {
             )}
 
             <div className="mt-6 border-t pt-6 flex flex-wrap gap-4 text-sm border-[color:var(--agent-border)] text-[color:var(--agent-text)]">
-              {isMeaningfulContactValue(data.email) && (
+              {showEmailInSummary && (
                 <a
                   href={`mailto:${data.email}`}
                   className="flex items-center gap-2 hover:opacity-80"

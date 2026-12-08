@@ -7,6 +7,7 @@ import SkillsSelection from "./SkillsSelection";
 import UserInfoForm from "./UserInfoForm";
 import OnboardingStickyActions from "./OnboardingStickyActions";
 import OnboardingProfileSummary from "./OnboardingProfileSummary";
+import OnboardingAccountStep from "./OnboardingAccountStep";
 import axios from "axios";
 import { toast } from "react-toastify";
 import { useNavigate } from "react-router-dom";
@@ -21,7 +22,7 @@ export default function OnboardingFlow() {
   const [error, setError] = useState("");
   const [countdown, setCountdown] = useState(5);
   // track which step the user is on
-  const [currentStep, setCurrentStep] = useState("goal");
+  const [currentStep, setCurrentStep] = useState("account");
   const { login } = useContext(AuthContext);
 
   // store all user input data for onboarding
@@ -31,8 +32,12 @@ export default function OnboardingFlow() {
     experience: null,
     skills: [],
     userInfo: null,
+    account: null,
     file: null,
   });
+
+  const isBusinessGoal = data.goal === "grow-business";
+  const usesStickyFooter = ["account", "userInfo", "skills"].includes(currentStep);
 
   /* 
   ** Version that was skipping to user info from file upload:
@@ -63,6 +68,11 @@ export default function OnboardingFlow() {
     setCurrentStep("userInfo"); // skip straight ahead
   };
   */
+  const handleAccountComplete = (account) => {
+    setData((prev) => ({ ...prev, account }));
+    setCurrentStep("goal");
+  };
+
   const handleGoalSelect = (goal) => {
     setData((prev) => ({ ...prev, goal }));
     setCurrentStep("industry");
@@ -100,6 +110,9 @@ export default function OnboardingFlow() {
   // go back to previous step depending on current step
   const goBack = () => {
     switch (currentStep) {
+      case "goal":
+        setCurrentStep("account");
+        break;
       case "industry":
         setCurrentStep("goal");
         break;
@@ -123,7 +136,7 @@ export default function OnboardingFlow() {
 
   // get the labels for each step to show in progress bar
   const getStepLabels = () => {
-    const steps = ["Goal", "Industry"];
+    const steps = ["Account", "Goal", "Industry"];
     if (data.industry === "tech") {
       steps.push("Experience");
     }
@@ -146,6 +159,7 @@ export default function OnboardingFlow() {
   const getCurrentStepNumber = () => {
     const stepOrder = getStepLabels(); // always stay aligned
     const stepsMap = {
+      account: "Account",
       goal: "Goal",
       industry: "Industry",
       experience: "Experience",
@@ -154,7 +168,8 @@ export default function OnboardingFlow() {
     };
 
     const currentLabel = stepsMap[currentStep];
-    return stepOrder.indexOf(currentLabel) + 1; // +1 because index starts at 0
+    const index = stepOrder.indexOf(currentLabel);
+    return index >= 0 ? index + 1 : 1;
   };
 
   //send data to backend when they finish onboarding
@@ -171,7 +186,8 @@ export default function OnboardingFlow() {
             data: sessionId ? { ...data, sessionId } : data,
           });
           localStorage.removeItem("onboardingSessionId");
-          login(res.data.user.email, data.userInfo.password);
+          const signInPassword = data.account?.password || data.userInfo?.password;
+          login(res.data.user.email, signInPassword);
           //userId = res.data.user._id;---------------
           // wait before redirect
           const timer = setTimeout(() => {
@@ -254,7 +270,7 @@ export default function OnboardingFlow() {
   // render onboarding steps and progress bar
   return (
     <div
-      className={`min-h-screen bg-gray-50 p-6 ${currentStep === "userInfo" ? "pb-28" : ""}`}
+      className={`min-h-screen bg-gray-50 p-6 ${usesStickyFooter ? "pb-32" : ""}`}
       data-cy="onboarding-container"
     >
       <div className="max-w-6xl mx-auto">
@@ -266,6 +282,14 @@ export default function OnboardingFlow() {
         />
         <div className="mt-12">
           {/* show goal selection step */}
+          {currentStep === "account" && (
+            <div data-cy="step-account">
+              <OnboardingAccountStep
+                formId="onboarding-account-form"
+                onComplete={handleAccountComplete}
+              />
+            </div>
+          )}
           {currentStep === "goal" && (
             <div data-cy="step-goal">
               <GoalSelection onSelect={handleGoalSelect} />
@@ -292,6 +316,7 @@ export default function OnboardingFlow() {
                 onComplete={handleSkillsComplete}
                 onBack={goBack}
                 industry={data.industry || undefined}
+                hideInlineNav
               />
             </div>
           )}
@@ -302,6 +327,8 @@ export default function OnboardingFlow() {
               <UserInfoForm
                 formId="onboarding-user-form"
                 hideInlineActions
+                account={data.account}
+                isBusinessGoal={isBusinessGoal}
                 onComplete={handleUserInfoComplete}
                 onBack={goBack}
               />{" "}
@@ -309,6 +336,23 @@ export default function OnboardingFlow() {
           )}
         </div>
       </div>
+      {currentStep === "account" ? (
+        <OnboardingStickyActions
+          primaryLabel="Continue"
+          primaryFormId="onboarding-account-form"
+          primaryType="submit"
+        />
+      ) : null}
+      {currentStep === "skills" ? (
+        <OnboardingStickyActions
+          onBack={goBack}
+          primaryLabel="Continue"
+          primaryType="button"
+          onPrimaryClick={() => {
+            document.querySelector("[data-cy=skills-continue]")?.click();
+          }}
+        />
+      ) : null}
       {currentStep === "userInfo" ? (
         <OnboardingStickyActions
           onBack={goBack}

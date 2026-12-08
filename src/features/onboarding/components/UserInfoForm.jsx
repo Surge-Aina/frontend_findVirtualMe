@@ -5,16 +5,19 @@ export default function UserInfoForm({
   onBack,
   formId = "onboarding-user-form",
   hideInlineActions = false,
+  account = null,
+  isBusinessGoal = false,
 }) {
   const [userInfo, setUserInfo] = useState({
-    firstName: "",
-    lastName: "",
-    email: "",
+    firstName: account?.firstName || "",
+    lastName: account?.lastName || "",
+    email: account?.email || "",
     phone: "",
     location: "",
     bio: "",
-    password: "",
+    password: account?.password || "",
     username: "",
+    businessName: "",
   });
 
   const [errors, setErrors] = useState({});
@@ -39,35 +42,60 @@ export default function UserInfoForm({
 
   const validateForm = () => {
     const newErrors = {};
-    if (!userInfo.firstName.trim()) newErrors.firstName = "First name is required";
-    if (!userInfo.lastName.trim()) newErrors.lastName = "Last name is required";
-    if (!userInfo.email.trim()) {
-      newErrors.email = "Email is required";
-    } else if (!/\S+@\S+\.\S+/.test(userInfo.email)) {
-      newErrors.email = "Please enter a valid email";
+    if (!account) {
+      if (!userInfo.firstName.trim()) newErrors.firstName = "First name is required";
+      if (!userInfo.lastName.trim()) newErrors.lastName = "Last name is required";
     }
-    if (!userInfo.password.trim()) {
-      newErrors.password = "Password is required";
-    } else if (!passwordRegex.test(userInfo.password)) {
-      newErrors.password = "Password must be 8+ chars, include uppercase, lowercase, number, and special character";
+    if (isBusinessGoal && !userInfo.businessName?.trim()) {
+      newErrors.businessName = "Business name is required";
+    }
+    if (!account) {
+      if (!userInfo.email.trim()) {
+        newErrors.email = "Email is required";
+      } else if (!/\S+@\S+\.\S+/.test(userInfo.email)) {
+        newErrors.email = "Please enter a valid email";
+      }
+      if (!userInfo.password.trim()) {
+        newErrors.password = "Password is required";
+      } else if (!passwordRegex.test(userInfo.password)) {
+        newErrors.password =
+          "Password must be 8+ chars, include uppercase, lowercase, number, and special character";
+      }
     }
     if (!userInfo.username.trim()) newErrors.username = "Username is required";
+    if (isBusinessGoal) {
+      if (!userInfo.phone?.trim()) newErrors.phone = "Phone is required for your business profile";
+      if (!userInfo.location?.trim()) newErrors.location = "Location is required";
+    }
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    if (validateForm()) {
-      onComplete(userInfo);
+    if (!validateForm()) return;
+    if (account) {
+      onComplete({
+        ...userInfo,
+        firstName: account.firstName,
+        lastName: account.lastName,
+        email: account.email,
+        password: account.password,
+      });
+      return;
     }
+    onComplete(userInfo);
   };
 
   return (
     <div className="max-w-2xl mx-auto">
       <div className="text-center mb-12 opacity-0 animate-fade-in" style={{ animationDelay: "0ms" }}>
-        <h1 className="mb-4 text-gray-900">Tell us about yourself</h1>
-        <p className="text-gray-600 max-w-2xl mx-auto">Complete your profile to get started with FindVirtual.me</p>
+        <h1 className="mb-4 text-gray-900">
+          {isBusinessGoal ? "Tell us about your business" : "Tell us about yourself"}
+        </h1>
+        <p className="text-gray-600 max-w-2xl mx-auto">
+          Complete your profile to get started with FindVirtual.me
+        </p>
       </div>
 
       <form
@@ -76,7 +104,25 @@ export default function UserInfoForm({
         className="space-y-6 opacity-0 animate-fade-in-up"
         style={{ animationDelay: "300ms" }}
       >
-        {/* Name fields */}
+        {isBusinessGoal ? (
+          <div>
+            <label htmlFor="businessName" className="block mb-1 font-medium text-gray-700">
+              Business name *
+            </label>
+            <input
+              id="businessName"
+              value={userInfo.businessName}
+              onChange={(e) => handleInputChange("businessName", e.target.value)}
+              className={`w-full px-3 py-2 border rounded-md ${errors.businessName ? "border-red-500" : "border-gray-300"}`}
+              placeholder="Your business or brand name"
+            />
+            {errors.businessName && (
+              <p className="text-red-500 text-sm mt-1">{errors.businessName}</p>
+            )}
+          </div>
+        ) : null}
+
+        {!account ? (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
             <label htmlFor="firstName" className="block mb-1 font-medium text-gray-700">
@@ -105,8 +151,9 @@ export default function UserInfoForm({
             {errors.lastName && <p className="text-red-500 text-sm mt-1">{errors.lastName}</p>}
           </div>
         </div>
+        ) : null}
 
-        {/* Email */}
+        {!account ? (
         <div>
           <label htmlFor="email" className="block mb-1 font-medium text-gray-700">
             Email Address *
@@ -121,8 +168,9 @@ export default function UserInfoForm({
           />
           {errors.email && <p className="text-red-500 text-sm mt-1">{errors.email}</p>}
         </div>
+        ) : null}
 
-        {/* Password */}
+        {!account ? (
         <div>
           <label htmlFor="password" className="block mb-1 font-medium text-gray-700">
             Password *
@@ -144,6 +192,7 @@ export default function UserInfoForm({
           <PasswordRule valid={passwordChecks.number} label="One number" />
           <PasswordRule valid={passwordChecks.special} label="One special character" />
         </div>
+        ) : null}
 
         {/* Username */}
         <div>
@@ -160,10 +209,9 @@ export default function UserInfoForm({
           {errors.username && <p className="text-red-500 text-sm mt-1">{errors.username}</p>}
         </div>
 
-        {/* phone (not required)*/}
         <div>
           <label htmlFor="phone" className="block mb-1 font-medium text-gray-700">
-            Phone Number
+            Phone number{isBusinessGoal ? " *" : ""}
           </label>
           <input
             id="phone"
@@ -175,10 +223,9 @@ export default function UserInfoForm({
           />
         </div>
 
-        {/* location (also not required)*/}
         <div>
           <label htmlFor="location" className="block mb-1 font-medium text-gray-700">
-            Location
+            Location{isBusinessGoal ? " *" : ""}
           </label>
           <input
             id="location"

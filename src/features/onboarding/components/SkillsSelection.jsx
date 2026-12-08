@@ -76,7 +76,12 @@ const skillSuggestions = {
   ],
 };
 
-export default function SkillsSelection({ onComplete, onBack, industry = "other" }) {
+export default function SkillsSelection({
+  onComplete,
+  onBack,
+  industry = "other",
+  hideInlineNav = false,
+}) {
   const [selectedSkills, setSelectedSkills] = useState([]);
   const [customSkill, setCustomSkill] = useState("");
 
@@ -176,25 +181,38 @@ export default function SkillsSelection({ onComplete, onBack, industry = "other"
         </div>
       </div>
 
-      {/* Navigation */}
-      <div className="flex justify-between items-center">
-        <button
-          type="button"
-          onClick={onBack}
-          className="px-6 py-2 text-gray-600 hover:text-gray-800 transition-colors"
-        >
-          Back
-        </button>
+      {!hideInlineNav ? (
+        <div className="flex justify-between items-center">
+          <button
+            type="button"
+            onClick={onBack}
+            className="px-6 py-2 text-gray-600 hover:text-gray-800 transition-colors"
+          >
+            Back
+          </button>
+          <button
+            type="button"
+            data-cy="skills-continue"
+            onClick={handleContinue}
+            disabled={selectedSkills.length === 0}
+            className="px-8 py-2 bg-blue-600 text-white rounded-md font-semibold shadow hover:bg-blue-700 transition-all disabled:opacity-50"
+          >
+            Continue
+          </button>
+        </div>
+      ) : (
         <button
           type="button"
           data-cy="skills-continue"
           onClick={handleContinue}
           disabled={selectedSkills.length === 0}
-          className="px-8 py-2 bg-blue-600 text-white rounded-md font-semibold shadow hover:bg-blue-700 transition-all disabled:opacity-50"
+          className="sr-only"
+          tabIndex={-1}
+          aria-hidden="true"
         >
           Continue
         </button>
-      </div>
+      )}
     </div>
   );
 }

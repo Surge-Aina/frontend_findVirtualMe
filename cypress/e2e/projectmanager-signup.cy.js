@@ -90,6 +90,7 @@ describe("Project Manager - Full Sign Up + Onboarding", () => {
 
     cy.visit("/onboarding");
     cy.url().should("include", "/onboarding");
+    cy.completeOnboardingAccountStep(newUser);
 
     // Step 1 - Goal
     cy.get("[data-cy=goal-card-find-job]").click();

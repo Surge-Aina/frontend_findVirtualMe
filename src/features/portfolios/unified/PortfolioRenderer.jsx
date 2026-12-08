@@ -12,6 +12,7 @@ import { AuthContext } from "@/shared/context/AuthContext";
 import "./portfolio-themes/dataScientist.css";
 import "./portfolio-themes/agent.css";
 import { resolveAgentTheme } from "./portfolio-themes/agentThemeResolver";
+import { resolvePublicSiteName } from "./portfolioSiteName";
 
 const SINGLE_SECTION_VIEW_TEMPLATES = new Set(["healthcare", "projectManager", "dataScientist"]);
 
@@ -137,10 +138,11 @@ function PortfolioViewInner({ portfolio }) {
   const sections = useMemo(() => portfolio.sections || [], [portfolio.sections]);
   const visibleSections = useMemo(() => filterVisibleSections(sections), [sections]);
   const summarySection = visibleSections.find((s) => s.type === "summary");
+  const publicSiteName = resolvePublicSiteName(portfolio);
   const singleSectionView = isAgent
     ? portfolio.layoutMode === "singleSection"
     : SINGLE_SECTION_VIEW_TEMPLATES.has(portfolio.template);
-  const brandTitle = (portfolio.title && String(portfolio.title).trim()) || "Portfolio";
+  const brandTitle = publicSiteName;
 
   const activeSectionType = useMemo(
     () =>
@@ -177,7 +179,7 @@ function PortfolioViewInner({ portfolio }) {
 
         <PortfolioFooter
           portfolioType={portfolio.template}
-          siteName={portfolio.title}
+          siteName={publicSiteName}
           showBranding={!portfolio.hideBranding}
           socialLinks={portfolio.socialLinks}
           sections={visibleSections}

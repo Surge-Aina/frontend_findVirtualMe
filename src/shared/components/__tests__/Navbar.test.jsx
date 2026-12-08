@@ -130,23 +130,14 @@
         expect(mockNavigate).toHaveBeenCalledWith("/admin-choice");
     });
 
-    test("login CTA opens auth modal and can switch between login and signup via mocked components", () => {
-        renderNavbar(null); // guest
+    test("login CTA opens a single auth modal with login panel", () => {
+        renderNavbar(null);
 
-        const cta = screen.getByText(/Log in \/ Sign up/i);
-        fireEvent.click(cta);
+        fireEvent.click(screen.getByText(/Log in \/ Sign up/i));
 
+        expect(screen.getByTestId("navbar-auth-modal")).toBeInTheDocument();
         expect(screen.getByTestId("auth-modal")).toBeInTheDocument();
-
-        fireEvent.click(
-          screen.getByRole("button", { name: /Don't have an account\? Sign up/i })
-        );
-        expect(screen.getByTestId("signup-modal")).toBeInTheDocument();
-
-        fireEvent.click(
-          screen.getByRole("button", { name: /Already have an account\? Log in/i })
-        );
-        expect(screen.getByTestId("auth-modal")).toBeInTheDocument();
+        expect(screen.queryByTestId("signup-modal")).not.toBeInTheDocument();
     });
 
     test("auth modal close button hides the modal", () => {
@@ -165,32 +156,13 @@
         expect(screen.queryByTestId("navbar-auth-modal")).toBeNull();
     });
 
-    test("auth modal bottom links toggle between login and signup modes", () => {
-        renderNavbar(null); // guest
+    test("sign up link navigates to onboarding", () => {
+        renderNavbar(null);
 
-        const cta = screen.getByText(/Log in \/ Sign up/i);
-        fireEvent.click(cta);
+        fireEvent.click(screen.getByText(/Log in \/ Sign up/i));
+        fireEvent.click(screen.getByRole("button", { name: /^Sign up$/i }));
 
-        // Initially login mode: Auth modal shown
-        expect(screen.getByTestId("auth-modal")).toBeInTheDocument();
-
-        // Click bottom "Don't have an account? Sign up"
-        const toSignupBtn = screen.getByRole("button", {
-        name: /Don't have an account\? Sign up/i,
-        });
-        fireEvent.click(toSignupBtn);
-
-        // Now signup mode: SignUp modal shown
-        expect(screen.getByTestId("signup-modal")).toBeInTheDocument();
-
-        // Click bottom "Already have an account? Log in"
-        const toLoginBtn = screen.getByRole("button", {
-        name: /Already have an account\? Log in/i,
-        });
-        fireEvent.click(toLoginBtn);
-
-        // Back to login mode: Auth modal again
-        expect(screen.getByTestId("auth-modal")).toBeInTheDocument();
+        expect(mockNavigate).toHaveBeenCalledWith("/onboarding");
     });
 
     test("desktop profile button navigates to /profile", () => {

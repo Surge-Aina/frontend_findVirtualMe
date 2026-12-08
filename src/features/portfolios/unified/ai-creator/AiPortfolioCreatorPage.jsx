@@ -1,4 +1,4 @@
-import { useContext, useMemo, useState } from "react";
+import { useContext, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
 
@@ -28,6 +28,7 @@ export default function AiPortfolioCreatorPage() {
   const [title, setTitle] = useState("");
   const [prompt, setPrompt] = useState("");
   const [creating, setCreating] = useState(false);
+  const generateInFlightRef = useRef(false);
 
   const source = location.state?.source || "direct";
   const helperLabel = useMemo(() => getEntryLabel(source), [source]);
@@ -52,7 +53,10 @@ export default function AiPortfolioCreatorPage() {
       return;
     }
 
+    if (creating || generateInFlightRef.current) return;
+
     setCreating(true);
+    generateInFlightRef.current = true;
     try {
       const response = await portfolioApi.generateAgent({
         prompt: trimmedPrompt,
@@ -100,7 +104,13 @@ export default function AiPortfolioCreatorPage() {
     } catch (error) {
       const code = error.response?.data?.code;
       const details = error.response?.data?.details;
-      if (code === "UNSUPPORTED_BLOCK_NEED") {
+      if (code === "PLAN_LIMIT") {
+        toast.error(
+          error.response?.data?.message ||
+            error.response?.data?.error ||
+            "You've reached your plan limit for AI-generated portfolios. Upgrade your plan to create more."
+        );
+      } else if (code === "UNSUPPORTED_BLOCK_NEED") {
         const suggestions = Array.isArray(details?.closestKnownBlocks)
           ? details.closestKnownBlocks.join(", ")
           : "";
@@ -118,6 +128,7 @@ export default function AiPortfolioCreatorPage() {
         );
       }
     } finally {
+      generateInFlightRef.current = false;
       setCreating(false);
     }
   };

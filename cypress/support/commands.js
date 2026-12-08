@@ -184,6 +184,21 @@ Cypress.Commands.add("clickCompleteOnboardingSetup", () => {
   cy.contains("button", /complete setup/i).click({ force: true });
 });
 
+Cypress.Commands.add("completeOnboardingAccountStep", (user = {}) => {
+  const firstName = user.firstName || "Cypress";
+  const lastName = user.lastName || "User";
+  const email = user.email || `cypress_${Date.now()}@example.invalid`;
+  const password = user.password || "Cypress-Only-1!";
+
+  cy.get("[data-cy=step-account]", { timeout: 20000 }).should("exist");
+  cy.get("#account-firstName").clear().type(firstName);
+  cy.get("#account-lastName").clear().type(lastName);
+  cy.get("#account-email").clear().type(email);
+  cy.get("#account-password").clear().type(password, { log: false });
+  cy.get('[data-testid="onboarding-sticky-actions"]').contains("button", /continue/i).click();
+  cy.get("[data-cy=step-goal]").should("exist");
+});
+
 Cypress.Commands.add("clearAllProjects", () => {
   cy.get("body").then(($body) => {
     if ($body.find('[data-testid="edit-project-btn"]').length > 0) {

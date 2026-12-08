@@ -88,6 +88,12 @@ const signupVendor = () => {
 
   cy.visit("/onboarding");
   cy.location("pathname", { timeout: 20000 }).should("eq", "/onboarding");
+  cy.completeOnboardingAccountStep({
+    firstName: vendorUser.firstName,
+    lastName: vendorUser.lastName,
+    email: vendorUser.email,
+    password: SYNTHETIC_PASSWORD,
+  });
 
   cy.contains(/what's your main goal\?/i, { timeout: 20000 }).should("be.visible");
   cy.contains(/find a job/i).click();

@@ -1,4 +1,6 @@
 import { FaPhone } from "react-icons/fa";
+import { isMeaningfulContactValue } from "./contactDisplay";
+import { humanizeSlugLabel, pickPublicCopy } from "./generatedCopy";
 
 /** In-page anchors, mailto, tel stay same-tab; http(s) opens new tab. */
 function heroLinkProps(href) {
@@ -72,7 +74,7 @@ const handymanVariant = (data) => (
               {data.ctaText}
             </a>
           )}
-          {data.phoneNumber && (
+          {isMeaningfulContactValue(data.phoneNumber) && (
             <a href={`tel:${data.phoneNumber}`} className="flex items-center gap-2 border-2 border-gray-300 px-6 py-3 rounded-lg text-gray-700 hover:border-amber-500 transition-colors">
               <FaPhone className="text-amber-500" /> {data.phoneNumber}
             </a>
@@ -123,15 +125,19 @@ function resolveAgentSecondaryLabel(data) {
 
 const agentVariant = (data) => {
   const title = data.title || data.practiceName || data.name || "Your custom portfolio";
-  const subtitle = data.subtitle || data.tagline || data.summary || data.bio || "";
-  const description = data.description || data.about || "";
+  const subtitle = pickPublicCopy(data.subtitle, data.tagline, data.summary, data.bio);
+  const description = pickPublicCopy(data.description, data.about);
   const image = data.imageUrl || data.profileImage || data.logoImage || "";
   const primaryText = resolveAgentPrimaryLabel(data);
   const secondaryText = resolveAgentSecondaryLabel(data);
   const primaryHref = (data.primaryButtonUrl && String(data.primaryButtonUrl).trim()) || "#contact";
   const secondaryHref = (data.secondaryButtonUrl && String(data.secondaryButtonUrl).trim()) || "#projects";
-  const phone = data.phoneNumber || data.phone || "";
-  const badges = [data.badge1Text, data.badge2Text, data.badge3Text].filter(Boolean);
+  const phone = isMeaningfulContactValue(data.phoneNumber || data.phone)
+    ? String(data.phoneNumber || data.phone).trim()
+    : "";
+  const badges = [data.badge1Text, data.badge2Text, data.badge3Text]
+    .map((badge) => humanizeSlugLabel(badge))
+    .filter(Boolean);
 
   return (
     <section className="py-16 md:py-24">

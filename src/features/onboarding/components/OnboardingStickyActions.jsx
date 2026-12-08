@@ -10,7 +10,7 @@ export default function OnboardingStickyActions({
 
   return (
     <div
-      className="fixed bottom-0 left-0 right-0 z-40 border-t border-gray-200 bg-white/95 backdrop-blur supports-[backdrop-filter]:bg-white/90"
+      className="fixed bottom-0 left-0 right-0 z-[60] border-t border-gray-200 bg-white/95 backdrop-blur supports-[backdrop-filter]:bg-white/90 pb-[env(safe-area-inset-bottom)]"
       data-testid="onboarding-sticky-actions"
     >
       <div className="max-w-6xl mx-auto px-6 py-4 flex justify-between items-center gap-4">

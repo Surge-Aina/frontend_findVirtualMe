@@ -46,6 +46,12 @@ const stubAuth = () => {
 const openSignup = () => {
   cy.visit("/onboarding");
   cy.location("pathname", { timeout: 20000 }).should("eq", "/onboarding");
+  cy.completeOnboardingAccountStep({
+    firstName: user.firstName,
+    lastName: user.lastName,
+    email: user.email,
+    password: SYNTHETIC_PASSWORD,
+  });
 };
 
 describe("FE-E2E-HC-AUTH-1 — Healthcare Portfolio auth", () => {
