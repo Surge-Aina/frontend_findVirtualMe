@@ -329,9 +329,7 @@ export default function PortfolioEditor({ portfolioData: prefetched }) {
     const working = workingPortfolioFromDraftDetail(detail);
     if (!working) return false;
     setPortfolio(working);
-    setOriginalPortfolio(
-      detail.published ? clonePortfolio(detail.published) : clonePortfolio(working)
-    );
+    setOriginalPortfolio(clonePortfolio(working));
     setPublishedBaseline(detail.published ? clonePortfolio(detail.published) : null);
     const meta = draftMetaFromDetail({
       published: detail.published,
@@ -1178,7 +1176,7 @@ export default function PortfolioEditor({ portfolioData: prefetched }) {
         <PortfolioDraftBanner
           portfolioId={portfolio._id}
           draftsEnabled={draftsEnabled}
-          hasUnpublishedDraft={hasUnpublishedDraft || isDirty}
+          hasUnpublishedDraft={hasUnpublishedDraft}
           draftSource={draftSource}
           approvalState={draftApprovalState}
           publishing={publishing}
@@ -1203,7 +1201,7 @@ export default function PortfolioEditor({ portfolioData: prefetched }) {
               />
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-gray-500 dark:text-neutral-400">
                 <span className="capitalize">{portfolio.template}</span>
-                {draftsEnabled && (hasUnpublishedDraft || isDirty) ? (
+                {draftsEnabled && hasUnpublishedDraft ? (
                   <span className="inline-flex items-center rounded-full bg-amber-100 dark:bg-amber-950/60 px-2.5 py-0.5 text-xs font-medium text-amber-800 dark:text-amber-200">
                     Draft not live
                   </span>
