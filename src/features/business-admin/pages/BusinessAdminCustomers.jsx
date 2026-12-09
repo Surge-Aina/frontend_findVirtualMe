@@ -21,10 +21,10 @@ export default function BusinessAdminCustomers() {
     if (!moduleOn || !teamsOn || !activeAccountId) return;
     setLoading(true);
     try {
-      const res = await sharedAdminCustomersApi.list(activeAccountId, {
-        search: search.trim() || undefined,
-        limit: 50,
-      });
+      const q = search.trim();
+      const res = q
+        ? await sharedAdminCustomersApi.search(activeAccountId, { q }, { limit: 50 })
+        : await sharedAdminCustomersApi.list(activeAccountId, { limit: 50 });
       setItems(Array.isArray(res.data?.items) ? res.data.items : []);
     } catch (error) {
       if (error.response?.status === 503 && error.response?.data?.code === "module_disabled") {
