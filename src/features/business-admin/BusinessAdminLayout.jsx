@@ -1,9 +1,9 @@
 import { NavLink, Outlet } from "react-router-dom";
 import BusinessAdminWorkspacePicker from "./BusinessAdminWorkspacePicker";
-import { getBusinessAdminNavItems, businessAdminHref } from "./registry";
+import { getVisibleBusinessAdminNavItems, businessAdminHref } from "./registry";
 
 export default function BusinessAdminLayout() {
-  const navItems = getBusinessAdminNavItems();
+  const navItems = getVisibleBusinessAdminNavItems();
 
   return (
     <div className="max-w-7xl mx-auto px-4 py-8 flex flex-col lg:flex-row gap-8">
