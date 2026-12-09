@@ -178,6 +178,7 @@ function SectionEditor({
   puckEditorConfig,
   onPersistFeatureSection,
   persistFeatureSectionDisabled,
+  editorDiscardEpoch = 0,
 }) {
   const { type, data } = section;
 
@@ -196,6 +197,7 @@ function SectionEditor({
           puckConfig={puckEditorConfig}
           onPersistSection={(payload) => onPersistFeatureSection(section._id, payload)}
           persistDisabled={persistFeatureSectionDisabled}
+          editorDiscardEpoch={editorDiscardEpoch}
         />
       </Suspense>
     );
@@ -320,6 +322,7 @@ export default function PortfolioEditor({ portfolioData: prefetched }) {
   const [publishing, setPublishing] = useState(false);
   const [publishConfirmOpen, setPublishConfirmOpen] = useState(false);
   const [publishedBaseline, setPublishedBaseline] = useState(null);
+  const [editorDiscardEpoch, setEditorDiscardEpoch] = useState(0);
   const [featureComponentsReady, setFeatureComponentsReady] = useState(false);
   const [featureComponentsPayload, setFeatureComponentsPayload] = useState(null);
   const [featureComponentsLoading, setFeatureComponentsLoading] = useState(false);
@@ -955,7 +958,10 @@ export default function PortfolioEditor({ portfolioData: prefetched }) {
     if (!window.confirm("Discard your unsaved changes and restore the last saved version?")) {
       return;
     }
-    setPortfolio(clonePortfolio(originalPortfolio));
+    const restored = clonePortfolio(originalPortfolio);
+    setPortfolio(restored);
+    setOriginalPortfolio(clonePortfolio(originalPortfolio));
+    setEditorDiscardEpoch((epoch) => epoch + 1);
     setAiProposal(null);
     setAiProposalBaseSnapshot("");
     toast.info("Unsaved changes were discarded");
@@ -1396,6 +1402,7 @@ export default function PortfolioEditor({ portfolioData: prefetched }) {
                       puckEditorConfig={puckEditorConfig}
                       onPersistFeatureSection={handlePersistFeatureSection}
                       persistFeatureSectionDisabled={saveDisabled}
+                      editorDiscardEpoch={editorDiscardEpoch}
                     />
                   </div>
                 ) : (
@@ -1496,6 +1503,7 @@ export default function PortfolioEditor({ portfolioData: prefetched }) {
                 puckEditorConfig={puckEditorConfig}
                 onPersistFeatureSection={handlePersistFeatureSection}
                 persistFeatureSectionDisabled={saveDisabled}
+                editorDiscardEpoch={editorDiscardEpoch}
               />
             </div>
           ) : (

@@ -6,6 +6,7 @@ const BASE = "/api/accounts";
 export const accountsApi = {
   listMine: () => axiosAuth.get(BASE),
   create: (data) => axiosAuth.post(BASE, data),
+  update: (accountId, data) => axiosAuth.patch(`${BASE}/${accountId}`, data),
   listMembers: (accountId) => axiosAuth.get(`${BASE}/${accountId}/members`),
   addMember: (accountId, body) => axiosAuth.post(`${BASE}/${accountId}/members`, body),
   acceptInvite: (token) => axiosAuth.post(`${BASE}/invites/accept`, { token }),

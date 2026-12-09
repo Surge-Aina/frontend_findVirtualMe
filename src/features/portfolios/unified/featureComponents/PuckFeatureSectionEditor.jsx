@@ -22,6 +22,7 @@ export function PuckFeatureSectionEditor({
   puckConfig,
   onPersistSection,
   persistDisabled = false,
+  editorDiscardEpoch = 0,
 }) {
   const puckType = puckTypeForBlockType(section.type);
   const timerRef = useRef(null);
@@ -38,6 +39,13 @@ export function PuckFeatureSectionEditor({
     puckType ? buildPuckSectionEditorData(section, puckType, template) : null
   );
 
+  const sectionRef = useRef(section);
+  const templateRef = useRef(template);
+  const puckTypeRef = useRef(puckType);
+  sectionRef.current = section;
+  templateRef.current = template;
+  puckTypeRef.current = puckType;
+
   useEffect(() => {
     lastEmittedRef.current = "";
     lastSyncedIncomingRef.current = "";
@@ -45,8 +53,35 @@ export function PuckFeatureSectionEditor({
   }, [section._id]);
 
   useEffect(() => {
+    if (editorDiscardEpoch < 1) return;
+    if (timerRef.current) {
+      clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+    lastEmittedRef.current = "";
+    const activePuckType = puckTypeRef.current;
+    if (!activePuckType) return;
+    const activeSection = sectionRef.current;
+    const activeTemplate = templateRef.current;
+    const nextData = buildPuckSectionEditorData(activeSection, activePuckType, activeTemplate);
+    lastSyncedIncomingRef.current = puckSectionEditorSignature(
+      activeSection,
+      activePuckType,
+      activeTemplate
+    );
+    setEditorData(nextData);
+    setPuckRemountKey((key) => key + 1);
+  }, [editorDiscardEpoch]);
+
+  useEffect(() => {
     if (!puckType) return;
     if (!shouldSyncPuckSectionEditorData(incomingSignature, lastEmittedRef.current)) {
+      return;
+    }
+    const echoedLocalEdit =
+      lastEmittedRef.current !== "" && incomingSignature === lastEmittedRef.current;
+    if (echoedLocalEdit) {
+      lastSyncedIncomingRef.current = incomingSignature;
       return;
     }
     const hasPendingPersist = timerRef.current != null;

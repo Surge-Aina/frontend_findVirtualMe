@@ -1,6 +1,13 @@
 import React from "react";
 import { render, screen } from "@testing-library/react";
+import fs from "fs";
+import path from "path";
 import { PuckFeatureSectionEditor } from "../PuckFeatureSectionEditor";
+
+const puckEditorSource = fs.readFileSync(
+  path.join(__dirname, "../PuckFeatureSectionEditor.jsx"),
+  "utf8"
+);
 
 let lastPuckProps = null;
 
@@ -94,5 +101,60 @@ describe("PuckFeatureSectionEditor", () => {
     );
 
     expect(screen.getByTestId("puck-section-title")).toHaveTextContent("Updated after reload");
+  });
+
+  it("runs discard remount effect only when editorDiscardEpoch changes", () => {
+    expect(puckEditorSource).toMatch(
+      /if \(editorDiscardEpoch < 1\) return;[\s\S]*?\}, \[editorDiscardEpoch\]\)/
+    );
+  });
+
+  it("skips Puck resync when parent echoes the editor debounced services payload after Reset", () => {
+    jest.useFakeTimers();
+    const onPersistSection = jest.fn();
+    const { rerender } = render(
+      <PuckFeatureSectionEditor
+        section={baseSection}
+        template="agent"
+        puckConfig={puckConfig}
+        onPersistSection={onPersistSection}
+        editorDiscardEpoch={1}
+      />
+    );
+
+    expect(screen.getByTestId("puck-section-title")).toHaveTextContent("Our services");
+
+    const editedProps = {
+      ...lastPuckProps.data,
+      content: [
+        {
+          type: "Services",
+          props: {
+            id: baseSection._id,
+            title: "Still typing here",
+            items: [{ title: "Consulting", description: "Strategy" }],
+          },
+        },
+      ],
+    };
+    lastPuckProps.onChange(editedProps);
+    jest.advanceTimersByTime(500);
+
+    rerender(
+      <PuckFeatureSectionEditor
+        section={{
+          ...baseSection,
+          data: { ...baseSection.data, sectionTitle: "Still typing here" },
+        }}
+        template="agent"
+        puckConfig={puckConfig}
+        onPersistSection={onPersistSection}
+        editorDiscardEpoch={1}
+      />
+    );
+
+    expect(screen.getByTestId("puck-section-title")).toHaveTextContent("Still typing here");
+    expect(onPersistSection).toHaveBeenCalled();
+    jest.useRealTimers();
   });
 });

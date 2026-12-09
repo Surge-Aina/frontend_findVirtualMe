@@ -490,6 +490,7 @@ describe("PortfolioEditor", () => {
 
     expect(await screen.findByDisplayValue("Edit me")).toBeInTheDocument();
     expect(toast.info).toHaveBeenCalledWith("Unsaved changes were discarded");
+    expect(screen.queryByText("Unsaved changes")).not.toBeInTheDocument();
   });
 
   it("creates a remix and links it to the user", async () => {

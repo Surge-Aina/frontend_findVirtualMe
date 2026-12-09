@@ -22,4 +22,13 @@ describe("resolveWorkspaceDisplayName", () => {
   it("keeps a custom account name", () => {
     expect(resolveWorkspaceDisplayName({ name: "North Ops" }, {})).toBe("North Ops");
   });
+
+  it("falls back to possessive workspace label from the user's name", () => {
+    expect(
+      resolveWorkspaceDisplayName(
+        { name: "Workspace", role: "account_admin" },
+        { firstName: "Alex", lastName: "Owner" }
+      )
+    ).toBe("Alex Owner's workspace");
+  });
 });

@@ -1,14 +1,56 @@
-import { useContext } from "react";
+import { useContext, useEffect, useState } from "react";
 import { AccountContext } from "@/shared/context/AccountContext";
 import { AuthContext } from "@/shared/context/AuthContext";
 import { isAccountTeamsEnabled } from "@/shared/config/accountTeams";
-import { resolveWorkspaceDisplayName } from "@/shared/utils/accountDisplayName";
+import {
+  defaultWorkspaceLabelFromUser,
+  resolveWorkspaceDisplayName,
+} from "@/shared/utils/accountDisplayName";
+import { accountsApi } from "@/shared/api/accountsApi";
 import { labelForAccountRole } from "../accountRoleLabels";
+import { toast } from "react-toastify";
 
 export default function BusinessAdminOverview() {
   const { user } = useContext(AuthContext);
-  const { activeAccount, loading } = useContext(AccountContext);
+  const { activeAccount, loading, refreshAccounts } = useContext(AccountContext);
   const teamsOn = isAccountTeamsEnabled();
+  const [workspaceName, setWorkspaceName] = useState("");
+  const [savingName, setSavingName] = useState(false);
+
+  const canRename = activeAccount?.role === "account_admin";
+
+  useEffect(() => {
+    if (!activeAccount) {
+      setWorkspaceName("");
+      return;
+    }
+    const stored = String(activeAccount.name || "").trim();
+    if (stored && stored !== "Workspace") {
+      setWorkspaceName(stored);
+      return;
+    }
+    setWorkspaceName(resolveWorkspaceDisplayName(activeAccount, user));
+  }, [activeAccount, user]);
+
+  const handleRenameWorkspace = async (event) => {
+    event.preventDefault();
+    if (!activeAccount?.id || !canRename) return;
+    const trimmed = workspaceName.trim();
+    if (!trimmed) {
+      toast.error("Enter a workspace name");
+      return;
+    }
+    setSavingName(true);
+    try {
+      await accountsApi.update(activeAccount.id, { name: trimmed });
+      await refreshAccounts();
+      toast.success("Workspace name updated");
+    } catch (err) {
+      toast.error(err.response?.data?.error || "Could not update workspace name");
+    } finally {
+      setSavingName(false);
+    }
+  };
 
   return (
     <section className="bg-white dark:bg-neutral-900 rounded-2xl shadow-md p-6 border border-slate-200 dark:border-neutral-700 space-y-4">
@@ -24,9 +66,32 @@ export default function BusinessAdminOverview() {
         <dl className="grid gap-3 text-sm">
           <div>
             <dt className="text-slate-500 dark:text-neutral-400">Workspace</dt>
-            <dd className="font-medium text-slate-800 dark:text-neutral-100">
-              {resolveWorkspaceDisplayName(activeAccount, user)}
-            </dd>
+            {canRename ? (
+              <form className="mt-1 flex flex-col sm:flex-row gap-2 sm:items-end" onSubmit={handleRenameWorkspace}>
+                <label className="flex-1">
+                  <span className="sr-only">Workspace name</span>
+                  <input
+                    type="text"
+                    value={workspaceName}
+                    onChange={(e) => setWorkspaceName(e.target.value)}
+                    placeholder={defaultWorkspaceLabelFromUser(user)}
+                    maxLength={80}
+                    className="w-full rounded-lg border border-slate-300 dark:border-neutral-600 bg-white dark:bg-neutral-950 px-3 py-2 text-slate-800 dark:text-neutral-100"
+                  />
+                </label>
+                <button
+                  type="submit"
+                  disabled={savingName}
+                  className="rounded-lg bg-blue-600 px-4 py-2 text-white hover:bg-blue-700 disabled:opacity-50"
+                >
+                  {savingName ? "Saving…" : "Save name"}
+                </button>
+              </form>
+            ) : (
+              <dd className="font-medium text-slate-800 dark:text-neutral-100">
+                {resolveWorkspaceDisplayName(activeAccount, user)}
+              </dd>
+            )}
           </div>
           <div>
             <dt className="text-slate-500 dark:text-neutral-400">Your role</dt>
