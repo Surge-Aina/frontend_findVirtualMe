@@ -5,12 +5,15 @@ import BusinessAdminOverview from "./pages/BusinessAdminOverview";
 import BusinessAdminUsersRoles from "./pages/BusinessAdminUsersRoles";
 import BusinessAdminCustomers from "./pages/BusinessAdminCustomers";
 import BusinessAdminCustomerForm from "./pages/BusinessAdminCustomerForm";
+import BusinessAdminOrders from "./pages/BusinessAdminOrders";
+import BusinessAdminOrderDetail from "./pages/BusinessAdminOrderDetail";
 import BusinessAdminPlaceholder from "./pages/BusinessAdminPlaceholder";
 import { isSharedAdminCustomersModuleEnabled } from "@/shared/config/sharedAdminCustomers";
-import { BUSINESS_ADMIN_BASE_PATH, getBusinessAdminNavItems } from "./registry";
+import { isSharedAdminOrdersModuleEnabled } from "@/shared/config/sharedAdminOrders";
+import { BUSINESS_ADMIN_BASE_PATH, getBusinessAdminPlaceholderNavItems } from "./registry";
 
 export function BusinessAdminAppRoutes() {
-  const placeholders = getBusinessAdminNavItems().filter((item) => item.placeholder);
+  const placeholders = getBusinessAdminPlaceholderNavItems();
 
   return (
     <Route
@@ -28,6 +31,12 @@ export function BusinessAdminAppRoutes() {
           <Route path="customers" element={<BusinessAdminCustomers />} />
           <Route path="customers/new" element={<BusinessAdminCustomerForm mode="create" />} />
           <Route path="customers/:customerId" element={<BusinessAdminCustomerForm />} />
+        </>
+      )}
+      {isSharedAdminOrdersModuleEnabled() && (
+        <>
+          <Route path="orders" element={<BusinessAdminOrders />} />
+          <Route path="orders/:orderId" element={<BusinessAdminOrderDetail />} />
         </>
       )}
       {placeholders.map((item) => (
