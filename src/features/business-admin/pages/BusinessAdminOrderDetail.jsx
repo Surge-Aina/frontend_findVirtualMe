@@ -1,15 +1,20 @@
-import { useContext, useEffect, useState } from "react";
+import { useContext, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { toast } from "react-toastify";
 import { AccountContext } from "@/shared/context/AccountContext";
+import { AuthContext } from "@/shared/context/AuthContext";
 import { isAccountTeamsEnabled } from "@/shared/config/accountTeams";
 import { isSharedAdminOrdersModuleEnabled } from "@/shared/config/sharedAdminOrders";
 import { sharedAdminOrdersApi } from "@/shared/api/sharedAdminOrdersApi";
 import { logApiError } from "@/shared/api/safeLog";
 import { businessAdminHref } from "../registry";
+import {
+  TERMINAL_STATUSES,
+  canCancelOrders,
+  patchStatusOptions,
+} from "./orderDetailStatus";
 
-const PATCH_STATUSES = ["pending", "confirmed", "processing", "cancelled"];
-const OPEN_STATUSES = new Set(["pending", "confirmed", "processing"]);
+const OPEN_STATUS = "open";
 
 function formatMoney(cents, currency = "USD") {
   return new Intl.NumberFormat(undefined, { style: "currency", currency }).format(
@@ -20,15 +25,23 @@ function formatMoney(cents, currency = "USD") {
 export default function BusinessAdminOrderDetail() {
   const { orderId } = useParams();
   const navigate = useNavigate();
-  const { activeAccountId } = useContext(AccountContext);
+  const { activeAccountId, activeAccount } = useContext(AccountContext);
+  const { user } = useContext(AuthContext);
   const [order, setOrder] = useState(null);
   const [status, setStatus] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [completeIdempotencyKey, setCompleteIdempotencyKey] = useState("");
 
   const moduleOn = isSharedAdminOrdersModuleEnabled();
   const teamsOn = isAccountTeamsEnabled();
   const listHref = businessAdminHref("orders");
+  const mayCancel = canCancelOrders(activeAccount, user);
+
+  const statusOptions = useMemo(
+    () => (order ? patchStatusOptions(order.status, mayCancel) : []),
+    [order, mayCancel]
+  );
 
   useEffect(() => {
     if (!moduleOn || !teamsOn || !activeAccountId || !orderId) return;
@@ -63,10 +76,17 @@ export default function BusinessAdminOrderDetail() {
     try {
       const res = await sharedAdminOrdersApi.updateStatus(activeAccountId, orderId, { status });
       setOrder(res.data);
+      setStatus(res.data.status);
       toast.success("Status updated");
     } catch (error) {
       logApiError(error, "Error updating order");
-      toast.error("Could not update status");
+      if (error.response?.data?.code === "illegal_transition") {
+        toast.error("That status change is not allowed");
+      } else if (error.response?.status === 403) {
+        toast.error("You do not have permission to cancel orders");
+      } else {
+        toast.error("Could not update status");
+      }
     } finally {
       setSaving(false);
     }
@@ -76,13 +96,25 @@ export default function BusinessAdminOrderDetail() {
     if (!activeAccountId || !orderId) return;
     setSaving(true);
     try {
-      const res = await sharedAdminOrdersApi.complete(activeAccountId, orderId);
+      const idempotencyKey =
+        completeIdempotencyKey ||
+        (typeof crypto !== "undefined" && crypto.randomUUID
+          ? crypto.randomUUID()
+          : `complete-${Date.now()}`);
+      if (!completeIdempotencyKey) setCompleteIdempotencyKey(idempotencyKey);
+      const res = await sharedAdminOrdersApi.complete(activeAccountId, orderId, {
+        idempotencyKey,
+      });
       setOrder(res.data);
       setStatus(res.data.status);
       toast.success("Order marked complete");
     } catch (error) {
       logApiError(error, "Error completing order");
-      toast.error("Could not complete order");
+      if (error.response?.data?.code === "illegal_transition") {
+        toast.error("This order cannot be completed in its current status");
+      } else {
+        toast.error("Could not complete order");
+      }
     } finally {
       setSaving(false);
     }
@@ -97,6 +129,8 @@ export default function BusinessAdminOrderDetail() {
   }
 
   if (!order) return null;
+
+  const statusLocked = TERMINAL_STATUSES.has(order.status);
 
   return (
     <section className="bg-white dark:bg-neutral-900 rounded-2xl shadow-md p-6 border border-slate-200 dark:border-neutral-700 max-w-2xl">
@@ -114,25 +148,24 @@ export default function BusinessAdminOrderDetail() {
           <select
             value={status}
             onChange={(e) => setStatus(e.target.value)}
-            className="mt-1 block rounded-lg border border-slate-300 dark:border-neutral-600 px-3 py-2 text-sm bg-white dark:bg-neutral-800"
+            disabled={statusLocked}
+            className="mt-1 block rounded-lg border border-slate-300 dark:border-neutral-600 px-3 py-2 text-sm bg-white dark:bg-neutral-800 disabled:opacity-60"
           >
-            {(order.status === "completed" ? ["completed", ...PATCH_STATUSES] : PATCH_STATUSES).map(
-              (s) => (
-                <option key={s} value={s}>
-                  {s}
-                </option>
-              )
-            )}
+            {statusOptions.map((s) => (
+              <option key={s} value={s}>
+                {s}
+              </option>
+            ))}
           </select>
         </label>
         <button
           type="submit"
-          disabled={saving || status === order.status || order.status === "completed"}
+          disabled={saving || statusLocked || status === order.status}
           className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-60"
         >
           {saving ? "Saving…" : "Update status"}
         </button>
-        {OPEN_STATUSES.has(order.status) && (
+        {order.status === OPEN_STATUS && (
           <button
             type="button"
             onClick={onComplete}
