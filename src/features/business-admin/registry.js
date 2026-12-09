@@ -3,6 +3,7 @@
  * Future shared-admin (Refine) modules can register additional segments here.
  */
 import { isSharedAdminCustomersModuleEnabled } from "@/shared/config/sharedAdminCustomers";
+import { isSharedAdminOrdersModuleEnabled } from "@/shared/config/sharedAdminOrders";
 
 export const BUSINESS_ADMIN_BASE_PATH = "/admin/business";
 
@@ -15,7 +16,12 @@ export const businessAdminNavItems = [
     segment: "customers",
     module: "customers",
   },
-  { id: "orders", label: "Orders", segment: "orders", placeholder: true },
+  {
+    id: "orders",
+    label: "Orders",
+    segment: "orders",
+    module: "orders",
+  },
   { id: "connected-apps", label: "Connected apps", segment: "connected-apps", placeholder: true },
   { id: "accounting", label: "Accounting", segment: "accounting", placeholder: true },
 ];
@@ -27,18 +33,21 @@ export function registerBusinessAdminNavItems(items) {
   extraModules.push(...items);
 }
 
-function isNavModuleEnabled(module) {
-  if (module === "customers") return isSharedAdminCustomersModuleEnabled();
-  return false;
+function isModuleNavVisible(item, env) {
+  if (item.module === "customers") return isSharedAdminCustomersModuleEnabled(env);
+  if (item.module === "orders") return isSharedAdminOrdersModuleEnabled(env);
+  return true;
 }
 
-/** Nav entries visible in the shell (module tiles hidden when their flag is off). */
 export function getVisibleBusinessAdminNavItems(env = import.meta.env) {
   return getBusinessAdminNavItems().filter((item) => {
-    if (!item.module) return true;
-    if (item.module === "customers") return isSharedAdminCustomersModuleEnabled(env);
-    return isNavModuleEnabled(item.module);
+    if (item.module) return isModuleNavVisible(item, env);
+    return true;
   });
+}
+
+export function getBusinessAdminPlaceholderNavItems(env = import.meta.env) {
+  return getVisibleBusinessAdminNavItems(env).filter((item) => item.placeholder);
 }
 
 export function getBusinessAdminNavItems() {
