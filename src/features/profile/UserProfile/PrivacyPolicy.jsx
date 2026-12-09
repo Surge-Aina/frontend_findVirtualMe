@@ -164,6 +164,40 @@ export default function PrivacyPolicy() {
     }
   };
 
+  const handleUsePlatformDefault = async () => {
+    if (selectedPortfolioIds.length === 0) {
+      toast.error("Select at least one portfolio to use the FindVirtual.me default.");
+      return;
+    }
+    if (
+      !window.confirm(
+        "Remove custom privacy policy for the selected portfolio(s)? Visitors will see the FindVirtual.me platform policy.",
+      )
+    ) {
+      return;
+    }
+
+    setSaving(true);
+    try {
+      for (const id of selectedPortfolioIds) {
+        const p = userPortfolios.find((up) => String(up.portfolioId) === String(id));
+        const modelName = p ? portfolioTypeToModelName[p.portfolioType] : null;
+        if (!modelName) continue;
+        await axiosAuth.delete("/api/legal/privacy-policy/byPortfolio", {
+          params: { portfolioId: id, type: modelName },
+        });
+      }
+      await loadPolicies();
+      resetForm();
+      toast.success("Selected portfolio(s) now use the FindVirtual.me platform privacy policy.");
+    } catch (err) {
+      logApiError(err, "Failed to clear privacy policy");
+      toast.error(err.response?.data?.message || "Failed to clear privacy policy");
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const handleDelete = async () => {
     if (!selectedPolicyId) return;
     if (!window.confirm("Delete this privacy policy?")) return;
@@ -274,8 +308,8 @@ export default function PrivacyPolicy() {
               onChange={(e) => setText(e.target.value)}
             />
             <p className="mt-1 text-xs text-gray-400 dark:text-neutral-500">
-              You can start from the default text and adjust it to fit your
-              needs. This is not legal advice.
+              Save your own policy for selected portfolios. Until you do, visitors see
+              FindVirtual.me&apos;s platform privacy policy in the site footer.
             </p>
           </div>
 
@@ -319,7 +353,17 @@ export default function PrivacyPolicy() {
           </div>
 
           <div className="flex items-center justify-between pt-4 border-t border-gray-200 dark:border-neutral-700">
-            <div className="flex gap-3">
+            <div className="flex flex-wrap gap-3">
+              {selectedPortfolioIds.length > 0 && (
+                <button
+                  type="button"
+                  onClick={handleUsePlatformDefault}
+                  disabled={saving}
+                  className="px-4 py-2 text-sm rounded-lg border border-gray-300 dark:border-neutral-600 text-gray-700 dark:text-neutral-200 hover:bg-gray-50 dark:hover:bg-neutral-800 disabled:opacity-60"
+                >
+                  Use FindVirtual.me default
+                </button>
+              )}
               {selectedPolicyId && (
                 <button
                   type="button"
