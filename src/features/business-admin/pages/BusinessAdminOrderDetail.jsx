@@ -130,7 +130,8 @@ export default function BusinessAdminOrderDetail() {
 
   if (!order) return null;
 
-  const statusLocked = TERMINAL_STATUSES.has(order.status);
+  const statusEditorVisible =
+    !TERMINAL_STATUSES.has(order.status) && statusOptions.length > 0;
 
   return (
     <section className="bg-white dark:bg-neutral-900 rounded-2xl shadow-md p-6 border border-slate-200 dark:border-neutral-700 max-w-2xl">
@@ -142,40 +143,45 @@ export default function BusinessAdminOrderDetail() {
           Back to list
         </Link>
       </div>
-      <form onSubmit={onSaveStatus} className="mb-6 flex flex-wrap items-end gap-3">
-        <label className="text-sm block">
-          <span className="font-medium text-slate-700 dark:text-neutral-300">Status</span>
-          <select
-            value={status}
-            onChange={(e) => setStatus(e.target.value)}
-            disabled={statusLocked}
-            className="mt-1 block rounded-lg border border-slate-300 dark:border-neutral-600 px-3 py-2 text-sm bg-white dark:bg-neutral-800 disabled:opacity-60"
-          >
-            {statusOptions.map((s) => (
-              <option key={s} value={s}>
-                {s}
-              </option>
-            ))}
-          </select>
-        </label>
-        <button
-          type="submit"
-          disabled={saving || statusLocked || status === order.status}
-          className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-60"
-        >
-          {saving ? "Saving…" : "Update status"}
-        </button>
-        {order.status === OPEN_STATUS && (
+      {statusEditorVisible ? (
+        <form onSubmit={onSaveStatus} className="mb-6 flex flex-wrap items-end gap-3">
+          <label className="text-sm block">
+            <span className="font-medium text-slate-700 dark:text-neutral-300">Status</span>
+            <select
+              value={status}
+              onChange={(e) => setStatus(e.target.value)}
+              className="mt-1 block rounded-lg border border-slate-300 dark:border-neutral-600 px-3 py-2 text-sm bg-white dark:bg-neutral-800"
+            >
+              {statusOptions.map((s) => (
+                <option key={s} value={s}>
+                  {s}
+                </option>
+              ))}
+            </select>
+          </label>
           <button
-            type="button"
-            onClick={onComplete}
-            disabled={saving}
-            className="rounded-lg border border-green-600 text-green-700 px-4 py-2 text-sm font-medium hover:bg-green-50 dark:hover:bg-green-950/20 disabled:opacity-60"
+            type="submit"
+            disabled={saving || status === order.status}
+            className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-60"
           >
-            Mark complete
+            {saving ? "Saving…" : "Update status"}
           </button>
-        )}
-      </form>
+          {order.status === OPEN_STATUS && (
+            <button
+              type="button"
+              onClick={onComplete}
+              disabled={saving}
+              className="rounded-lg border border-green-600 text-green-700 px-4 py-2 text-sm font-medium hover:bg-green-50 dark:hover:bg-green-950/20 disabled:opacity-60"
+            >
+              Mark complete
+            </button>
+          )}
+        </form>
+      ) : (
+        <p className="mb-6 text-sm text-slate-600 dark:text-neutral-400 capitalize">
+          Status: <span className="font-medium text-slate-800 dark:text-neutral-200">{order.status}</span>
+        </p>
+      )}
       {(order.customerFirstName || order.customerEmail) && (
         <div className="mb-6 text-sm text-slate-600 dark:text-neutral-400">
           <p>

@@ -7,13 +7,22 @@ export function canCancelOrders(activeAccount, user) {
   return false;
 }
 
+/** Status values allowed in PATCH for the current order status (backend transition rules). */
 export function patchStatusOptions(orderStatus, canCancel) {
   if (TERMINAL_STATUSES.has(orderStatus)) {
-    return [orderStatus];
+    return [];
   }
-  const options = ["draft", "open"];
-  if (canCancel) options.push("cancelled");
-  return options;
+  if (orderStatus === "draft") {
+    const options = ["draft", "open"];
+    if (canCancel) options.push("cancelled");
+    return options;
+  }
+  if (orderStatus === "open") {
+    const options = ["open"];
+    if (canCancel) options.push("cancelled");
+    return options;
+  }
+  return [orderStatus];
 }
 
 export { TERMINAL_STATUSES };
