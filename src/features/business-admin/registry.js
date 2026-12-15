@@ -39,11 +39,43 @@ function isModuleNavVisible(item, env) {
   return true;
 }
 
-export function getVisibleBusinessAdminNavItems(env = import.meta.env) {
-  return getBusinessAdminNavItems().filter((item) => {
-    if (item.module) return isModuleNavVisible(item, env);
-    return true;
-  });
+function isSuperAdminViewer(user) {
+  return user?.role === "super_admin";
+}
+
+export function getVisibleBusinessAdminNavItems(env = import.meta.env, { user } = {}) {
+  const superAdmin = isSuperAdminViewer(user);
+  return getBusinessAdminNavItems()
+    .filter((item) => {
+      if (!item.module) return true;
+      if (isModuleNavVisible(item, env)) return true;
+      return superAdmin;
+    })
+    .map((item) => {
+      if (!item.module || isModuleNavVisible(item, env)) return item;
+      return {
+        ...item,
+        label: `${item.label} (off)`,
+        navDisabled: true,
+      };
+    });
+}
+
+/** Overview shortcuts for shared-admin modules (no Coming soon placeholders). */
+export function getBusinessAdminModuleTiles(env = import.meta.env, { user } = {}) {
+  const superAdmin = isSuperAdminViewer(user);
+  return businessAdminNavItems
+    .filter((item) => item.module)
+    .map((item) => {
+      const enabled = isModuleNavVisible(item, env);
+      return {
+        id: item.id,
+        label: enabled ? item.label : `${item.label} (off)`,
+        segment: item.segment,
+        enabled,
+      };
+    })
+    .filter((tile) => tile.enabled || superAdmin);
 }
 
 export function getBusinessAdminPlaceholderNavItems(env = import.meta.env) {

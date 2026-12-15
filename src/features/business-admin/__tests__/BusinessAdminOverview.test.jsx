@@ -43,6 +43,24 @@ function renderOverview({ account, user, refreshAccounts = jest.fn() }) {
 }
 
 describe("BusinessAdminOverview workspace settings", () => {
+  it("does not list module tiles when shared-admin flags are off", () => {
+    renderOverview({
+      account: { id: "acc-1", name: "Crumb HQ", role: "editor" },
+      user: { role: "customer", email: "you@example.test" },
+    });
+    expect(screen.queryByText("Modules")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Coming soon/i)).not.toBeInTheDocument();
+  });
+
+  it("shows module shortcuts for super_admin with off labels when flags are off", () => {
+    renderOverview({
+      account: { id: "acc-1", name: "Crumb HQ", role: "account_admin" },
+      user: { role: "super_admin", email: "super@example.test" },
+    });
+    expect(screen.getByText("Modules")).toBeInTheDocument();
+    expect(screen.getByText("Customers (off)")).toBeInTheDocument();
+    expect(screen.getByText("Orders (off)")).toBeInTheDocument();
+  });
   beforeEach(() => {
     accountsApi.update.mockReset();
     toast.success.mockReset();

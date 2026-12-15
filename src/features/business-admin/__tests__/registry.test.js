@@ -17,4 +17,14 @@ describe("business admin registry", () => {
       true
     );
   });
+
+  it("shows customers nav labeled off for super_admin when module flag is off", () => {
+    const envOff = {};
+    const items = getVisibleBusinessAdminNavItems(envOff, {
+      user: { role: "super_admin" },
+    });
+    const customers = items.find((item) => item.id === "customers");
+    expect(customers?.label).toBe("Customers (off)");
+    expect(customers?.navDisabled).toBe(true);
+  });
 });

@@ -2,7 +2,10 @@ import { useContext } from "react";
 import { Navigate } from "react-router-dom";
 import { AuthContext } from "@/shared/context/AuthContext";
 import { AccountContext } from "@/shared/context/AccountContext";
-import { isBusinessAdminShellVisible } from "@/shared/config/businessAdmin";
+import {
+  isBusinessAdminBuildEnabled,
+  isBusinessAdminShellVisible,
+} from "@/shared/config/businessAdmin";
 import BusinessAdminShellUnavailable from "./BusinessAdminShellUnavailable";
 
 export default function BusinessAdminRoute({ children }) {
@@ -19,7 +22,7 @@ export default function BusinessAdminRoute({ children }) {
     );
   }
 
-  if (user?.role === "super_admin") {
+  if (user?.role === "super_admin" && !isBusinessAdminBuildEnabled()) {
     return <Navigate to="/admin-choice" replace />;
   }
 

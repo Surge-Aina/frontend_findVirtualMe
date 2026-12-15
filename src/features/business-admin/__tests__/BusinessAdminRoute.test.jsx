@@ -7,9 +7,10 @@ import { AccountContext } from "@/shared/context/AccountContext";
 
 jest.mock("@/shared/config/businessAdmin", () => ({
   isBusinessAdminShellVisible: jest.fn(),
+  isBusinessAdminBuildEnabled: jest.fn(),
 }));
 
-const { isBusinessAdminShellVisible } = require("@/shared/config/businessAdmin");
+const { isBusinessAdminShellVisible, isBusinessAdminBuildEnabled } = require("@/shared/config/businessAdmin");
 
 const accountValue = {
   accounts: [],
@@ -55,12 +56,19 @@ function renderRoute(user) {
 describe("BusinessAdminRoute", () => {
   beforeEach(() => {
     isBusinessAdminShellVisible.mockReturnValue(true);
+    isBusinessAdminBuildEnabled.mockReturnValue(false);
   });
 
-  it("redirects super_admin to admin-choice", () => {
+  it("redirects super_admin to admin-choice when business admin build flag is off", () => {
     renderRoute({ _id: "sa1", role: "super_admin" });
     expect(screen.getByText("Admin choice")).toBeInTheDocument();
     expect(screen.queryByText("Business shell")).not.toBeInTheDocument();
+  });
+
+  it("allows super_admin into the shell when business admin build flag is on", () => {
+    isBusinessAdminBuildEnabled.mockReturnValue(true);
+    renderRoute({ _id: "sa1", role: "super_admin" });
+    expect(screen.getByText("Business shell")).toBeInTheDocument();
   });
 
   it("renders children for a customer when the shell is visible", () => {
