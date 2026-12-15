@@ -9,6 +9,8 @@ import {
 import { accountsApi } from "@/shared/api/accountsApi";
 import { labelForAccountRole } from "../accountRoleLabels";
 import { toast } from "react-toastify";
+import { Link } from "react-router-dom";
+import { businessAdminHref, getBusinessAdminModuleTiles } from "../registry";
 
 export default function BusinessAdminOverview() {
   const { user } = useContext(AuthContext);
@@ -18,6 +20,7 @@ export default function BusinessAdminOverview() {
   const [savingName, setSavingName] = useState(false);
 
   const canRename = activeAccount?.role === "account_admin";
+  const moduleTiles = getBusinessAdminModuleTiles(import.meta.env, { user });
 
   useEffect(() => {
     if (!activeAccount) {
@@ -109,6 +112,34 @@ export default function BusinessAdminOverview() {
           No workspace selected. Use the account switcher to choose a workspace.
         </p>
       )}
+      {moduleTiles.length > 0 ? (
+        <div className="pt-4 border-t border-slate-200 dark:border-neutral-700">
+          <h3 className="text-sm font-semibold text-slate-700 dark:text-neutral-300 mb-3">
+            Modules
+          </h3>
+          <ul className="grid gap-3 sm:grid-cols-2">
+            {moduleTiles.map((tile) => (
+              <li key={tile.id}>
+                {tile.enabled ? (
+                  <Link
+                    to={businessAdminHref(tile.segment)}
+                    className="block rounded-xl border border-slate-200 dark:border-neutral-600 px-4 py-3 text-sm font-medium text-slate-800 dark:text-neutral-100 hover:border-blue-400 hover:bg-blue-50/50 dark:hover:bg-blue-950/20"
+                  >
+                    {tile.label}
+                  </Link>
+                ) : (
+                  <div
+                    className="rounded-xl border border-dashed border-slate-200 dark:border-neutral-600 px-4 py-3 text-sm font-medium text-slate-400 dark:text-neutral-500"
+                    aria-disabled="true"
+                  >
+                    {tile.label}
+                  </div>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
     </section>
   );
 }
