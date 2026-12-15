@@ -9,13 +9,11 @@ import { logApiError } from "@/shared/api/safeLog";
 import { businessAdminHref } from "../registry";
 
 const empty = {
-  firstName: "",
-  lastName: "",
+  name: "",
   email: "",
   phone: "",
   company: "",
   notes: "",
-  status: "active",
 };
 
 export default function BusinessAdminCustomerForm({ mode = "edit" }) {
@@ -23,6 +21,7 @@ export default function BusinessAdminCustomerForm({ mode = "edit" }) {
   const navigate = useNavigate();
   const { activeAccountId } = useContext(AccountContext);
   const [form, setForm] = useState({ ...empty });
+  const [version, setVersion] = useState(1);
   const [loading, setLoading] = useState(mode === "edit");
   const [saving, setSaving] = useState(false);
 
@@ -40,14 +39,13 @@ export default function BusinessAdminCustomerForm({ mode = "edit" }) {
         const res = await sharedAdminCustomersApi.get(activeAccountId, customerId);
         if (!cancelled && res.data) {
           setForm({
-            firstName: res.data.firstName || "",
-            lastName: res.data.lastName || "",
+            name: res.data.name || "",
             email: res.data.email || "",
             phone: res.data.phone || "",
             company: res.data.company || "",
             notes: res.data.notes || "",
-            status: res.data.status || "active",
           });
+          setVersion(res.data.version ?? 1);
         }
       } catch (error) {
         logApiError(error, "Error loading customer");
@@ -70,27 +68,31 @@ export default function BusinessAdminCustomerForm({ mode = "edit" }) {
 
   const onSubmit = async (e) => {
     e.preventDefault();
-    if (!activeAccountId || !form.firstName.trim()) {
-      toast.error("First name is required");
+    if (!activeAccountId) return;
+    const email = form.email.trim();
+    const phone = form.phone.trim();
+    if (!email && !phone) {
+      toast.error("Email or phone is required");
       return;
     }
     setSaving(true);
     try {
       const body = {
-        firstName: form.firstName.trim(),
-        lastName: form.lastName.trim(),
-        email: form.email.trim(),
-        phone: form.phone.trim(),
+        name: form.name.trim(),
+        email,
+        phone,
         company: form.company.trim(),
         notes: form.notes.trim(),
-        status: form.status,
       };
       if (isCreate) {
         const res = await sharedAdminCustomersApi.create(activeAccountId, body);
         toast.success("Customer created");
         navigate(`${listHref}/${res.data.id}`, { replace: true });
       } else {
-        await sharedAdminCustomersApi.update(activeAccountId, customerId, body);
+        const res = await sharedAdminCustomersApi.update(activeAccountId, customerId, body, {
+          ifMatch: version,
+        });
+        setVersion(res.data.version ?? version);
         toast.success("Customer saved");
       }
     } catch (error) {
@@ -142,25 +144,14 @@ export default function BusinessAdminCustomerForm({ mode = "edit" }) {
         </Link>
       </div>
       <form className="space-y-4" onSubmit={onSubmit}>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <label className="block text-sm">
-            <span className="font-medium text-slate-700 dark:text-neutral-300">First name *</span>
-            <input
-              required
-              value={form.firstName}
-              onChange={onChange("firstName")}
-              className="mt-1 w-full rounded-lg border border-slate-300 dark:border-neutral-600 px-3 py-2 text-sm bg-white dark:bg-neutral-800"
-            />
-          </label>
-          <label className="block text-sm">
-            <span className="font-medium text-slate-700 dark:text-neutral-300">Last name</span>
-            <input
-              value={form.lastName}
-              onChange={onChange("lastName")}
-              className="mt-1 w-full rounded-lg border border-slate-300 dark:border-neutral-600 px-3 py-2 text-sm bg-white dark:bg-neutral-800"
-            />
-          </label>
-        </div>
+        <label className="block text-sm">
+          <span className="font-medium text-slate-700 dark:text-neutral-300">Name</span>
+          <input
+            value={form.name}
+            onChange={onChange("name")}
+            className="mt-1 w-full rounded-lg border border-slate-300 dark:border-neutral-600 px-3 py-2 text-sm bg-white dark:bg-neutral-800"
+          />
+        </label>
         <label className="block text-sm">
           <span className="font-medium text-slate-700 dark:text-neutral-300">Email</span>
           <input
@@ -178,6 +169,7 @@ export default function BusinessAdminCustomerForm({ mode = "edit" }) {
             className="mt-1 w-full rounded-lg border border-slate-300 dark:border-neutral-600 px-3 py-2 text-sm bg-white dark:bg-neutral-800"
           />
         </label>
+        <p className="text-xs text-slate-500 dark:text-neutral-500">Provide at least email or phone.</p>
         <label className="block text-sm">
           <span className="font-medium text-slate-700 dark:text-neutral-300">Company</span>
           <input
@@ -185,17 +177,6 @@ export default function BusinessAdminCustomerForm({ mode = "edit" }) {
             onChange={onChange("company")}
             className="mt-1 w-full rounded-lg border border-slate-300 dark:border-neutral-600 px-3 py-2 text-sm bg-white dark:bg-neutral-800"
           />
-        </label>
-        <label className="block text-sm">
-          <span className="font-medium text-slate-700 dark:text-neutral-300">Status</span>
-          <select
-            value={form.status}
-            onChange={onChange("status")}
-            className="mt-1 w-full rounded-lg border border-slate-300 dark:border-neutral-600 px-3 py-2 text-sm bg-white dark:bg-neutral-800"
-          >
-            <option value="active">Active</option>
-            <option value="archived">Archived</option>
-          </select>
         </label>
         <label className="block text-sm">
           <span className="font-medium text-slate-700 dark:text-neutral-300">Notes</span>
