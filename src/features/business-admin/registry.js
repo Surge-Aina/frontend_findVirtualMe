@@ -43,16 +43,21 @@ function isSuperAdminViewer(user) {
   return user?.role === "super_admin";
 }
 
+export function isBusinessAdminNavItemLive(item, env) {
+  if (item.placeholder) return false;
+  if (!item.module) return true;
+  return isModuleNavVisible(item, env);
+}
+
 export function getVisibleBusinessAdminNavItems(env = import.meta.env, { user } = {}) {
   const superAdmin = isSuperAdminViewer(user);
   return getBusinessAdminNavItems()
     .filter((item) => {
-      if (!item.module) return true;
-      if (isModuleNavVisible(item, env)) return true;
+      if (isBusinessAdminNavItemLive(item, env)) return true;
       return superAdmin;
     })
     .map((item) => {
-      if (!item.module || isModuleNavVisible(item, env)) return item;
+      if (isBusinessAdminNavItemLive(item, env)) return item;
       return {
         ...item,
         label: `${item.label} (off)`,

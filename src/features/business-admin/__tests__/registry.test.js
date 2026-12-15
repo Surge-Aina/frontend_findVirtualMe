@@ -18,6 +18,30 @@ describe("business admin registry", () => {
     );
   });
 
+  it("shows only live nav entries for normal users when flags are off", () => {
+    const envOff = {};
+    const items = getVisibleBusinessAdminNavItems(envOff, { user: { role: "account_admin" } });
+    const ids = items.map((item) => item.id);
+    expect(ids).toEqual(["overview", "users"]);
+    expect(ids).not.toContain("connected-apps");
+    expect(ids).not.toContain("accounting");
+    expect(ids).not.toContain("customers");
+    expect(ids).not.toContain("orders");
+  });
+
+  it("shows placeholder modules labeled off for super_admin", () => {
+    const envOff = {};
+    const items = getVisibleBusinessAdminNavItems(envOff, {
+      user: { role: "super_admin" },
+    });
+    const connected = items.find((item) => item.id === "connected-apps");
+    const accounting = items.find((item) => item.id === "accounting");
+    expect(connected?.label).toBe("Connected apps (off)");
+    expect(connected?.navDisabled).toBe(true);
+    expect(accounting?.label).toBe("Accounting (off)");
+    expect(accounting?.navDisabled).toBe(true);
+  });
+
   it("shows customers nav labeled off for super_admin when module flag is off", () => {
     const envOff = {};
     const items = getVisibleBusinessAdminNavItems(envOff, {
