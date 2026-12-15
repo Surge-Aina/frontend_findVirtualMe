@@ -10,6 +10,8 @@ import BusinessAdminOrderDetail from "./pages/BusinessAdminOrderDetail";
 import BusinessAdminPlaceholder from "./pages/BusinessAdminPlaceholder";
 import { isSharedAdminCustomersModuleEnabled } from "@/shared/config/sharedAdminCustomers";
 import { isSharedAdminOrdersModuleEnabled } from "@/shared/config/sharedAdminOrders";
+import { isSharedAdminAccountingModuleEnabled } from "@/shared/config/sharedAdminAccounting";
+import BusinessAdminAccounting from "./pages/BusinessAdminAccounting";
 import { BUSINESS_ADMIN_BASE_PATH, getBusinessAdminPlaceholderNavItems } from "./registry";
 
 export function BusinessAdminAppRoutes() {
@@ -38,6 +40,9 @@ export function BusinessAdminAppRoutes() {
           <Route path="orders" element={<BusinessAdminOrders />} />
           <Route path="orders/:orderId" element={<BusinessAdminOrderDetail />} />
         </>
+      )}
+      {isSharedAdminAccountingModuleEnabled() && (
+        <Route path="accounting" element={<BusinessAdminAccounting />} />
       )}
       {placeholders.map((item) => (
         <Route
