@@ -13,6 +13,7 @@ import {
   canCancelOrders,
   patchStatusOptions,
 } from "./orderDetailStatus";
+import OrderPaymentsSection from "./OrderPaymentsSection";
 
 const OPEN_STATUS = "open";
 
@@ -216,6 +217,15 @@ export default function BusinessAdminOrderDetail() {
           <dd>{formatMoney(order.totalCents, order.currency)}</dd>
         </div>
       </dl>
+      <OrderPaymentsSection
+        orgId={activeAccountId}
+        order={order}
+        activeAccount={activeAccount}
+        user={user}
+        onOrderChange={(next) => {
+          setOrder(next);
+        }}
+      />
     </section>
   );
 }

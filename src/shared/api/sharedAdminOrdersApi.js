@@ -13,4 +13,18 @@ export const sharedAdminOrdersApi = {
     }),
   updateStatus: (orgId, orderId, body) =>
     axiosAuth.patch(`${adminBase}/${orgId}/orders/${orderId}`, body),
+  listPayments: (orgId, orderId, params) =>
+    axiosAuth.get(`${adminBase}/${orgId}/orders/${orderId}/payments`, { params }),
+  createPayment: (orgId, orderId, { idempotencyKey, ...body }) =>
+    axiosAuth.post(`${adminBase}/${orgId}/orders/${orderId}/payments`, body, {
+      headers: idempotencyKey ? { "Idempotency-Key": idempotencyKey } : undefined,
+    }),
+  voidPayment: (orgId, orderId, paymentId, { idempotencyKey } = {}) =>
+    axiosAuth.post(
+      `${adminBase}/${orgId}/orders/${orderId}/payments/${paymentId}/void`,
+      null,
+      {
+        headers: idempotencyKey ? { "Idempotency-Key": idempotencyKey } : undefined,
+      }
+    ),
 };
