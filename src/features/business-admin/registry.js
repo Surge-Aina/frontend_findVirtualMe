@@ -4,6 +4,7 @@
  */
 import { isSharedAdminCustomersModuleEnabled } from "@/shared/config/sharedAdminCustomers";
 import { isSharedAdminOrdersModuleEnabled } from "@/shared/config/sharedAdminOrders";
+import { isSharedAdminAccountingModuleEnabled } from "@/shared/config/sharedAdminAccounting";
 
 export const BUSINESS_ADMIN_BASE_PATH = "/admin/business";
 
@@ -23,7 +24,12 @@ export const businessAdminNavItems = [
     module: "orders",
   },
   { id: "connected-apps", label: "Connected apps", segment: "connected-apps", placeholder: true },
-  { id: "accounting", label: "Accounting", segment: "accounting", placeholder: true },
+  {
+    id: "accounting",
+    label: "Accounting",
+    segment: "accounting",
+    module: "accounting",
+  },
 ];
 
 const extraModules = [];
@@ -36,6 +42,7 @@ export function registerBusinessAdminNavItems(items) {
 function isModuleNavVisible(item, env) {
   if (item.module === "customers") return isSharedAdminCustomersModuleEnabled(env);
   if (item.module === "orders") return isSharedAdminOrdersModuleEnabled(env);
+  if (item.module === "accounting") return isSharedAdminAccountingModuleEnabled(env);
   return true;
 }
 
