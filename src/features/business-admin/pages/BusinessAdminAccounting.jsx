@@ -1,5 +1,7 @@
 import { useCallback, useContext, useEffect, useState } from "react";
 import { AccountContext } from "@/shared/context/AccountContext";
+import { AuthContext } from "@/shared/context/AuthContext";
+import { canReadAccounting } from "@/features/business-admin/accountAccess";
 import { isAccountTeamsEnabled } from "@/shared/config/accountTeams";
 import { isSharedAdminAccountingModuleEnabled } from "@/shared/config/sharedAdminAccounting";
 import { sharedAdminAccountingApi } from "@/shared/api/sharedAdminAccountingApi";
@@ -14,7 +16,9 @@ function ModuleOff() {
 }
 
 export default function BusinessAdminAccounting() {
-  const { activeAccountId } = useContext(AccountContext);
+  const { activeAccountId, activeAccount } = useContext(AccountContext);
+  const { user } = useContext(AuthContext);
+  const canAccountingRead = canReadAccounting(activeAccount, user);
   const enabled = isSharedAdminAccountingModuleEnabled();
   const teamsOn = isAccountTeamsEnabled();
   const [settings, setSettings] = useState(null);
@@ -27,7 +31,7 @@ export default function BusinessAdminAccounting() {
   const [loading, setLoading] = useState(false);
 
   const load = useCallback(async () => {
-    if (!enabled || !teamsOn || !activeAccountId) return;
+    if (!enabled || !teamsOn || !activeAccountId || !canAccountingRead) return;
     setLoading(true);
     setError("");
     try {
@@ -49,7 +53,7 @@ export default function BusinessAdminAccounting() {
     } finally {
       setLoading(false);
     }
-  }, [activeAccountId, enabled, teamsOn]);
+  }, [activeAccountId, canAccountingRead, enabled, teamsOn]);
 
   useEffect(() => {
     load();
@@ -67,6 +71,17 @@ export default function BusinessAdminAccounting() {
   };
 
   if (!enabled) return <ModuleOff />;
+  if (!canAccountingRead) {
+    return (
+      <div className="space-y-4 p-6">
+        <h1 className="text-2xl font-semibold">Accounting</h1>
+        <p className="text-sm text-muted-foreground">
+          Your role does not include accounting access. Ask an account admin if you need ledger or
+          documents.
+        </p>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-8 p-6">
