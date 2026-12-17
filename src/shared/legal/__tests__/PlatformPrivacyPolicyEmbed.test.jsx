@@ -4,12 +4,13 @@ import PlatformPrivacyPolicyEmbed from "../PlatformPrivacyPolicyEmbed";
 
 /** Global Jest mapper serves empty string for `*.html?raw` — tests empty-state UI. */
 describe("PlatformPrivacyPolicyEmbed", () => {
-  it("shows placeholder when bundled HTML is empty", () => {
+  it("shows dev hint when bundled HTML is empty", () => {
     render(<PlatformPrivacyPolicyEmbed />);
     expect(
       screen.getByText(/privacy policy file is empty or not saved/i)
     ).toBeInTheDocument();
     expect(screen.getByText(/termlyPrivacyPolicy\.html/)).toBeInTheDocument();
+    expect(screen.queryByText(/placeholder privacy policy/i)).not.toBeInTheDocument();
   });
 
   it("applies className and minHeight to empty state container", () => {

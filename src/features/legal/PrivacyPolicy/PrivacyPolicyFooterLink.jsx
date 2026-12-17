@@ -4,7 +4,12 @@ import { createPortal } from "react-dom";
 import { usePortfolio } from "@/shared/context/PortfolioContext";
 import { portfolioTypeToModel } from "@/shared/utils/portfolioTypeToModel";
 import PlatformPrivacyPolicyEmbed from "@/shared/legal/PlatformPrivacyPolicyEmbed";
+import {
+  PLATFORM_LEGAL_HOSTING_NOTICE,
+  PLATFORM_PRIVACY_MODAL_TITLE,
+} from "@/shared/legal/platformLegalContent";
 import { logApiError } from "@/shared/api/safeLog";
+import { isCustomPrivacyPayload } from "../portfolioLegalResponse";
 
 export default function PrivacyPolicyFooterLink({
   className = "hover:text-white transition-colors",
@@ -20,6 +25,8 @@ export default function PrivacyPolicyFooterLink({
     () => (portfolioType ? portfolioTypeToModel[portfolioType] : null),
     [portfolioType],
   );
+
+  const customPolicy = isCustomPrivacyPayload(policy);
 
   useEffect(() => {
     setUserPolicyError("");
@@ -37,16 +44,12 @@ export default function PrivacyPolicyFooterLink({
           `${backendUrl}/api/legal/privacy-policy/public/byPortfolio`,
           { params: { portfolioId, type: modelType } },
         );
-        setPolicy(res.data || null);
+        setPolicy(res.data || { source: "platform" });
       } catch (err) {
-        if (err.response?.status === 404) {
-          setPolicy(null);
-          return;
-        }
         logApiError(err, "Failed to load privacy policy");
-        setPolicy(null);
+        setPolicy({ source: "platform" });
         setUserPolicyError(
-          "Portfolio-specific privacy policy could not be loaded.",
+          "Could not load policy settings; showing FindVirtual.me platform policy.",
         );
       } finally {
         setLoadingUserPolicy(false);
@@ -61,55 +64,52 @@ export default function PrivacyPolicyFooterLink({
       <div
         className="fixed inset-0 bg-black/50 z-[9998]"
         onClick={() => setOpen(false)}
+        aria-hidden="true"
       />
-      <div className="fixed inset-0 z-[9999] flex items-start justify-center p-4 md:p-8 overflow-y-auto">
+      <div
+        className="fixed inset-0 z-[9999] flex items-start justify-center p-4 md:p-8 overflow-y-auto"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="privacy-modal-title"
+      >
         <div className="w-full max-w-3xl my-8 bg-white rounded-2xl shadow-2xl border border-gray-200 flex flex-col max-h-[85vh]">
           <div className="flex items-center justify-between px-5 py-4 border-b border-gray-200">
             <div>
-              <h2 className="text-base font-semibold text-gray-900">
-                Privacy Policy
+              <h2
+                id="privacy-modal-title"
+                className="text-base font-semibold text-gray-900"
+              >
+                {customPolicy ? "Privacy Policy" : PLATFORM_PRIVACY_MODAL_TITLE}
               </h2>
-              <p className="text-xs text-gray-500">
-                FindVirtual.me and your portfolio.
-              </p>
+              {!customPolicy && (
+                <p className="text-xs text-gray-500 mt-1">{PLATFORM_LEGAL_HOSTING_NOTICE}</p>
+              )}
             </div>
             <button
               type="button"
               onClick={() => setOpen(false)}
-              className="text-gray-500 hover:text-gray-700 text-sm px-2 py-1 rounded-md hover:bg-gray-100"
+              className="text-gray-500 hover:text-gray-700 text-sm px-2 py-1 rounded-md hover:bg-gray-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+              aria-label="Close privacy policy"
             >
               Close
             </button>
           </div>
-          <div className="px-5 py-4 overflow-y-auto text-sm leading-relaxed text-gray-800 space-y-8">
-            <section>
-              <h3 className="text-sm font-semibold text-gray-900 mb-2">
-                FindVirtual.me
-              </h3>
-              <PlatformPrivacyPolicyEmbed minHeight="min-h-[50vh]" />
-            </section>
-
-            {policy && (
-              <section className="border-t border-gray-200 pt-6">
+          <div className="px-5 py-4 overflow-y-auto text-sm leading-relaxed text-gray-800 space-y-6">
+            {customPolicy ? (
+              <section>
                 <h3 className="text-sm font-semibold text-gray-900 mb-2">
-                  Your portfolio
-                  {policy.name ? (
-                    <span className="font-normal text-gray-600">
-                      {" "}
-                      — {policy.name}
-                    </span>
-                  ) : null}
+                  {policy.name || "Privacy Policy"}
                 </h3>
-                <div className="whitespace-pre-wrap">
-                  {policy.privacyPolicyText}
-                </div>
+                <div className="whitespace-pre-wrap">{policy.privacyPolicyText}</div>
+              </section>
+            ) : (
+              <section>
+                <PlatformPrivacyPolicyEmbed minHeight="min-h-[50vh]" />
               </section>
             )}
 
-            {loadingUserPolicy && !policy && portfolioId && modelType && (
-              <p className="text-xs text-gray-500 border-t border-gray-200 pt-4">
-                Loading portfolio-specific policy…
-              </p>
+            {loadingUserPolicy && portfolioId && modelType && (
+              <p className="text-xs text-gray-500">Loading policy…</p>
             )}
 
             {userPolicyError && (
