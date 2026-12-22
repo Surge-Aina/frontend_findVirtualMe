@@ -444,4 +444,65 @@ describe('Healthcare BlogPost Page', () => {
       expect(api.getPracticeData).toHaveBeenCalledWith('practice_123');
     });
   });
+
+  describe('legacy HTML sanitization (VITE_SANITIZE_LEGACY_HTML_ENABLED)', () => {
+    const prevFlag = import.meta.env.VITE_SANITIZE_LEGACY_HTML_ENABLED;
+    const dangerous =
+      '<script>alert(1)</script><p>Blog safe text</p>' +
+      '<img src=x onerror=alert(1)><a href="javascript:alert(1)">bad</a>';
+
+    afterEach(() => {
+      import.meta.env.VITE_SANITIZE_LEGACY_HTML_ENABLED = prevFlag;
+    });
+
+    test('passes raw post.content through when flag is off', async () => {
+      import.meta.env.VITE_SANITIZE_LEGACY_HTML_ENABLED = '';
+      api.getPracticeData.mockResolvedValue({
+        ...mockUserData,
+        blogPosts: [
+          {
+            ...mockUserData.blogPosts[0],
+            content: dangerous,
+          },
+        ],
+      });
+
+      renderBlogPost();
+
+      await waitFor(() => {
+        expect(screen.getByText(/Blog safe text/i)).toBeInTheDocument();
+      });
+      const prose = document.querySelector('.prose');
+      expect(prose.innerHTML).toContain('<script>');
+      expect(prose.innerHTML).toContain('javascript:alert(1)');
+    });
+
+    test('sanitizes post.content when flag is on', async () => {
+      import.meta.env.VITE_SANITIZE_LEGACY_HTML_ENABLED = 'true';
+      api.getPracticeData.mockResolvedValue({
+        ...mockUserData,
+        blogPosts: [
+          {
+            ...mockUserData.blogPosts[0],
+            content:
+              dangerous +
+              '<h2>Heading</h2><ul><li>Item</li></ul>' +
+              '<a href="https://example.test">good</a>',
+          },
+        ],
+      });
+
+      renderBlogPost();
+
+      await waitFor(() => {
+        expect(screen.getByText(/Blog safe text/i)).toBeInTheDocument();
+      });
+      const prose = document.querySelector('.prose');
+      expect(prose.innerHTML.toLowerCase()).not.toContain('<script');
+      expect(prose.innerHTML).not.toContain('javascript:');
+      expect(prose.innerHTML).toContain('<h2>');
+      expect(prose.innerHTML).toContain('<ul>');
+      expect(prose.innerHTML).toContain('https://example.test');
+    });
+  });
 });

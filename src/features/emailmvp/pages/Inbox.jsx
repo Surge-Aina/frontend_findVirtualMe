@@ -2,6 +2,7 @@ import React, { useEffect, useState, useMemo } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { apiRequest } from "../api";
 import { logApiError } from "@/shared/api/safeLog";
+import { sanitizeLegacyInboxMessageHtml } from "@/shared/lib/sanitizeLegacyHtml";
 
 function formatDateInput(d) {
   return d.toISOString().slice(0, 10);
@@ -486,11 +487,8 @@ export default function Inbox({ auth }) {
 
                 {/* HTML body */}
                 <div
-                  // WARNING: for local dev only, in real app sanitize HTML
                   dangerouslySetInnerHTML={{
-                    __html:
-                      selectedMessage.html ||
-                      `<pre>${selectedMessage.text || ""}</pre>`,
+                    __html: sanitizeLegacyInboxMessageHtml(selectedMessage),
                   }}
                   style={styles.htmlBody}
                 />

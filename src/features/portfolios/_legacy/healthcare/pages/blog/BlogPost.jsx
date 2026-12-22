@@ -7,6 +7,7 @@ import ScrollToTop from '../../components/ScrollToTop'
 import Footer from '../../components/Footer'
 import { api } from '../../lib/api'
 import { logApiError } from "@/shared/api/safeLog";
+import { sanitizeLegacyHtml } from "@/shared/lib/sanitizeLegacyHtml";
 
 // 'YYYY-MM-DD' is parsed by Date as UTC midnight, which shows the previous day
 // in timezones west of UTC. Treat a bare date as a local calendar date.
@@ -147,7 +148,7 @@ export default function BlogPost() {
             <div className="bg-white rounded-xl shadow-lg p-8">
               <div 
                 className="prose prose-lg max-w-none"
-                dangerouslySetInnerHTML={{ __html: post.content }}
+                dangerouslySetInnerHTML={{ __html: sanitizeLegacyHtml(post.content) }}
               />
             </div>
 
