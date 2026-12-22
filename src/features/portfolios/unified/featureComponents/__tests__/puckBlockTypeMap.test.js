@@ -26,6 +26,17 @@ describe("puckBlockTypeMap", () => {
     import.meta.env.VITE_COMPONENT_FAQ_ENABLED = prev;
   });
 
+  it("treats videoEmbed as a feature section only when Video flag is on", () => {
+    const prev = import.meta.env.VITE_COMPONENT_VIDEO_ENABLED;
+    import.meta.env.VITE_COMPONENT_VIDEO_ENABLED = "";
+    expect(isFeatureSectionBlockType("videoEmbed")).toBe(false);
+    expect(puckTypeForBlockType("videoEmbed")).toBeNull();
+    import.meta.env.VITE_COMPONENT_VIDEO_ENABLED = "true";
+    expect(isFeatureSectionBlockType("videoEmbed")).toBe(true);
+    expect(puckTypeForBlockType("videoEmbed")).toBe("VideoEmbed");
+    import.meta.env.VITE_COMPONENT_VIDEO_ENABLED = prev;
+  });
+
   it("treats blog as a feature section only when Blog flag is on", () => {
     const prev = import.meta.env.VITE_COMPONENT_BLOG_ENABLED;
     import.meta.env.VITE_COMPONENT_BLOG_ENABLED = "";

@@ -87,6 +87,28 @@ describe("buildPuckEditorConfig", () => {
     import.meta.env.VITE_COMPONENT_FAQ_ENABLED = prev;
   });
 
+  it("omits VideoEmbed from puck config when VITE_COMPONENT_VIDEO_ENABLED is off", () => {
+    const withVideo = {
+      root: serializable.root,
+      components: {
+        VideoEmbed: {
+          label: "Video",
+          fields: {},
+          defaultProps: { sectionTitle: "Featured video" },
+          metadata: { blockType: "videoEmbed" },
+        },
+      },
+    };
+    const prev = import.meta.env.VITE_COMPONENT_VIDEO_ENABLED;
+    import.meta.env.VITE_COMPONENT_VIDEO_ENABLED = "";
+    const config = buildPuckEditorConfig(withVideo, "agent");
+    expect(config.components.VideoEmbed).toBeUndefined();
+    import.meta.env.VITE_COMPONENT_VIDEO_ENABLED = "true";
+    const enabled = buildPuckEditorConfig(withVideo, "agent");
+    expect(typeof enabled.components.VideoEmbed.render).toBe("function");
+    import.meta.env.VITE_COMPONENT_VIDEO_ENABLED = prev;
+  });
+
   it("omits Blog from puck config when VITE_COMPONENT_BLOG_ENABLED is off", () => {
     const withBlog = {
       root: serializable.root,

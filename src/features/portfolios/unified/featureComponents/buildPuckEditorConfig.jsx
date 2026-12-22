@@ -5,6 +5,7 @@ import { PortfolioViewProvider } from "../context/PortfolioViewContext";
 import { isComponentBookingEnabled } from "../componentBookingFlag";
 import { isComponentFaqEnabled } from "../componentFaqFlag";
 import { isComponentBlogEnabled } from "../componentBlogFlag";
+import { isComponentVideoEnabled } from "../componentVideoFlag";
 
 const PUCK_SOCIAL_PREVIEW_PORTFOLIO = {
   _id: "puck-social-preview",
@@ -36,6 +37,9 @@ export function buildPuckEditorConfig(serializableConfig, template) {
       continue;
     }
     if (type === "Blog" && !isComponentBlogEnabled()) {
+      continue;
+    }
+    if (type === "VideoEmbed" && !isComponentVideoEnabled()) {
       continue;
     }
     const blockType = definition?.metadata?.blockType;
