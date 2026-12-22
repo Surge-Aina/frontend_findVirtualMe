@@ -93,6 +93,7 @@ const PortfolioFeatureComponentsWorkspace = lazy(() =>
   }))
 );
 import { PortfolioDraftBanner } from "./PortfolioDraftBanner";
+import PortfolioCodeExportButton from "./PortfolioCodeExportButton";
 import ConfirmActionModal from "@/features/developer/ConfirmActionModal";
 import { PortfolioVersionHistoryPanel } from "./PortfolioVersionHistoryPanel";
 import {
@@ -1244,6 +1245,10 @@ export default function PortfolioEditor({ portfolioData: prefetched }) {
               <FaEye className="shrink-0" />
               <span className="hidden sm:inline">Preview</span>
             </Link>
+            <PortfolioCodeExportButton
+              portfolioId={portfolio._id}
+              exportSource={draftsEnabled && hasUnpublishedDraft ? "draft" : "published"}
+            />
             <button
               type="button"
               onClick={handleRemix}
