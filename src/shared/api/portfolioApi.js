@@ -107,6 +107,111 @@ export const portfolioApi = {
     axiosAuth.post(`${BASE}/${id}/versions/${versionNumber}/revert`),
 };
 
+export const CODE_EXPORT_DISABLED_MESSAGE = "Code export is not enabled on the server.";
+
+/**
+ * @param {string | undefined} header
+ * @returns {string | null}
+ */
+export function parseContentDispositionFilename(header) {
+  if (!header || typeof header !== "string") return null;
+
+  const star = /filename\*=UTF-8''([^;]+)/i.exec(header);
+  if (star?.[1]) {
+    try {
+      const decoded = decodeURIComponent(star[1].trim());
+      return sanitizeDownloadFilename(decoded);
+    } catch {
+      /* fall through */
+    }
+  }
+
+  const quoted = /filename="([^"]+)"/i.exec(header);
+  if (quoted?.[1]) {
+    return sanitizeDownloadFilename(quoted[1]);
+  }
+
+  const bare = /filename=([^;\s]+)/i.exec(header);
+  if (bare?.[1]) {
+    return sanitizeDownloadFilename(bare[1].replace(/^["']|["']$/g, ""));
+  }
+
+  return null;
+}
+
+function sanitizeDownloadFilename(name) {
+  const trimmed = String(name || "").trim();
+  if (!trimmed) return null;
+  const base = trimmed.split(/[/\\]/).pop() || "";
+  const safe = base.replace(/[^\w.-]+/g, "-").replace(/^-+|-+$/g, "");
+  return safe || null;
+}
+
+async function parseErrorBodyFromAxiosError(err) {
+  const status = err?.response?.status;
+  const data = err?.response?.data;
+  if (data instanceof Blob) {
+    try {
+      const text = await data.text();
+      return { status, data: JSON.parse(text) };
+    } catch {
+      return { status, data: null };
+    }
+  }
+  return { status, data };
+}
+
+export function isCodeExportDisabledError(err) {
+  if (err?.code === "FEATURE_CODE_EXPORT_DISABLED") return true;
+  const status = err?.response?.status;
+  const payload = err?.response?.data;
+  if (status !== 404 || !payload) return false;
+  if (payload instanceof Blob) return false;
+  return (
+    payload.code === "FEATURE_CODE_EXPORT_DISABLED" ||
+    payload.error === "FEATURE_CODE_EXPORT_DISABLED"
+  );
+}
+
+/**
+ * Authenticated ZIP download (Authorization header only — never tokens in the URL).
+ */
+export async function downloadSiteCodeExport(portfolioId, { source = "published" } = {}) {
+  try {
+    const res = await axiosAuth.get(`${BASE}/${portfolioId}/export`, {
+      params: { source, format: "zip" },
+      responseType: "blob",
+    });
+
+    const filename =
+      parseContentDispositionFilename(res.headers?.["content-disposition"]) || "site-export.zip";
+    const blob =
+      res.data instanceof Blob ? res.data : new Blob([res.data], { type: "application/zip" });
+    const objectUrl = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = objectUrl;
+    anchor.download = filename;
+    anchor.rel = "noopener";
+    anchor.click();
+    URL.revokeObjectURL(objectUrl);
+    return { filename };
+  } catch (err) {
+    const { status, data } = await parseErrorBodyFromAxiosError(err);
+    if (
+      status === 404 &&
+      (data?.code === "FEATURE_CODE_EXPORT_DISABLED" || data?.error === "FEATURE_CODE_EXPORT_DISABLED")
+    ) {
+      const disabled = new Error(CODE_EXPORT_DISABLED_MESSAGE);
+      disabled.code = "FEATURE_CODE_EXPORT_DISABLED";
+      throw disabled;
+    }
+    if (data?.error && typeof data.error === "string") {
+      throw new Error(data.error);
+    }
+    throw err;
+  }
+}
+
 export function isPortfolioDraftsDisabledError(err) {
   return err?.response?.status === 404 && err?.response?.data?.code === "DRAFTS_DISABLED";
 }
