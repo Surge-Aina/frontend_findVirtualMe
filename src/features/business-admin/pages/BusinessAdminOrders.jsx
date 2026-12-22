@@ -11,6 +11,7 @@ import { businessAdminHref } from "../registry";
 import CreateOrderForm from "../orders/CreateOrderForm";
 import { canCreateOrders } from "../orders/orderPermissions";
 import { orderErrorMessage } from "../orders/ordersMessages";
+import { isSharedAdminModuleDisabledError } from "../sharedAdminModuleGuard";
 
 function formatMoney(cents, currency = "USD") {
   return new Intl.NumberFormat(undefined, { style: "currency", currency }).format(
@@ -43,7 +44,7 @@ export default function BusinessAdminOrders() {
       setItems(Array.isArray(res.data?.items) ? res.data.items : []);
     } catch (error) {
       logApiError(error, "Error loading orders");
-      if (error.response?.status === 503 && error.response?.data?.code === "module_disabled") {
+      if (isSharedAdminModuleDisabledError(error)) {
         setModuleDisabled(true);
       } else {
         toast.error(orderErrorMessage(error, "Could not load orders"));
@@ -70,7 +71,7 @@ export default function BusinessAdminOrders() {
           setPermissions(Array.isArray(res.data?.permissions) ? res.data.permissions : []);
         }
       } catch (error) {
-        if (!cancelled && error.response?.status === 503) {
+        if (!cancelled && isSharedAdminModuleDisabledError(error)) {
           setModuleDisabled(true);
         }
       }

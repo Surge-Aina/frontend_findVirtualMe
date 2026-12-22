@@ -13,6 +13,7 @@ import {
   periodLockCloseConfirmCopy,
   periodLockReopenConfirmCopy,
 } from "../accounting/accountingMessages";
+import { isSharedAdminModuleDisabledError } from "../sharedAdminModuleGuard";
 
 function ModuleOff() {
   return (
@@ -44,6 +45,7 @@ export default function BusinessAdminAccounting() {
   const [reopenReason, setReopenReason] = useState("");
   const [exporting, setExporting] = useState(false);
   const [permissions, setPermissions] = useState([]);
+  const [moduleDisabledServer, setModuleDisabledServer] = useState(false);
 
   const canExportLedger = permissions.includes("accounting:export");
 
@@ -51,6 +53,7 @@ export default function BusinessAdminAccounting() {
     if (!enabled || !teamsOn || !activeAccountId || !canAccountingRead) return;
     setLoading(true);
     setError("");
+    setModuleDisabledServer(false);
     const ledgerParams = ledgerCurrency
       ? { limit: 25, currency: ledgerCurrency }
       : { limit: 25 };
@@ -69,6 +72,10 @@ export default function BusinessAdminAccounting() {
       setDocuments(docsRes.data || { items: [] });
       setHistory(histRes.data || { items: [] });
     } catch (err) {
+      if (isSharedAdminModuleDisabledError(err)) {
+        setModuleDisabledServer(true);
+        return;
+      }
       setError(accountingErrorMessage(err, "Could not load accounting"));
     } finally {
       setLoading(false);
@@ -174,6 +181,16 @@ export default function BusinessAdminAccounting() {
   };
 
   if (!enabled) return <ModuleOff />;
+  if (moduleDisabledServer) {
+    return (
+      <div className="space-y-4 p-6" role="status">
+        <h1 className="text-2xl font-semibold">Accounting</h1>
+        <p className="text-sm text-muted-foreground">
+          Accounting is disabled on the server for this environment.
+        </p>
+      </div>
+    );
+  }
   if (!canAccountingRead) {
     return (
       <div className="space-y-4 p-6">

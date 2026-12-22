@@ -42,6 +42,23 @@ describe("BusinessAdminCustomers", () => {
     expect(container).toBeEmptyDOMElement();
   });
 
+  it("shows server module_disabled state without crashing", async () => {
+    isSharedAdminCustomersModuleEnabled.mockReturnValue(true);
+    const { sharedAdminCustomersApi } = require("@/shared/api/sharedAdminCustomersApi");
+    sharedAdminCustomersApi.list.mockRejectedValueOnce({
+      response: { status: 503, data: { code: "module_disabled" } },
+    });
+    render(
+      <AccountContext.Provider value={accountValue}>
+        <MemoryRouter>
+          <BusinessAdminCustomers />
+        </MemoryRouter>
+      </AccountContext.Provider>
+    );
+    expect(await screen.findByRole("status")).toHaveTextContent(/disabled on the server/);
+    expect(sharedAdminCustomersApi.list).toHaveBeenCalledTimes(1);
+  });
+
   it("shows list shell when module flag is on", () => {
     isSharedAdminCustomersModuleEnabled.mockReturnValue(true);
     render(
