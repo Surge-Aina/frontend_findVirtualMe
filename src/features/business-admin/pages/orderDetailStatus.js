@@ -20,19 +20,16 @@ export function canVoidOrderPayments(activeAccount) {
 }
 
 /** Status values allowed in PATCH for the current order status (backend transition rules). */
-export function patchStatusOptions(orderStatus, canCancel) {
+/** Status transitions via PATCH (cancel uses POST /cancel). */
+export function patchStatusOptions(orderStatus) {
   if (TERMINAL_STATUSES.has(orderStatus)) {
     return [];
   }
   if (orderStatus === "draft") {
-    const options = ["draft", "open"];
-    if (canCancel) options.push("cancelled");
-    return options;
+    return ["draft", "open"];
   }
   if (orderStatus === "open") {
-    const options = ["open"];
-    if (canCancel) options.push("cancelled");
-    return options;
+    return ["open"];
   }
   return [orderStatus];
 }

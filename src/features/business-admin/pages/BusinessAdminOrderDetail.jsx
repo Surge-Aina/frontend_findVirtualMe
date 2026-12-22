@@ -1,18 +1,22 @@
 import { useContext, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { toast } from "react-toastify";
+import ConfirmActionModal from "@/features/developer/ConfirmActionModal";
 import { AccountContext } from "@/shared/context/AccountContext";
 import { AuthContext } from "@/shared/context/AuthContext";
 import { isAccountTeamsEnabled } from "@/shared/config/accountTeams";
 import { isSharedAdminOrdersModuleEnabled } from "@/shared/config/sharedAdminOrders";
 import { sharedAdminOrdersApi } from "@/shared/api/sharedAdminOrdersApi";
+import { sharedAdminUsersRolesApi } from "@/shared/api/sharedAdminUsersRolesApi";
 import { logApiError } from "@/shared/api/safeLog";
 import { businessAdminHref } from "../registry";
+import OrderNotesSection from "../orders/OrderNotesSection";
 import {
-  TERMINAL_STATUSES,
-  canCancelOrders,
-  patchStatusOptions,
-} from "./orderDetailStatus";
+  canCancelOrdersWithPermission,
+  isOrderCancellable,
+} from "../orders/orderPermissions";
+import { orderErrorMessage } from "../orders/ordersMessages";
+import { TERMINAL_STATUSES, patchStatusOptions } from "./orderDetailStatus";
 import OrderPaymentsSection from "./OrderPaymentsSection";
 
 const OPEN_STATUS = "open";
@@ -21,6 +25,13 @@ function formatMoney(cents, currency = "USD") {
   return new Intl.NumberFormat(undefined, { style: "currency", currency }).format(
     (cents || 0) / 100
   );
+}
+
+function newIdempotencyKey() {
+  if (typeof crypto !== "undefined" && crypto.randomUUID) {
+    return crypto.randomUUID();
+  }
+  return `order-${Date.now()}`;
 }
 
 export default function BusinessAdminOrderDetail() {
@@ -33,16 +44,37 @@ export default function BusinessAdminOrderDetail() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [completeIdempotencyKey, setCompleteIdempotencyKey] = useState("");
+  const [permissions, setPermissions] = useState([]);
+  const [cancelOpen, setCancelOpen] = useState(false);
+  const [cancelIdempotencyKey, setCancelIdempotencyKey] = useState("");
 
   const moduleOn = isSharedAdminOrdersModuleEnabled();
   const teamsOn = isAccountTeamsEnabled();
   const listHref = businessAdminHref("orders");
-  const mayCancel = canCancelOrders(activeAccount, user);
+  const mayCancel = canCancelOrdersWithPermission(permissions) && order && isOrderCancellable(order.status);
 
   const statusOptions = useMemo(
-    () => (order ? patchStatusOptions(order.status, mayCancel) : []),
-    [order, mayCancel]
+    () => (order ? patchStatusOptions(order.status) : []),
+    [order]
   );
+
+  useEffect(() => {
+    if (!moduleOn || !teamsOn || !activeAccountId) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await sharedAdminUsersRolesApi.getMyPermissions(activeAccountId);
+        if (!cancelled) {
+          setPermissions(Array.isArray(res.data?.permissions) ? res.data.permissions : []);
+        }
+      } catch (_err) {
+        if (!cancelled) setPermissions([]);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [activeAccountId, moduleOn, teamsOn]);
 
   useEffect(() => {
     if (!moduleOn || !teamsOn || !activeAccountId || !orderId) return;
@@ -57,7 +89,7 @@ export default function BusinessAdminOrderDetail() {
         }
       } catch (error) {
         logApiError(error, "Error loading order");
-        toast.error("Could not load order");
+        toast.error(orderErrorMessage(error, "Could not load order"));
         navigate(listHref, { replace: true });
       } finally {
         if (!cancelled) setLoading(false);
@@ -81,13 +113,7 @@ export default function BusinessAdminOrderDetail() {
       toast.success("Status updated");
     } catch (error) {
       logApiError(error, "Error updating order");
-      if (error.response?.data?.code === "illegal_transition") {
-        toast.error("That status change is not allowed");
-      } else if (error.response?.status === 403) {
-        toast.error("You do not have permission to cancel orders");
-      } else {
-        toast.error("Could not update status");
-      }
+      toast.error(orderErrorMessage(error, "Could not update status"));
     } finally {
       setSaving(false);
     }
@@ -111,14 +137,26 @@ export default function BusinessAdminOrderDetail() {
       toast.success("Order marked complete");
     } catch (error) {
       logApiError(error, "Error completing order");
-      if (error.response?.data?.code === "illegal_transition") {
-        toast.error("This order cannot be completed in its current status");
-      } else {
-        toast.error("Could not complete order");
-      }
+      toast.error(orderErrorMessage(error, "Could not complete order"));
     } finally {
       setSaving(false);
     }
+  };
+
+  const onConfirmCancel = async () => {
+    if (!activeAccountId || !orderId) return;
+    const idempotencyKey = cancelIdempotencyKey || newIdempotencyKey();
+    if (!cancelIdempotencyKey) setCancelIdempotencyKey(idempotencyKey);
+    const res = await sharedAdminOrdersApi.cancel(
+      activeAccountId,
+      orderId,
+      {},
+      { idempotencyKey }
+    );
+    setOrder(res.data);
+    setStatus(res.data.status);
+    setCancelIdempotencyKey("");
+    toast.success("Order cancelled");
   };
 
   if (loading) {
@@ -177,6 +215,16 @@ export default function BusinessAdminOrderDetail() {
               Mark complete
             </button>
           )}
+          {mayCancel ? (
+            <button
+              type="button"
+              onClick={() => setCancelOpen(true)}
+              disabled={saving}
+              className="rounded-lg border border-red-600 text-red-700 px-4 py-2 text-sm font-medium hover:bg-red-50 dark:hover:bg-red-950/20 disabled:opacity-60"
+            >
+              Cancel order
+            </button>
+          ) : null}
         </form>
       ) : (
         <p className="mb-6 text-sm text-slate-600 dark:text-neutral-400 capitalize">
@@ -208,15 +256,34 @@ export default function BusinessAdminOrderDetail() {
           <dt className="text-slate-600 dark:text-neutral-400">Subtotal</dt>
           <dd>{formatMoney(order.subtotalCents, order.currency)}</dd>
         </div>
+        {(order.discountCents ?? 0) > 0 ? (
+          <div className="flex justify-between">
+            <dt className="text-slate-600 dark:text-neutral-400">Discount</dt>
+            <dd>-{formatMoney(order.discountCents, order.currency)}</dd>
+          </div>
+        ) : null}
         <div className="flex justify-between">
           <dt className="text-slate-600 dark:text-neutral-400">Tax</dt>
           <dd>{formatMoney(order.taxCents, order.currency)}</dd>
         </div>
+        {(order.shippingCents ?? 0) > 0 ? (
+          <div className="flex justify-between">
+            <dt className="text-slate-600 dark:text-neutral-400">Shipping</dt>
+            <dd>{formatMoney(order.shippingCents, order.currency)}</dd>
+          </div>
+        ) : null}
         <div className="flex justify-between font-semibold">
           <dt>Total</dt>
           <dd>{formatMoney(order.totalCents, order.currency)}</dd>
         </div>
       </dl>
+      <OrderNotesSection
+        orgId={activeAccountId}
+        orderId={order.id}
+        permissions={permissions}
+        currentUserId={user?.id || user?._id}
+        initialNotes={order.notes || []}
+      />
       <OrderPaymentsSection
         orgId={activeAccountId}
         order={order}
@@ -226,6 +293,21 @@ export default function BusinessAdminOrderDetail() {
           setOrder(next);
         }}
       />
+      {cancelOpen ? (
+        <ConfirmActionModal
+          title="Cancel this order?"
+          body="This cannot be undone. Received payments must be refunded before cancelling."
+          confirmLabel="Cancel order"
+          onClose={() => setCancelOpen(false)}
+          onConfirm={async () => {
+            try {
+              await onConfirmCancel();
+            } catch (error) {
+              throw new Error(orderErrorMessage(error, "Could not cancel order"));
+            }
+          }}
+        />
+      ) : null}
     </section>
   );
 }
