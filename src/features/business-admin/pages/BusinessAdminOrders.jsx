@@ -5,8 +5,12 @@ import { AccountContext } from "@/shared/context/AccountContext";
 import { isAccountTeamsEnabled } from "@/shared/config/accountTeams";
 import { isSharedAdminOrdersModuleEnabled } from "@/shared/config/sharedAdminOrders";
 import { sharedAdminOrdersApi } from "@/shared/api/sharedAdminOrdersApi";
+import { sharedAdminUsersRolesApi } from "@/shared/api/sharedAdminUsersRolesApi";
 import { logApiError } from "@/shared/api/safeLog";
 import { businessAdminHref } from "../registry";
+import CreateOrderForm from "../orders/CreateOrderForm";
+import { canCreateOrders } from "../orders/orderPermissions";
+import { orderErrorMessage } from "../orders/ordersMessages";
 
 function formatMoney(cents, currency = "USD") {
   return new Intl.NumberFormat(undefined, { style: "currency", currency }).format(
@@ -19,13 +23,18 @@ export default function BusinessAdminOrders() {
   const [items, setItems] = useState([]);
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(false);
+  const [permissions, setPermissions] = useState([]);
+  const [moduleDisabled, setModuleDisabled] = useState(false);
+  const [showCreate, setShowCreate] = useState(false);
 
   const moduleOn = isSharedAdminOrdersModuleEnabled();
   const teamsOn = isAccountTeamsEnabled();
+  const mayCreate = canCreateOrders(permissions);
 
   const reload = useCallback(async () => {
     if (!moduleOn || !teamsOn || !activeAccountId) return;
     setLoading(true);
+    setModuleDisabled(false);
     try {
       const q = search.trim();
       const res = q
@@ -34,7 +43,11 @@ export default function BusinessAdminOrders() {
       setItems(Array.isArray(res.data?.items) ? res.data.items : []);
     } catch (error) {
       logApiError(error, "Error loading orders");
-      toast.error("Could not load orders");
+      if (error.response?.status === 503 && error.response?.data?.code === "module_disabled") {
+        setModuleDisabled(true);
+      } else {
+        toast.error(orderErrorMessage(error, "Could not load orders"));
+      }
     } finally {
       setLoading(false);
     }
@@ -43,6 +56,29 @@ export default function BusinessAdminOrders() {
   useEffect(() => {
     reload();
   }, [reload]);
+
+  useEffect(() => {
+    if (!moduleOn || !teamsOn || !activeAccountId) {
+      setPermissions([]);
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await sharedAdminUsersRolesApi.getMyPermissions(activeAccountId);
+        if (!cancelled) {
+          setPermissions(Array.isArray(res.data?.permissions) ? res.data.permissions : []);
+        }
+      } catch (error) {
+        if (!cancelled && error.response?.status === 503) {
+          setModuleDisabled(true);
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [activeAccountId, moduleOn, teamsOn]);
 
   if (!moduleOn) return null;
 
@@ -56,9 +92,40 @@ export default function BusinessAdminOrders() {
     );
   }
 
+  if (moduleDisabled) {
+    return (
+      <section className="bg-white dark:bg-neutral-900 rounded-2xl shadow-md p-6 border border-slate-200 dark:border-neutral-700">
+        <p className="text-sm text-slate-600 dark:text-neutral-400" role="status">
+          Orders are disabled on the server for this environment.
+        </p>
+      </section>
+    );
+  }
+
   return (
     <section className="bg-white dark:bg-neutral-900 rounded-2xl shadow-md p-6 border border-slate-200 dark:border-neutral-700">
-      <h2 className="text-xl font-semibold text-slate-800 dark:text-neutral-100 mb-4">Orders</h2>
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+        <h2 className="text-xl font-semibold text-slate-800 dark:text-neutral-100">Orders</h2>
+        {mayCreate ? (
+          <button
+            type="button"
+            className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"
+            onClick={() => setShowCreate((v) => !v)}
+          >
+            {showCreate ? "Hide form" : "Create order"}
+          </button>
+        ) : null}
+      </div>
+      {showCreate && mayCreate ? (
+        <CreateOrderForm
+          orgId={activeAccountId}
+          onCreated={() => {
+            reload();
+            setShowCreate(false);
+          }}
+          onClose={() => setShowCreate(false)}
+        />
+      ) : null}
       <form
         className="mb-4"
         onSubmit={(e) => {
