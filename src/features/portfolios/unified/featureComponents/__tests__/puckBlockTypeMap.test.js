@@ -26,6 +26,17 @@ describe("puckBlockTypeMap", () => {
     import.meta.env.VITE_COMPONENT_FAQ_ENABLED = prev;
   });
 
+  it("treats blog as a feature section only when Blog flag is on", () => {
+    const prev = import.meta.env.VITE_COMPONENT_BLOG_ENABLED;
+    import.meta.env.VITE_COMPONENT_BLOG_ENABLED = "";
+    expect(isFeatureSectionBlockType("blog")).toBe(false);
+    expect(puckTypeForBlockType("blog")).toBeNull();
+    import.meta.env.VITE_COMPONENT_BLOG_ENABLED = "true";
+    expect(isFeatureSectionBlockType("blog")).toBe(true);
+    expect(puckTypeForBlockType("blog")).toBe("Blog");
+    import.meta.env.VITE_COMPONENT_BLOG_ENABLED = prev;
+  });
+
   it("treats bookingRequest as a feature section only when booking flag is on", () => {
     const prev = import.meta.env.VITE_COMPONENT_BOOKING_ENABLED;
     import.meta.env.VITE_COMPONENT_BOOKING_ENABLED = "";

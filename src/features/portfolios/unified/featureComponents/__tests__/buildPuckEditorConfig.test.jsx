@@ -87,6 +87,28 @@ describe("buildPuckEditorConfig", () => {
     import.meta.env.VITE_COMPONENT_FAQ_ENABLED = prev;
   });
 
+  it("omits Blog from puck config when VITE_COMPONENT_BLOG_ENABLED is off", () => {
+    const withBlog = {
+      root: serializable.root,
+      components: {
+        Blog: {
+          label: "Blog",
+          fields: {},
+          defaultProps: { sectionTitle: "Articles", posts: [] },
+          metadata: { blockType: "blog" },
+        },
+      },
+    };
+    const prev = import.meta.env.VITE_COMPONENT_BLOG_ENABLED;
+    import.meta.env.VITE_COMPONENT_BLOG_ENABLED = "";
+    const config = buildPuckEditorConfig(withBlog, "agent");
+    expect(config.components.Blog).toBeUndefined();
+    import.meta.env.VITE_COMPONENT_BLOG_ENABLED = "true";
+    const enabled = buildPuckEditorConfig(withBlog, "agent");
+    expect(typeof enabled.components.Blog.render).toBe("function");
+    import.meta.env.VITE_COMPONENT_BLOG_ENABLED = prev;
+  });
+
   it("omits BookingRequest from puck config when VITE_COMPONENT_BOOKING_ENABLED is off", () => {
     const withBooking = {
       root: serializable.root,

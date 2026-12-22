@@ -1,6 +1,7 @@
 import { sectionDataToPuckProps, puckPropsToSectionData } from "./featureComponentAdapters";
 import { isComponentBookingEnabled } from "../componentBookingFlag";
 import { isComponentFaqEnabled } from "../componentFaqFlag";
+import { isComponentBlogEnabled } from "../componentBlogFlag";
 
 export { puckPropsToSectionData };
 
@@ -24,6 +25,9 @@ export function getFeatureSectionBlockTypes() {
   if (isComponentFaqEnabled()) {
     types.push("faq");
   }
+  if (isComponentBlogEnabled()) {
+    types.push("blog");
+  }
   return Object.freeze(types);
 }
 
@@ -40,6 +44,7 @@ export const BLOCK_TYPE_TO_PUCK_TYPE = Object.freeze({
   voucherOffer: "VoucherOffer",
   bookingRequest: "BookingRequest",
   faq: "Faq",
+  blog: "Blog",
 });
 
 export const UNIFIED_SITE_TEMPLATES = Object.freeze([
@@ -61,11 +66,17 @@ export function isFeatureSectionBlockType(blockType) {
   if (blockType === "faq") {
     return isComponentFaqEnabled();
   }
+  if (blockType === "blog") {
+    return isComponentBlogEnabled();
+  }
   return FEATURE_SECTION_BLOCK_TYPES_CORE.includes(blockType);
 }
 
 export function puckTypeForBlockType(blockType) {
   if (blockType === "faq" && !isComponentFaqEnabled()) {
+    return null;
+  }
+  if (blockType === "blog" && !isComponentBlogEnabled()) {
     return null;
   }
   return BLOCK_TYPE_TO_PUCK_TYPE[blockType] || null;

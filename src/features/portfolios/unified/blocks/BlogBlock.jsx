@@ -1,4 +1,12 @@
 import { useState } from "react";
+import { sanitizeHttpOrSameSitePath } from "./featureUrlUtils";
+
+function safePostMedia(post) {
+  return {
+    image: sanitizeHttpOrSameSitePath(post?.image),
+    url: sanitizeHttpOrSameSitePath(post?.url),
+  };
+}
 
 export default function BlogBlock({ template, ...data }) {
   const posts = data.posts || [];
@@ -20,61 +28,83 @@ export default function BlogBlock({ template, ...data }) {
     ? "bg-slate-800/90 border border-white/10 rounded-xl overflow-hidden shadow-md hover:shadow-lg transition-shadow"
     : isAgent
       ? "agent-panel-alt rounded-[1.5rem] overflow-hidden hover:translate-y-[-2px] transition-transform"
-    : "bg-gray-50 rounded-xl overflow-hidden shadow-md hover:shadow-lg transition-shadow";
+      : "bg-gray-50 rounded-xl overflow-hidden shadow-md hover:shadow-lg transition-shadow";
+
+  const sectionTitle = data.sectionTitle || "Blog";
 
   return (
     <section className={sectionClass}>
       <div className="max-w-7xl mx-auto px-4">
         <div className={isAgent ? "agent-panel rounded-[1.75rem] p-6 md:p-8" : ""}>
-        <h2 className={headingClass}>Blog</h2>
-        <div className="grid gap-8 md:grid-cols-2 lg:grid-cols-3">
-          {posts.map((post, i) => (
-            <article
-              key={post.id || post.slug || i}
-              className={cardClass}
-            >
-              {post.image && (
-                <img src={post.image} alt={post.title} className="w-full h-48 object-cover" />
-              )}
-              <div className="p-6">
-                {post.category && (
-                  <span
-                    className={
-                      isDS
-                        ? "text-xs font-medium text-emerald-400 bg-emerald-500/15 px-3 py-1 rounded-full"
-                        : isAgent
-                          ? "text-xs font-medium text-[color:var(--agent-accent)] bg-white/5 px-3 py-1 rounded-full border border-[color:var(--agent-border)]"
-                        : "text-xs font-medium text-blue-600 bg-blue-50 px-3 py-1 rounded-full"
-                    }
-                  >
-                    {post.category}
-                  </span>
-                )}
-                <h3 className={`text-lg font-bold mt-3 mb-2 ${isDS ? "text-white" : isAgent ? "text-[color:var(--agent-text)]" : "text-gray-900"}`}>{post.title}</h3>
-                {post.excerpt && (
-                  <p className={`text-sm mb-4 line-clamp-3 ${isDS ? "text-slate-400" : isAgent ? "text-[color:var(--agent-muted)]" : "text-gray-600"}`}>{post.excerpt}</p>
-                )}
-                <div className={`flex items-center justify-between text-sm ${isDS ? "text-slate-500" : isAgent ? "text-[color:var(--agent-muted)]" : "text-gray-500"}`}>
-                  {post.publishDate && <span>{post.publishDate}</span>}
-                  {post.readTime && <span>{post.readTime}</span>}
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setOpenPost(post)}
-                  className={
-                    isDS
-                      ? "mt-4 text-emerald-400 font-medium hover:underline text-sm"
-                      : isAgent
-                        ? "mt-4 text-[color:var(--agent-accent)] font-medium hover:underline text-sm"
-                      : "mt-4 text-blue-600 font-medium hover:underline text-sm"
-                  }
+          <h2 className={headingClass}>{sectionTitle}</h2>
+          <div className="grid gap-8 md:grid-cols-2 lg:grid-cols-3">
+            {posts.map((post, i) => {
+              const { image: safeImage, url: safeUrl } = safePostMedia(post);
+              const titleNode = (
+                <h3
+                  className={`text-lg font-bold mt-3 mb-2 ${isDS ? "text-white" : isAgent ? "text-[color:var(--agent-text)]" : "text-gray-900"}`}
                 >
-                  {readMoreText}
-                </button>
-              </div>
-            </article>
-          ))}
-        </div>
+                  {post.title}
+                </h3>
+              );
+
+              return (
+                <article key={post.id || post.slug || i} className={cardClass}>
+                  {safeImage && (
+                    <img src={safeImage} alt={post.title || ""} className="w-full h-48 object-cover" />
+                  )}
+                  <div className="p-6">
+                    {post.category && (
+                      <span
+                        className={
+                          isDS
+                            ? "text-xs font-medium text-emerald-400 bg-emerald-500/15 px-3 py-1 rounded-full"
+                            : isAgent
+                              ? "text-xs font-medium text-[color:var(--agent-accent)] bg-white/5 px-3 py-1 rounded-full border border-[color:var(--agent-border)]"
+                              : "text-xs font-medium text-blue-600 bg-blue-50 px-3 py-1 rounded-full"
+                        }
+                      >
+                        {post.category}
+                      </span>
+                    )}
+                    {safeUrl ? (
+                      <a href={safeUrl} className="block hover:underline">
+                        {titleNode}
+                      </a>
+                    ) : (
+                      titleNode
+                    )}
+                    {post.excerpt && (
+                      <p
+                        className={`text-sm mb-4 line-clamp-3 ${isDS ? "text-slate-400" : isAgent ? "text-[color:var(--agent-muted)]" : "text-gray-600"}`}
+                      >
+                        {post.excerpt}
+                      </p>
+                    )}
+                    <div
+                      className={`flex items-center justify-between text-sm ${isDS ? "text-slate-500" : isAgent ? "text-[color:var(--agent-muted)]" : "text-gray-500"}`}
+                    >
+                      {post.publishDate && <span>{post.publishDate}</span>}
+                      {post.readTime && <span>{post.readTime}</span>}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setOpenPost({ ...post, _safeImage: safeImage })}
+                      className={
+                        isDS
+                          ? "mt-4 text-emerald-400 font-medium hover:underline text-sm"
+                          : isAgent
+                            ? "mt-4 text-[color:var(--agent-accent)] font-medium hover:underline text-sm"
+                            : "mt-4 text-blue-600 font-medium hover:underline text-sm"
+                      }
+                    >
+                      {readMoreText}
+                    </button>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
         </div>
       </div>
 
@@ -104,8 +134,12 @@ export default function BlogBlock({ template, ...data }) {
               </button>
             </div>
             <div className="p-6 prose prose-sm max-w-none">
-              {openPost.image && (
-                <img src={openPost.image} alt="" className="w-full rounded-lg mb-4 object-cover max-h-64" />
+              {openPost._safeImage && (
+                <img
+                  src={openPost._safeImage}
+                  alt=""
+                  className="w-full rounded-lg mb-4 object-cover max-h-64"
+                />
               )}
               {openPost.category && (
                 <span className="text-xs font-medium text-blue-600 bg-blue-50 px-3 py-1 rounded-full">

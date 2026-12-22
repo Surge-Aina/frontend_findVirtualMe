@@ -4,6 +4,7 @@ import VoucherIdPickerField from "./VoucherIdPickerField";
 import { PortfolioViewProvider } from "../context/PortfolioViewContext";
 import { isComponentBookingEnabled } from "../componentBookingFlag";
 import { isComponentFaqEnabled } from "../componentFaqFlag";
+import { isComponentBlogEnabled } from "../componentBlogFlag";
 
 const PUCK_SOCIAL_PREVIEW_PORTFOLIO = {
   _id: "puck-social-preview",
@@ -32,6 +33,9 @@ export function buildPuckEditorConfig(serializableConfig, template) {
       continue;
     }
     if (type === "Faq" && !isComponentFaqEnabled()) {
+      continue;
+    }
+    if (type === "Blog" && !isComponentBlogEnabled()) {
       continue;
     }
     const blockType = definition?.metadata?.blockType;
