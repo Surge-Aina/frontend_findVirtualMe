@@ -2,111 +2,39 @@ import React, { useState } from "react";
 import { Routes, Route, Navigate, Outlet, useLocation } from "react-router-dom";
 import Layout from "@/shared/components/Layout";
 import About from "@/features/landing/About";
-import Dashboard from "@/features/dashboard/Dashboard";
-import TeamPage from "@/features/team/TeamPage.jsx";
-import InviteAcceptPage from "@/features/team/InviteAcceptPage.jsx";
 import Tip from "@/shared/components/Tip";
 import Footer from "@/shared/components/Footer";
 import "./App.css";
-import EmailMvpApp from "@/features/emailmvp/App";
-import ResumeUpload from "@/features/portfolios/unified/ResumeUpload";
-import { RouteAwareErrorBoundary } from "@/shared/components/ErrorBoundary";
-import CleaningPage from "@/features/portfolios/_legacy/cleaning-service/src/App.jsx";
-import VisitorLogin from "@/features/auth/GuestAuth/VisitorLogin.jsx";
-import VisitorSignup from "@/features/auth/GuestAuth/VisitorSignup.jsx";
-import VisitorProfile from "@/features/auth/GuestAuth/VisitorProfile.jsx";
-import VisitorData from "@/features/portfolios/_legacy/cleaning-service/components/VisitorData";
-import PortfolioPage from "@/features/portfolios/_legacy/project-manager/pages/PortfolioPage";
-import PhotographerPage from "@/features/portfolios/_legacy/photographer/PhotographerApp.jsx";
-import ExamplePortfolios from "@/features/landing/ExamplePortfolios";
-import DataScientistPage from "@/features/portfolios/_legacy/data-scientist/pages/DataScientistPage";
 import SignUp from "@/features/auth/SignUp";
 import Login from "@/features/auth/Login";
-import BagglemeAuthHandoff from "@/features/auth/BagglemeAuthHandoff";
-import HandymanShowcasePage from "@/features/portfolios/_legacy/handyman/HandyManShowcasePage.jsx";
-import HandymanPage from "@/features/portfolios/_legacy/handyman/HandyManPage.jsx";
-import EditHandymanPortfolio from "@/features/portfolios/_legacy/handyman/EditHandymanPortfolio.jsx";
-import Occupations from "@/features/solutions/Occupations";
-import LocalVendorApp from "@/features/portfolios/_legacy/local-vendor/LocalVendorApp.jsx";
+import { RouteAwareErrorBoundary } from "@/shared/components/ErrorBoundary";
 import CookieConsent from "@/shared/components/CookieConsent";
 import CookieSettings from "@/shared/components/CookieSettings";
 import TelemetryVisit from "@/shared/components/TelemetryVisit";
-import Payment from "@/features/payments/Payment";
-import SuccessPage from "@/features/payments/SuccessPage.jsx";
 import FloatingHelpButton from "@/shared/components/FloatingHelpButton";
-import ITForm from "@/features/support/ITForm";
-import OnboardingFlow from "@/features/onboarding/components/OnboardingFlow";
-import UserProfile from "@/features/profile/UserProfile/UserProfile.jsx";
-import OnboardingInfoPage from "@/features/onboarding/OnboardingInfoPage";
-import TicketingPage from "@/features/support/ticketing/TicketingPage.jsx";
-import PortfolioEditLogViewer from "@/features/admin/PortfolioEditLogViewer.jsx";
 import { VendorProvider } from "@/features/portfolios/_legacy/local-vendor/context/VendorContext.jsx";
-import Solutions from "@/features/solutions/Solutions/Solutions.jsx";
-import Vendors from "@/features/solutions/Solutions/Vendors";
-import Restaurant from "@/features/solutions/Solutions/Restaurant";
-import Property from "@/features/solutions/Solutions/Property";
-import Farmers from "@/features/solutions/Solutions/Farmers";
-import AdminRoute from "@/features/admin/AdminRoute.jsx";
-
-// Healthcare imports
-import HealthcareHome from "@/features/portfolios/_legacy/healthcare/pages/Home.jsx";
-import HealthcareServices from "@/features/portfolios/_legacy/healthcare/pages/Services.jsx";
-import HealthcareBlog from "@/features/portfolios/_legacy/healthcare/pages/blog/Blog.jsx";
-import HealthcareBlogPost from "@/features/portfolios/_legacy/healthcare/pages/blog/BlogPost.jsx";
-import HealthcareContact from "@/features/portfolios/_legacy/healthcare/pages/Contact.jsx";
-import HealthcareGallery from "@/features/portfolios/_legacy/healthcare/pages/Gallery.jsx";
-import HealthcareSearch from "@/features/portfolios/_legacy/healthcare/pages/SearchResults.jsx";
-import HealthcareAdminDashboard from "@/features/portfolios/_legacy/healthcare/pages/admin/AdminDashboard.jsx";
-import Landing from "@/features/portfolios/_legacy/healthcare/pages/Landing.jsx";
-import AdminChoicePanel from "@/features/admin/AdminChoicePanel.jsx";
-import SuperAdminLogin from "@/features/admin/SuperAdminLogin.jsx";
 import { isAccountTeamsEnabled } from "@/shared/config/accountTeams";
-import WidgetOverlay from "@/features/portfolios/unified/WidgetOverlay/WidgetOverlay.jsx";
 import { PortfolioProvider } from "@/shared/context/PortfolioContext.jsx";
-import AiPortfolioCreatorPage from "@/features/portfolios/unified/ai-creator/AiPortfolioCreatorPage.jsx";
-import PrivacyPolicyPage from "@/features/legal/PrivacyPolicyPage.jsx";
-import TermsOfServicePage from "@/features/legal/TermsOfServicePage.jsx";
-import ContactPage from "@/features/landing/ContactPage.jsx";
-import PricingPage from "@/features/landing/PricingPage.jsx";
 import { BusinessAdminAppRoutes } from "@/features/business-admin/BusinessAdminRoutes.jsx";
+import { SuspenseRoute } from "@/app/SuspenseRoute";
+import * as P from "@/app/lazyPages";
 
-// Unified portfolio (sections/blocks architecture)
-import PortfolioRenderer from "@/features/portfolios/unified/PortfolioRenderer.jsx";
-import PortfolioEditor from "@/features/portfolios/unified/PortfolioEditor.jsx";
-import ForgotPassword from "@/features/auth/PasswordReset/ForgotPassword";
-import ResetPassword from "@/features/auth/PasswordReset/ResetPassword";
-import ProtectedHealthcareRoute from "@/features/portfolios/_legacy/healthcare/ProtectedHealthcareRoute.jsx";
-
-// Portfolio sub-user ("My Account") dashboard
-import MyAccountLayout from "@/features/portfolio-users/MyAccountLayout.jsx";
-import ProfileTab from "@/features/portfolio-users/tabs/ProfileTab.jsx";
-import HistoryTab from "@/features/portfolio-users/tabs/HistoryTab.jsx";
-import BookingsTab from "@/features/portfolio-users/tabs/BookingsTab.jsx";
-import DeveloperApiKeysPage from "@/features/developer/DeveloperApiKeysPage.jsx";
-import WebhooksPage from "@/features/developer/WebhooksPage.jsx";
-import DeveloperAppsPage from "@/features/developer/DeveloperAppsPage.jsx";
-import IntegrationsPage from "@/features/developer/IntegrationsPage.jsx";
-import AppDetailPage from "@/features/developer/AppDetailPage.jsx";
-import OAuthConsentPage from "@/features/developer/OAuthConsentPage.jsx";
-import ApiReferencePage from "@/features/developer/docs/ApiReferencePage.jsx";
-import {
-  AuthDocsPage,
-  DeveloperPortalLayout,
-  GettingStartedPage,
-  McpDocsPage,
-  OAuthDocsPage,
-  WebhookDocsPage,
-} from "@/features/developer/docs/DeveloperPortal.jsx";
-import ConnectYourAiPage from "@/features/developer/docs/ConnectYourAiPage.jsx";
-
-//wrapper for widget overaly
-//must also wrap the portfolio page route with PortfolioProvider to provide context to the widgets
 function WidgetOverlayWrapper() {
   return (
     <>
-      {<WidgetOverlay />}
+      <SuspenseRoute>
+        <P.WidgetOverlay />
+      </SuspenseRoute>
       <Outlet />
     </>
+  );
+}
+
+function LazyHealthcare({ children }) {
+  return (
+    <SuspenseRoute>
+      <P.ProtectedHealthcareRoute>{children}</P.ProtectedHealthcareRoute>
+    </SuspenseRoute>
   );
 }
 
@@ -131,64 +59,303 @@ export default function App() {
     <Layout>
       <RouteAwareErrorBoundary>
         <Routes>
-          {/* Main Routes */}
           <Route path="/" element={<About onGetStarted={handleGetStarted} />} />
-          <Route path="/dashboard" element={<Dashboard onRequestAdmin={handleRequestAdmin} />} />
+          <Route
+            path="/dashboard"
+            element={
+              <SuspenseRoute>
+                <P.Dashboard onRequestAdmin={handleRequestAdmin} />
+              </SuspenseRoute>
+            }
+          />
           {BusinessAdminAppRoutes()}
-          <Route path="/team" element={<TeamPage />} />
-          <Route path="/invite/accept" element={<InviteAcceptPage />} />
-          <Route path="/developer" element={<DeveloperApiKeysPage />} />
-          <Route path="/developer/webhooks" element={<WebhooksPage />} />
-          <Route path="/developer/apps" element={<DeveloperAppsPage />} />
-          <Route path="/integrations" element={<IntegrationsPage />} />
-          <Route path="/integrations/apps/:slug" element={<AppDetailPage />} />
-          <Route path="/oauth/consent" element={<OAuthConsentPage />} />
-          <Route path="/developers" element={<DeveloperPortalLayout />}>
-            <Route index element={<GettingStartedPage />} />
-            <Route path="auth" element={<AuthDocsPage />} />
-            <Route path="docs/*" element={<ApiReferencePage />} />
+          <Route
+            path="/team"
+            element={
+              <SuspenseRoute>
+                <P.TeamPage />
+              </SuspenseRoute>
+            }
+          />
+          <Route
+            path="/invite/accept"
+            element={
+              <SuspenseRoute>
+                <P.InviteAcceptPage />
+              </SuspenseRoute>
+            }
+          />
+          <Route
+            path="/developer"
+            element={
+              <SuspenseRoute>
+                <P.DeveloperApiKeysPage />
+              </SuspenseRoute>
+            }
+          />
+          <Route
+            path="/developer/webhooks"
+            element={
+              <SuspenseRoute>
+                <P.WebhooksPage />
+              </SuspenseRoute>
+            }
+          />
+          <Route
+            path="/developer/apps"
+            element={
+              <SuspenseRoute>
+                <P.DeveloperAppsPage />
+              </SuspenseRoute>
+            }
+          />
+          <Route
+            path="/integrations"
+            element={
+              <SuspenseRoute>
+                <P.IntegrationsPage />
+              </SuspenseRoute>
+            }
+          />
+          <Route
+            path="/integrations/apps/:slug"
+            element={
+              <SuspenseRoute>
+                <P.AppDetailPage />
+              </SuspenseRoute>
+            }
+          />
+          <Route
+            path="/oauth/consent"
+            element={
+              <SuspenseRoute>
+                <P.OAuthConsentPage />
+              </SuspenseRoute>
+            }
+          />
+          <Route
+            path="/developers"
+            element={
+              <SuspenseRoute>
+                <P.DeveloperPortalLayout />
+              </SuspenseRoute>
+            }
+          >
+            <Route
+              index
+              element={
+                <SuspenseRoute>
+                  <P.GettingStartedPage />
+                </SuspenseRoute>
+              }
+            />
+            <Route
+              path="auth"
+              element={
+                <SuspenseRoute>
+                  <P.AuthDocsPage />
+                </SuspenseRoute>
+              }
+            />
+            <Route
+              path="docs/*"
+              element={
+                <SuspenseRoute>
+                  <P.ApiReferencePage />
+                </SuspenseRoute>
+              }
+            />
             <Route path="reference" element={<Navigate to="/developers/docs" replace />} />
-            <Route path="mcp" element={<McpDocsPage />} />
-            <Route path="connect-ai" element={<ConnectYourAiPage />} />
-            <Route path="webhooks" element={<WebhookDocsPage />} />
-            <Route path="oauth" element={<OAuthDocsPage />} />
+            <Route
+              path="mcp"
+              element={
+                <SuspenseRoute>
+                  <P.McpDocsPage />
+                </SuspenseRoute>
+              }
+            />
+            <Route
+              path="connect-ai"
+              element={
+                <SuspenseRoute>
+                  <P.ConnectYourAiPage />
+                </SuspenseRoute>
+              }
+            />
+            <Route
+              path="webhooks"
+              element={
+                <SuspenseRoute>
+                  <P.WebhookDocsPage />
+                </SuspenseRoute>
+              }
+            />
+            <Route
+              path="oauth"
+              element={
+                <SuspenseRoute>
+                  <P.OAuthDocsPage />
+                </SuspenseRoute>
+              }
+            />
           </Route>
           <Route path="/signup" element={<SignUp />} />
           <Route path="/login" element={<Login />} />
           {isAccountTeamsEnabled() ? (
-            <Route path="/admin/login" element={<SuperAdminLogin />} />
+            <Route
+              path="/admin/login"
+              element={
+                <SuspenseRoute>
+                  <P.SuperAdminLogin />
+                </SuspenseRoute>
+              }
+            />
           ) : null}
-          <Route path="/pricing" element={<PricingPage />} />
-          <Route path="/examples" element={<ExamplePortfolios />} />
-          <Route path="/contact" element={<ContactPage />} />
-          <Route path="/auth/baggleme" element={<BagglemeAuthHandoff />} />
-          <Route path="/occupations" element={<Occupations />} />
-          <Route path="/mvp/*" element={<EmailMvpApp />} />
-          {/* payment */}
-          <Route path="/payment" element={<Payment />} />
-          <Route path="/success" element={<SuccessPage />} />
-          <Route path="/privacy" element={<PrivacyPolicyPage />} />
-          <Route path="/terms" element={<TermsOfServicePage />} />
-          {/* Support */}
-          <Route path="/support" element={<ITForm />} />
-          {/* Onboarding */}
-          <Route path="/onboarding" element={<OnboardingFlow />} />
-          {/* Profile */}
-          <Route path="/profile" element={<UserProfile />} />
-          {/* example portfolios */}
-          <Route path="/portfolios" element={<ExamplePortfolios />} />
-          <Route path="/portfolios/create/ai" element={<AiPortfolioCreatorPage />} />
-          {/* ============ Unified portfolio route (sections/blocks) ============ */}
-          <Route path="/portfolios/view" element={
-            <PortfolioProvider>
-              <WidgetOverlayWrapper />
-            </PortfolioProvider>
-          }>
-            <Route path=":id" element={<PortfolioRenderer />} />
-            <Route path=":id/edit" element={<PortfolioEditor />} />
+          <Route
+            path="/pricing"
+            element={
+              <SuspenseRoute>
+                <P.PricingPage />
+              </SuspenseRoute>
+            }
+          />
+          <Route
+            path="/examples"
+            element={
+              <SuspenseRoute>
+                <P.ExamplePortfolios />
+              </SuspenseRoute>
+            }
+          />
+          <Route
+            path="/contact"
+            element={
+              <SuspenseRoute>
+                <P.ContactPage />
+              </SuspenseRoute>
+            }
+          />
+          <Route
+            path="/auth/baggleme"
+            element={
+              <SuspenseRoute>
+                <P.BagglemeAuthHandoff />
+              </SuspenseRoute>
+            }
+          />
+          <Route
+            path="/occupations"
+            element={
+              <SuspenseRoute>
+                <P.Occupations />
+              </SuspenseRoute>
+            }
+          />
+          <Route
+            path="/mvp/*"
+            element={
+              <SuspenseRoute>
+                <P.EmailMvpApp />
+              </SuspenseRoute>
+            }
+          />
+          <Route
+            path="/payment"
+            element={
+              <SuspenseRoute>
+                <P.Payment />
+              </SuspenseRoute>
+            }
+          />
+          <Route
+            path="/success"
+            element={
+              <SuspenseRoute>
+                <P.SuccessPage />
+              </SuspenseRoute>
+            }
+          />
+          <Route
+            path="/privacy"
+            element={
+              <SuspenseRoute>
+                <P.PrivacyPolicyPage />
+              </SuspenseRoute>
+            }
+          />
+          <Route
+            path="/terms"
+            element={
+              <SuspenseRoute>
+                <P.TermsOfServicePage />
+              </SuspenseRoute>
+            }
+          />
+          <Route
+            path="/support"
+            element={
+              <SuspenseRoute>
+                <P.ITForm />
+              </SuspenseRoute>
+            }
+          />
+          <Route
+            path="/onboarding"
+            element={
+              <SuspenseRoute>
+                <P.OnboardingFlow />
+              </SuspenseRoute>
+            }
+          />
+          <Route
+            path="/profile"
+            element={
+              <SuspenseRoute>
+                <P.UserProfile />
+              </SuspenseRoute>
+            }
+          />
+          <Route
+            path="/portfolios"
+            element={
+              <SuspenseRoute>
+                <P.ExamplePortfolios />
+              </SuspenseRoute>
+            }
+          />
+          <Route
+            path="/portfolios/create/ai"
+            element={
+              <SuspenseRoute>
+                <P.AiPortfolioCreatorPage />
+              </SuspenseRoute>
+            }
+          />
+          <Route
+            path="/portfolios/view"
+            element={
+              <PortfolioProvider>
+                <WidgetOverlayWrapper />
+              </PortfolioProvider>
+            }
+          >
+            <Route
+              path=":id"
+              element={
+                <SuspenseRoute>
+                  <P.PortfolioRenderer />
+                </SuspenseRoute>
+              }
+            />
+            <Route
+              path=":id/edit"
+              element={
+                <SuspenseRoute>
+                  <P.PortfolioEditor />
+                </SuspenseRoute>
+              }
+            />
           </Route>
-
-          {/* Project manager =======================Widget Overlay========================= */}
           <Route
             path="/portfolios/ProjectManager"
             element={
@@ -197,50 +364,109 @@ export default function App() {
               </PortfolioProvider>
             }
           >
-            <Route path=":id" element={<PortfolioPage />} />
+            <Route
+              path=":id"
+              element={
+                <SuspenseRoute>
+                  <P.PortfolioPage />
+                </SuspenseRoute>
+              }
+            />
           </Route>
-          {/* IT Admin Routes */}
           <Route
             path="/itadmin/logs"
             element={
-              <AdminRoute>
-                <PortfolioEditLogViewer />
-              </AdminRoute>
+              <SuspenseRoute>
+                <P.AdminRoute>
+                  <P.PortfolioEditLogViewer />
+                </P.AdminRoute>
+              </SuspenseRoute>
             }
           />
           <Route
             path="/itadmin/ticketing-system"
             element={
-              <AdminRoute>
-                <TicketingPage />
-              </AdminRoute>
+              <SuspenseRoute>
+                <P.AdminRoute>
+                  <P.TicketingPage />
+                </P.AdminRoute>
+              </SuspenseRoute>
             }
           />
           <Route path="/admin_page" element={<Navigate to="/admin-choice" replace />} />
           <Route
             path="/admin-choice"
             element={
-              <AdminRoute>
-                <AdminChoicePanel />
-              </AdminRoute>
+              <SuspenseRoute>
+                <P.AdminRoute>
+                  <P.AdminChoicePanel />
+                </P.AdminRoute>
+              </SuspenseRoute>
             }
           />
-          {/* Solution Routes */}
-          <Route path="/solutions" element={<Solutions />} />
-          <Route path="/solutions/vendors" element={<Vendors />} />
-          <Route path="/solutions/restaurant" element={<Restaurant />} />
-          <Route path="/solutions/property" element={<Property />} />
-          <Route path="/solutions/farmers" element={<Farmers />} />
-          {/* Data Scientist */}
-          <Route path="/portfolios/data-scientist/*" element={<DataScientistPage />} />
-          {/* Cleaning Service */}
-          <Route path="/portfolios/cleaningService/*" element={<CleaningPage />} />
-          {/* Local Vendor */}
+          <Route
+            path="/solutions"
+            element={
+              <SuspenseRoute>
+                <P.Solutions />
+              </SuspenseRoute>
+            }
+          />
+          <Route
+            path="/solutions/vendors"
+            element={
+              <SuspenseRoute>
+                <P.Vendors />
+              </SuspenseRoute>
+            }
+          />
+          <Route
+            path="/solutions/restaurant"
+            element={
+              <SuspenseRoute>
+                <P.Restaurant />
+              </SuspenseRoute>
+            }
+          />
+          <Route
+            path="/solutions/property"
+            element={
+              <SuspenseRoute>
+                <P.Property />
+              </SuspenseRoute>
+            }
+          />
+          <Route
+            path="/solutions/farmers"
+            element={
+              <SuspenseRoute>
+                <P.Farmers />
+              </SuspenseRoute>
+            }
+          />
+          <Route
+            path="/portfolios/data-scientist/*"
+            element={
+              <SuspenseRoute>
+                <P.DataScientistPage />
+              </SuspenseRoute>
+            }
+          />
+          <Route
+            path="/portfolios/cleaningService/*"
+            element={
+              <SuspenseRoute>
+                <P.CleaningPage />
+              </SuspenseRoute>
+            }
+          />
           <Route
             path="/portfolios/localVendor"
             element={
               <VendorProvider forceDefault={true}>
-                <LocalVendorApp />
+                <SuspenseRoute>
+                  <P.LocalVendorApp />
+                </SuspenseRoute>
               </VendorProvider>
             }
           />
@@ -248,7 +474,9 @@ export default function App() {
             path="/resume"
             element={
               <VendorProvider>
-                <ResumeUpload />
+                <SuspenseRoute>
+                  <P.ResumeUpload />
+                </SuspenseRoute>
               </VendorProvider>
             }
           />
@@ -256,7 +484,9 @@ export default function App() {
             path="/onboarding_info"
             element={
               <VendorProvider>
-                <OnboardingInfoPage />
+                <SuspenseRoute>
+                  <P.OnboardingInfoPage />
+                </SuspenseRoute>
               </VendorProvider>
             }
           />
@@ -264,13 +494,20 @@ export default function App() {
             path="/portfolios/vendor/:username/:id/*"
             element={
               <VendorProvider>
-                <LocalVendorApp />
+                <SuspenseRoute>
+                  <P.LocalVendorApp />
+                </SuspenseRoute>
               </VendorProvider>
             }
           />
-          {/* Photographer */}
-          <Route path="/portfolios/photographer/*" element={<PhotographerPage />} />
-          {/* Handyman: index = showcase; :id and :id/edit use widget overlay */}
+          <Route
+            path="/portfolios/photographer/*"
+            element={
+              <SuspenseRoute>
+                <P.PhotographerPage />
+              </SuspenseRoute>
+            }
+          />
           <Route
             path="/portfolios/handyman"
             element={
@@ -279,114 +516,274 @@ export default function App() {
               </PortfolioProvider>
             }
           >
-            <Route index element={<HandymanShowcasePage />} />
-            <Route path=":id" element={<HandymanPage />} />
-            <Route path=":id/edit" element={<EditHandymanPortfolio />} />
+            <Route
+              index
+              element={
+                <SuspenseRoute>
+                  <P.HandymanShowcasePage />
+                </SuspenseRoute>
+              }
+            />
+            <Route
+              path=":id"
+              element={
+                <SuspenseRoute>
+                  <P.HandymanPage />
+                </SuspenseRoute>
+              }
+            />
+            <Route
+              path=":id/edit"
+              element={
+                <SuspenseRoute>
+                  <P.EditHandymanPortfolio />
+                </SuspenseRoute>
+              }
+            />
           </Route>
-
-          {/* ==========================================
-              HEALTHCARE ROUTES
-              practiceId param = MongoDB _id (like other portfolios)
-              ========================================== */}
-
-          {/* Public Routes - No Auth */}
-          <Route path="/portfolios/healthcare" element={<Landing />} />
-          <Route path="/portfolios/healthcare/search" element={<HealthcareSearch />} />
-
-          {/* Demo Routes - No Auth */}
-          <Route path="/portfolios/healthcare/demo" element={<HealthcareHome />} />
-          <Route path="/portfolios/healthcare/demo/services" element={<HealthcareServices />} />
-          <Route path="/portfolios/healthcare/demo/blog" element={<HealthcareBlog />} />
-          <Route path="/portfolios/healthcare/demo/blog/:id" element={<HealthcareBlogPost />} />
-          <Route path="/portfolios/healthcare/demo/gallery" element={<HealthcareGallery />} />
-          <Route path="/portfolios/healthcare/demo/contact" element={<HealthcareContact />} />
-
-          {/* ✅ User Portfolio Routes - :practiceId is the MongoDB _id */}
-          {/* Healthcare ====================== Widget Overlay ========================= */}
+          <Route
+            path="/portfolios/healthcare"
+            element={
+              <SuspenseRoute>
+                <P.HealthcareLanding />
+              </SuspenseRoute>
+            }
+          />
+          <Route
+            path="/portfolios/healthcare/search"
+            element={
+              <SuspenseRoute>
+                <P.HealthcareSearch />
+              </SuspenseRoute>
+            }
+          />
+          <Route
+            path="/portfolios/healthcare/demo"
+            element={
+              <SuspenseRoute>
+                <P.HealthcareHome />
+              </SuspenseRoute>
+            }
+          />
+          <Route
+            path="/portfolios/healthcare/demo/services"
+            element={
+              <SuspenseRoute>
+                <P.HealthcareServices />
+              </SuspenseRoute>
+            }
+          />
+          <Route
+            path="/portfolios/healthcare/demo/blog"
+            element={
+              <SuspenseRoute>
+                <P.HealthcareBlog />
+              </SuspenseRoute>
+            }
+          />
+          <Route
+            path="/portfolios/healthcare/demo/blog/:id"
+            element={
+              <SuspenseRoute>
+                <P.HealthcareBlogPost />
+              </SuspenseRoute>
+            }
+          />
+          <Route
+            path="/portfolios/healthcare/demo/gallery"
+            element={
+              <SuspenseRoute>
+                <P.HealthcareGallery />
+              </SuspenseRoute>
+            }
+          />
+          <Route
+            path="/portfolios/healthcare/demo/contact"
+            element={
+              <SuspenseRoute>
+                <P.HealthcareContact />
+              </SuspenseRoute>
+            }
+          />
           <Route
             path="/portfolios/healthcare/:practiceId"
             element={
-              <ProtectedHealthcareRoute>
+              <LazyHealthcare>
                 <PortfolioProvider>
                   <WidgetOverlayWrapper />
                 </PortfolioProvider>
-              </ProtectedHealthcareRoute>
+              </LazyHealthcare>
             }
           >
             <Route
               index
               element={
-                <ProtectedHealthcareRoute>
-                  <HealthcareHome />
-                </ProtectedHealthcareRoute>
+                <LazyHealthcare>
+                  <P.HealthcareHome />
+                </LazyHealthcare>
               }
             />
             <Route
               path="services"
               element={
-                <ProtectedHealthcareRoute>
-                  <HealthcareServices />
-                </ProtectedHealthcareRoute>
+                <LazyHealthcare>
+                  <P.HealthcareServices />
+                </LazyHealthcare>
               }
             />
             <Route
               path="blog"
               element={
-                <ProtectedHealthcareRoute>
-                  <HealthcareBlog />
-                </ProtectedHealthcareRoute>
+                <LazyHealthcare>
+                  <P.HealthcareBlog />
+                </LazyHealthcare>
               }
             />
             <Route
               path="blog/:id"
               element={
-                <ProtectedHealthcareRoute>
-                  <HealthcareBlogPost />
-                </ProtectedHealthcareRoute>
+                <LazyHealthcare>
+                  <P.HealthcareBlogPost />
+                </LazyHealthcare>
               }
             />
             <Route
               path="gallery"
               element={
-                <ProtectedHealthcareRoute>
-                  <HealthcareGallery />
-                </ProtectedHealthcareRoute>
+                <LazyHealthcare>
+                  <P.HealthcareGallery />
+                </LazyHealthcare>
               }
             />
             <Route
               path="contact"
               element={
-                <ProtectedHealthcareRoute>
-                  <HealthcareContact />
-                </ProtectedHealthcareRoute>
+                <LazyHealthcare>
+                  <P.HealthcareContact />
+                </LazyHealthcare>
               }
             />
             <Route
               path="admin/dashboard"
               element={
-                <ProtectedHealthcareRoute>
-                  <HealthcareAdminDashboard />
-                </ProtectedHealthcareRoute>
+                <LazyHealthcare>
+                  <P.HealthcareAdminDashboard />
+                </LazyHealthcare>
               }
             />
           </Route>
-
-          <Route path="/editor/*" element={<ResumeUpload />} />
-          <Route path="/portfolios/cleaningService/:portfolioId/visitor-login" element={<VisitorLogin />} />
-          <Route path="/portfolios/cleaningService/visitor-login" element={<VisitorLogin />} />
-          <Route path="/portfolios/cleaningService/:portfolioId/visitor-signup" element={<VisitorSignup />} />
-          <Route path="/portfolios/cleaningService/visitor-signup" element={<VisitorSignup />} />
-          <Route path="/portfolios/cleaningService/:portfolioId/visitor-profile" element={<VisitorProfile />} />
-          <Route path="/portfolios/cleaningService/visitor-profile" element={<VisitorProfile />} />
-          <Route path="/portfolios/cleaningService/:portfolioId/visitors" element={<VisitorData />} />
-          <Route path="/forgot-password" element={<ForgotPassword />} />
-          <Route path="/reset-password/:token" element={<ResetPassword />} />
-
-          {/* Portfolio sub-user dashboard (platform slug URL). */}
-          <Route path="/p/:slug/my-account" element={<MyAccountLayout mode="platform" />}>
-            <Route index element={<ProfileTab />} />
-            <Route path="history" element={<HistoryTab />} />
-            <Route path="bookings" element={<BookingsTab />} />
+          <Route
+            path="/editor/*"
+            element={
+              <SuspenseRoute>
+                <P.ResumeUpload />
+              </SuspenseRoute>
+            }
+          />
+          <Route
+            path="/portfolios/cleaningService/:portfolioId/visitor-login"
+            element={
+              <SuspenseRoute>
+                <P.VisitorLogin />
+              </SuspenseRoute>
+            }
+          />
+          <Route
+            path="/portfolios/cleaningService/visitor-login"
+            element={
+              <SuspenseRoute>
+                <P.VisitorLogin />
+              </SuspenseRoute>
+            }
+          />
+          <Route
+            path="/portfolios/cleaningService/:portfolioId/visitor-signup"
+            element={
+              <SuspenseRoute>
+                <P.VisitorSignup />
+              </SuspenseRoute>
+            }
+          />
+          <Route
+            path="/portfolios/cleaningService/visitor-signup"
+            element={
+              <SuspenseRoute>
+                <P.VisitorSignup />
+              </SuspenseRoute>
+            }
+          />
+          <Route
+            path="/portfolios/cleaningService/:portfolioId/visitor-profile"
+            element={
+              <SuspenseRoute>
+                <P.VisitorProfile />
+              </SuspenseRoute>
+            }
+          />
+          <Route
+            path="/portfolios/cleaningService/visitor-profile"
+            element={
+              <SuspenseRoute>
+                <P.VisitorProfile />
+              </SuspenseRoute>
+            }
+          />
+          <Route
+            path="/portfolios/cleaningService/:portfolioId/visitors"
+            element={
+              <SuspenseRoute>
+                <P.VisitorData />
+              </SuspenseRoute>
+            }
+          />
+          <Route
+            path="/forgot-password"
+            element={
+              <SuspenseRoute>
+                <P.ForgotPassword />
+              </SuspenseRoute>
+            }
+          />
+          <Route
+            path="/reset-password/:token"
+            element={
+              <SuspenseRoute>
+                <P.ResetPassword />
+              </SuspenseRoute>
+            }
+          />
+          <Route
+            path="/p/:slug/my-account"
+            element={
+              <SuspenseRoute>
+                <P.MyAccountLayout mode="platform" />
+              </SuspenseRoute>
+            }
+          >
+            <Route
+              index
+              element={
+                <SuspenseRoute>
+                  <P.ProfileTab />
+                </SuspenseRoute>
+              }
+            />
+            <Route
+              path="history"
+              element={
+                <SuspenseRoute>
+                  <P.HistoryTab />
+                </SuspenseRoute>
+              }
+            />
+            <Route
+              path="bookings"
+              element={
+                <SuspenseRoute>
+                  <P.BookingsTab />
+                </SuspenseRoute>
+              }
+            />
           </Route>
         </Routes>
       </RouteAwareErrorBoundary>
