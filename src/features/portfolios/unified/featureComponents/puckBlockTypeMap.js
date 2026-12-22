@@ -5,6 +5,7 @@ import { isComponentBlogEnabled } from "../componentBlogFlag";
 import { isComponentVideoEnabled } from "../componentVideoFlag";
 import { isComponentTeamEnabled } from "../componentTeamFlag";
 import { isComponentStatsEnabled } from "../componentStatsFlag";
+import { isComponentProjectsEnabled } from "../componentProjectsFlag";
 
 export { puckPropsToSectionData };
 
@@ -40,6 +41,9 @@ export function getFeatureSectionBlockTypes() {
   if (isComponentStatsEnabled()) {
     types.push("stats");
   }
+  if (isComponentProjectsEnabled()) {
+    types.push("projects");
+  }
   return Object.freeze(types);
 }
 
@@ -60,6 +64,7 @@ export const BLOCK_TYPE_TO_PUCK_TYPE = Object.freeze({
   videoEmbed: "VideoEmbed",
   team: "Team",
   stats: "Stats",
+  projects: "Projects",
 });
 
 export const UNIFIED_SITE_TEMPLATES = Object.freeze([
@@ -93,6 +98,9 @@ export function isFeatureSectionBlockType(blockType) {
   if (blockType === "stats") {
     return isComponentStatsEnabled();
   }
+  if (blockType === "projects") {
+    return isComponentProjectsEnabled();
+  }
   return FEATURE_SECTION_BLOCK_TYPES_CORE.includes(blockType);
 }
 
@@ -110,6 +118,9 @@ export function puckTypeForBlockType(blockType) {
     return null;
   }
   if (blockType === "stats" && !isComponentStatsEnabled()) {
+    return null;
+  }
+  if (blockType === "projects" && !isComponentProjectsEnabled()) {
     return null;
   }
   return BLOCK_TYPE_TO_PUCK_TYPE[blockType] || null;

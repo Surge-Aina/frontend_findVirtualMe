@@ -74,6 +74,17 @@ describe("puckBlockTypeMap", () => {
     import.meta.env.VITE_COMPONENT_BLOG_ENABLED = prev;
   });
 
+  it("treats projects as a feature section only when Projects flag is on", () => {
+    const prev = import.meta.env.VITE_COMPONENT_PROJECTS_ENABLED;
+    import.meta.env.VITE_COMPONENT_PROJECTS_ENABLED = "";
+    expect(isFeatureSectionBlockType("projects")).toBe(false);
+    expect(puckTypeForBlockType("projects")).toBeNull();
+    import.meta.env.VITE_COMPONENT_PROJECTS_ENABLED = "true";
+    expect(isFeatureSectionBlockType("projects")).toBe(true);
+    expect(puckTypeForBlockType("projects")).toBe("Projects");
+    import.meta.env.VITE_COMPONENT_PROJECTS_ENABLED = prev;
+  });
+
   it("treats bookingRequest as a feature section only when booking flag is on", () => {
     const prev = import.meta.env.VITE_COMPONENT_BOOKING_ENABLED;
     import.meta.env.VITE_COMPONENT_BOOKING_ENABLED = "";

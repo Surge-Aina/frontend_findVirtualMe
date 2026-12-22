@@ -131,6 +131,28 @@ describe("buildPuckEditorConfig", () => {
     import.meta.env.VITE_COMPONENT_STATS_ENABLED = prev;
   });
 
+  it("omits Projects from puck config when VITE_COMPONENT_PROJECTS_ENABLED is off", () => {
+    const withProjects = {
+      root: serializable.root,
+      components: {
+        Projects: {
+          label: "Projects",
+          fields: {},
+          defaultProps: { sectionTitle: "Projects", items: [] },
+          metadata: { blockType: "projects" },
+        },
+      },
+    };
+    const prev = import.meta.env.VITE_COMPONENT_PROJECTS_ENABLED;
+    import.meta.env.VITE_COMPONENT_PROJECTS_ENABLED = "";
+    const config = buildPuckEditorConfig(withProjects, "agent");
+    expect(config.components.Projects).toBeUndefined();
+    import.meta.env.VITE_COMPONENT_PROJECTS_ENABLED = "true";
+    const enabled = buildPuckEditorConfig(withProjects, "agent");
+    expect(typeof enabled.components.Projects.render).toBe("function");
+    import.meta.env.VITE_COMPONENT_PROJECTS_ENABLED = prev;
+  });
+
   it("omits VideoEmbed from puck config when VITE_COMPONENT_VIDEO_ENABLED is off", () => {
     const withVideo = {
       root: serializable.root,

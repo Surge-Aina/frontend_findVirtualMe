@@ -1,4 +1,14 @@
 import { FaExternalLinkAlt } from "react-icons/fa";
+import { isComponentProjectsEnabled } from "../componentProjectsFlag";
+import { sanitizeHttpOrSameSitePath } from "./featureUrlUtils";
+
+function projectLinkUrl(value) {
+  if (!isComponentProjectsEnabled()) {
+    return value;
+  }
+  if (!value) return null;
+  return sanitizeHttpOrSameSitePath(value);
+}
 
 export default function ProjectsBlock({ template, ...data }) {
   const items = data.items || [];
@@ -42,7 +52,11 @@ export default function ProjectsBlock({ template, ...data }) {
             </p>
           ) : (
             <div className="grid gap-4 md:grid-cols-2">
-              {items.map((project, i) => (
+              {items.map((project, i) => {
+                const githubUrl = projectLinkUrl(project.githubUrl);
+                const liveUrl = projectLinkUrl(project.liveUrl);
+                const link = projectLinkUrl(project.link);
+                return (
                 <div key={i} className={cardClass}>
                   <div className="flex items-start justify-between gap-2 mb-2">
                     <h3 className={`font-bold ${isDS ? "text-[var(--ds-text)] text-base" : isAgent ? "text-xl text-[color:var(--agent-text)]" : "text-lg text-white"}`}>
@@ -68,11 +82,11 @@ export default function ProjectsBlock({ template, ...data }) {
                   {project.time && (
                     <p className={isDS ? "text-[var(--ds-dim)] text-[10px] mt-2" : isAgent ? "text-[color:var(--agent-muted)] text-xs mt-2" : "text-slate-500 text-xs mt-1"}>{project.time}</p>
                   )}
-                  {(project.githubUrl || project.liveUrl) && (
+                  {(githubUrl || liveUrl) && (
                     <div className={`flex flex-wrap gap-3 mt-3 text-sm ${isDS ? "font-mono text-xs" : isAgent ? "" : ""}`}>
-                      {project.githubUrl && (
+                      {githubUrl && (
                         <a
-                          href={project.githubUrl}
+                          href={githubUrl}
                           target="_blank"
                           rel="noopener noreferrer"
                           className={isAgent ? "text-[color:var(--agent-accent)] hover:opacity-80" : "text-emerald-400 hover:text-emerald-300"}
@@ -80,9 +94,9 @@ export default function ProjectsBlock({ template, ...data }) {
                           {isDS ? "git clone" : "GitHub"}
                         </a>
                       )}
-                      {project.liveUrl && (
+                      {liveUrl && (
                         <a
-                          href={project.liveUrl}
+                          href={liveUrl}
                           target="_blank"
                           rel="noopener noreferrer"
                           className={isDS ? "text-cyan-400/90 hover:text-cyan-300" : isAgent ? "text-[color:var(--agent-accent-strong)] hover:opacity-80" : "text-blue-400 hover:text-blue-300"}
@@ -92,9 +106,9 @@ export default function ProjectsBlock({ template, ...data }) {
                       )}
                     </div>
                   )}
-                  {project.link && (
+                  {link && (
                     <a
-                      href={project.link}
+                      href={link}
                       target="_blank"
                       rel="noopener noreferrer"
                       className={`inline-flex items-center gap-2 mt-4 text-sm font-medium ${
@@ -105,7 +119,8 @@ export default function ProjectsBlock({ template, ...data }) {
                     </a>
                   )}
                 </div>
-              ))}
+              );
+              })}
             </div>
           )}
         </div>
