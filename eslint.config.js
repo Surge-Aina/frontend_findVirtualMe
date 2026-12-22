@@ -81,6 +81,25 @@ export default defineConfig([
     },
   },
 
+  // Node resolver helper (process.env at build/test time)
+  {
+    files: ['src/config/backendApi.js'],
+    languageOptions: {
+      globals: globals.node,
+    },
+  },
+
+  // Shared Jest test utilities (not *.test.js paths)
+  {
+    files: ['src/shared/test/**/*.{js,jsx}'],
+    languageOptions: {
+      globals: {
+        ...globals.jest,
+        ...globals.node,
+      },
+    },
+  },
+
   // Jest manual mocks (CommonJS + jest.fn)
   {
     files: ['src/__mocks__/**/*.js', 'src/**/__mocks__/**/*.js'],

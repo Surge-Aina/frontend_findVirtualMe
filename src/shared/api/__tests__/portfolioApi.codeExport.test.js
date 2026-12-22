@@ -16,9 +16,15 @@ import {
 
 describe("portfolioApi code export", () => {
   beforeEach(() => {
+    jest.useFakeTimers();
     jest.clearAllMocks();
     URL.createObjectURL = jest.fn(() => "blob:mock");
     URL.revokeObjectURL = jest.fn();
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+    document.body.innerHTML = "";
   });
 
   it("parseContentDispositionFilename reads attachment names safely", () => {
@@ -29,9 +35,12 @@ describe("portfolioApi code export", () => {
     expect(parseContentDispositionFilename(undefined)).toBeNull();
   });
 
-  it("downloadSiteCodeExport requests export with auth GET and blob response", async () => {
-    const click = jest.fn();
-    const anchor = { click, href: "", download: "", rel: "" };
+  it("downloadSiteCodeExport attaches anchor, defers revokeObjectURL, and returns filename", async () => {
+    let inBodyDuringClick = false;
+    const anchor = document.createElement("a");
+    anchor.click = jest.fn(() => {
+      inBodyDuringClick = document.body.contains(anchor);
+    });
     const createSpy = jest.spyOn(document, "createElement").mockReturnValue(anchor);
 
     mockAuthGet.mockResolvedValue({
@@ -39,7 +48,8 @@ describe("portfolioApi code export", () => {
       headers: { "content-disposition": 'attachment; filename="acme-site.zip"' },
     });
 
-    const result = await downloadSiteCodeExport("507f1f77bcf86cd799439011", { source: "draft" });
+    const resultPromise = downloadSiteCodeExport("507f1f77bcf86cd799439011", { source: "draft" });
+    const result = await resultPromise;
 
     expect(mockAuthGet).toHaveBeenCalledWith("/api/portfolios/507f1f77bcf86cd799439011/export", {
       params: { source: "draft", format: "zip" },
@@ -47,7 +57,13 @@ describe("portfolioApi code export", () => {
     });
     expect(result.filename).toBe("acme-site.zip");
     expect(anchor.download).toBe("acme-site.zip");
-    expect(click).toHaveBeenCalled();
+    expect(anchor.style.display).toBe("none");
+    expect(inBodyDuringClick).toBe(true);
+    expect(document.body.contains(anchor)).toBe(false);
+    expect(URL.revokeObjectURL).not.toHaveBeenCalled();
+
+    jest.advanceTimersByTime(1000);
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:mock");
 
     createSpy.mockRestore();
   });
@@ -65,5 +81,6 @@ describe("portfolioApi code export", () => {
       code: "FEATURE_CODE_EXPORT_DISABLED",
     });
     expect(isCodeExportDisabledError({ code: "FEATURE_CODE_EXPORT_DISABLED" })).toBe(true);
+    expect(URL.revokeObjectURL).not.toHaveBeenCalled();
   });
 });
