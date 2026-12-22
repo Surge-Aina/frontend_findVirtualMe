@@ -36,7 +36,7 @@ describe("mergeDraftMutationPortfolio", () => {
 
 describe("draftMetaFromDetail", () => {
   it("does not mark unpublished when draft is approved and matches published", () => {
-    const { _id, template, owner, ...editable } = published;
+    const { _id, template: _template, owner: _owner, ...editable } = published;
     const meta = draftMetaFromDetail({
       published,
       draft: {
@@ -51,7 +51,7 @@ describe("draftMetaFromDetail", () => {
   });
 
   it("does not mark unpublished when approval is pending but content matches live", () => {
-    const { _id, template, owner, ...editable } = published;
+    const { _id, template: _template, owner: _owner, ...editable } = published;
     const meta = draftMetaFromDetail({
       published,
       draft: {

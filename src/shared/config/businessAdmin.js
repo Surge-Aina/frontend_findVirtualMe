@@ -13,7 +13,7 @@ export function isBusinessAdminEnabled(env = import.meta.env) {
  */
 export function isBusinessAdminShellVisible({
   env = import.meta.env,
-  user = null,
+  user: _user = null,
   activeAccount = null,
 } = {}) {
   if (isBusinessAdminBuildEnabled(env)) return true;

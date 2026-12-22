@@ -41,8 +41,6 @@ export default function BlogPost() {
       if (foundPost) {
         setPost(foundPost)
         document.title = `${foundPost.title} - Blog`
-      } else {
-        
       }
     } catch (error) {
       logApiError(error, "Error loading blog post")

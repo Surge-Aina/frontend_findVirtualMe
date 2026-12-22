@@ -192,8 +192,14 @@ export async function downloadSiteCodeExport(portfolioId, { source = "published"
     anchor.href = objectUrl;
     anchor.download = filename;
     anchor.rel = "noopener";
-    anchor.click();
-    URL.revokeObjectURL(objectUrl);
+    anchor.style.display = "none";
+    document.body.appendChild(anchor);
+    try {
+      anchor.click();
+    } finally {
+      anchor.remove();
+    }
+    setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
     return { filename };
   } catch (err) {
     const { status, data } = await parseErrorBodyFromAxiosError(err);
