@@ -3,6 +3,7 @@ import { blockDataFromPuckRenderProps } from "./featureComponentAdapters";
 import VoucherIdPickerField from "./VoucherIdPickerField";
 import { PortfolioViewProvider } from "../context/PortfolioViewContext";
 import { isComponentBookingEnabled } from "../componentBookingFlag";
+import { isComponentFaqEnabled } from "../componentFaqFlag";
 
 const PUCK_SOCIAL_PREVIEW_PORTFOLIO = {
   _id: "puck-social-preview",
@@ -28,6 +29,9 @@ export function buildPuckEditorConfig(serializableConfig, template) {
   const source = serializableConfig.components || {};
   for (const [type, definition] of Object.entries(source)) {
     if (type === "BookingRequest" && !isComponentBookingEnabled()) {
+      continue;
+    }
+    if (type === "Faq" && !isComponentFaqEnabled()) {
       continue;
     }
     const blockType = definition?.metadata?.blockType;

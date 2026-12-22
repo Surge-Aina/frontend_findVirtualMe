@@ -65,6 +65,28 @@ describe("buildPuckEditorConfig", () => {
     expect(typeof config.components.VoucherOffer.fields.voucherId.render).toBe("function");
   });
 
+  it("omits Faq from puck config when VITE_COMPONENT_FAQ_ENABLED is off", () => {
+    const withFaq = {
+      root: serializable.root,
+      components: {
+        Faq: {
+          label: "FAQ",
+          fields: {},
+          defaultProps: { sectionTitle: "Questions", items: [] },
+          metadata: { blockType: "faq" },
+        },
+      },
+    };
+    const prev = import.meta.env.VITE_COMPONENT_FAQ_ENABLED;
+    import.meta.env.VITE_COMPONENT_FAQ_ENABLED = "";
+    const config = buildPuckEditorConfig(withFaq, "agent");
+    expect(config.components.Faq).toBeUndefined();
+    import.meta.env.VITE_COMPONENT_FAQ_ENABLED = "true";
+    const enabled = buildPuckEditorConfig(withFaq, "agent");
+    expect(typeof enabled.components.Faq.render).toBe("function");
+    import.meta.env.VITE_COMPONENT_FAQ_ENABLED = prev;
+  });
+
   it("omits BookingRequest from puck config when VITE_COMPONENT_BOOKING_ENABLED is off", () => {
     const withBooking = {
       root: serializable.root,

@@ -15,6 +15,17 @@ describe("puckBlockTypeMap", () => {
     expect(puckTypeForBlockType("bookingRequest")).toBe("BookingRequest");
   });
 
+  it("treats faq as a feature section only when FAQ flag is on", () => {
+    const prev = import.meta.env.VITE_COMPONENT_FAQ_ENABLED;
+    import.meta.env.VITE_COMPONENT_FAQ_ENABLED = "";
+    expect(isFeatureSectionBlockType("faq")).toBe(false);
+    expect(puckTypeForBlockType("faq")).toBeNull();
+    import.meta.env.VITE_COMPONENT_FAQ_ENABLED = "true";
+    expect(isFeatureSectionBlockType("faq")).toBe(true);
+    expect(puckTypeForBlockType("faq")).toBe("Faq");
+    import.meta.env.VITE_COMPONENT_FAQ_ENABLED = prev;
+  });
+
   it("treats bookingRequest as a feature section only when booking flag is on", () => {
     const prev = import.meta.env.VITE_COMPONENT_BOOKING_ENABLED;
     import.meta.env.VITE_COMPONENT_BOOKING_ENABLED = "";
