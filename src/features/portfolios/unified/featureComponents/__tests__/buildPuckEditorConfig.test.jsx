@@ -87,6 +87,50 @@ describe("buildPuckEditorConfig", () => {
     import.meta.env.VITE_COMPONENT_FAQ_ENABLED = prev;
   });
 
+  it("omits Team from puck config when VITE_COMPONENT_TEAM_ENABLED is off", () => {
+    const withTeam = {
+      root: serializable.root,
+      components: {
+        Team: {
+          label: "Team",
+          fields: {},
+          defaultProps: { sectionTitle: "Team", items: [] },
+          metadata: { blockType: "team" },
+        },
+      },
+    };
+    const prev = import.meta.env.VITE_COMPONENT_TEAM_ENABLED;
+    import.meta.env.VITE_COMPONENT_TEAM_ENABLED = "";
+    const config = buildPuckEditorConfig(withTeam, "agent");
+    expect(config.components.Team).toBeUndefined();
+    import.meta.env.VITE_COMPONENT_TEAM_ENABLED = "true";
+    const enabled = buildPuckEditorConfig(withTeam, "agent");
+    expect(typeof enabled.components.Team.render).toBe("function");
+    import.meta.env.VITE_COMPONENT_TEAM_ENABLED = prev;
+  });
+
+  it("omits Stats from puck config when VITE_COMPONENT_STATS_ENABLED is off", () => {
+    const withStats = {
+      root: serializable.root,
+      components: {
+        Stats: {
+          label: "Stats",
+          fields: {},
+          defaultProps: { yearsExperience: "0" },
+          metadata: { blockType: "stats" },
+        },
+      },
+    };
+    const prev = import.meta.env.VITE_COMPONENT_STATS_ENABLED;
+    import.meta.env.VITE_COMPONENT_STATS_ENABLED = "";
+    const config = buildPuckEditorConfig(withStats, "healthcare");
+    expect(config.components.Stats).toBeUndefined();
+    import.meta.env.VITE_COMPONENT_STATS_ENABLED = "true";
+    const enabled = buildPuckEditorConfig(withStats, "healthcare");
+    expect(typeof enabled.components.Stats.render).toBe("function");
+    import.meta.env.VITE_COMPONENT_STATS_ENABLED = prev;
+  });
+
   it("omits VideoEmbed from puck config when VITE_COMPONENT_VIDEO_ENABLED is off", () => {
     const withVideo = {
       root: serializable.root,
