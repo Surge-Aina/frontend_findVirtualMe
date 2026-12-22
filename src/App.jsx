@@ -10,7 +10,7 @@ import Footer from "@/shared/components/Footer";
 import "./App.css";
 import EmailMvpApp from "@/features/emailmvp/App";
 import ResumeUpload from "@/features/portfolios/unified/ResumeUpload";
-import ErrorBoundary from "@/shared/components/ErrorBoundary";
+import { RouteAwareErrorBoundary } from "@/shared/components/ErrorBoundary";
 import CleaningPage from "@/features/portfolios/_legacy/cleaning-service/src/App.jsx";
 import VisitorLogin from "@/features/auth/GuestAuth/VisitorLogin.jsx";
 import VisitorSignup from "@/features/auth/GuestAuth/VisitorSignup.jsx";
@@ -129,7 +129,7 @@ export default function App() {
 
   return (
     <Layout>
-      <ErrorBoundary>
+      <RouteAwareErrorBoundary>
         <Routes>
           {/* Main Routes */}
           <Route path="/" element={<About onGetStarted={handleGetStarted} />} />
@@ -389,7 +389,7 @@ export default function App() {
             <Route path="bookings" element={<BookingsTab />} />
           </Route>
         </Routes>
-      </ErrorBoundary>
+      </RouteAwareErrorBoundary>
       <FloatingHelpButton />
       {adminRequested && <Tip message="Request received! Our admin team will contact you shortly." />}
       {!isPortfolioWithOwnFooter && <Footer />}
