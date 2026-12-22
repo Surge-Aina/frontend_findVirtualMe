@@ -7,6 +7,8 @@ import {
   editorLabelClass,
 } from "./PortfolioEditorFields";
 import { ImageFieldEditor } from "./ImageFieldEditor";
+import { isComponentVideoEnabled } from "./componentVideoFlag";
+import { parseCanonicalVideoEmbedUrl } from "./blocks/VideoEmbedBlock";
 
 /** Split textarea value into lines; preserve spaces and blank lines while typing (trim only at render time). */
 function linesToList(s) {
@@ -745,6 +747,9 @@ export function TeamEditor({ data, onChange }) {
 
 export function VideoEmbedEditor({ data, onChange }) {
   const set = (key, value) => onChange({ ...data, [key]: value });
+  const embedRaw = String(data.embedUrl ?? "").trim();
+  const embedUrlInvalid =
+    isComponentVideoEnabled() && embedRaw.length > 0 && !parseCanonicalVideoEmbedUrl(embedRaw);
 
   return (
     <div className="space-y-4">
@@ -758,6 +763,11 @@ export function VideoEmbedEditor({ data, onChange }) {
         onChange={(v) => set("embedUrl", v)}
         placeholder="https://www.youtube.com/watch?v=… or youtu.be/… (embed format not required)"
       />
+      {embedUrlInvalid && (
+        <p className="text-sm text-red-600 dark:text-red-400" role="alert">
+          Use an https embed link from YouTube, Vimeo, or Loom (watch, share, or embed URLs).
+        </p>
+      )}
       <FieldEditor label="Hosted video URL" value={data.videoUrl} onChange={(v) => set("videoUrl", v)} />
       <ImageFieldEditor label="Poster image URL" value={data.posterImageUrl} onChange={(v) => set("posterImageUrl", v)} />
     </div>

@@ -1,8 +1,21 @@
+import { isComponentVideoEnabled } from "../componentVideoFlag";
+import { sanitizeHttpHref } from "./featureUrlUtils";
+
+const VIDEO_EMBED_ID_RE = /^[A-Za-z0-9_-]{6,64}$/;
+
+const YOUTUBE_EMBED_HOSTS = new Set([
+  "youtube.com",
+  "www.youtube.com",
+  "m.youtube.com",
+  "youtube-nocookie.com",
+  "www.youtube-nocookie.com",
+]);
+
 function looksLikeHttpUrl(value) {
   return /^https?:\/\//i.test(String(value || "").trim());
 }
 
-/** YouTube watch/share URLs cannot be used as iframe src; convert to /embed/… */
+/** Legacy path (flag off): YouTube watch/share URLs cannot be used as iframe src; convert to /embed/… */
 function normalizeEmbedUrlForIframe(raw) {
   const s = String(raw || "").trim();
   if (!/^https?:\/\//i.test(s)) return "";
@@ -43,12 +56,90 @@ function normalizeEmbedUrlForIframe(raw) {
   return s;
 }
 
+/**
+ * Strict provider parser (flag on only). Returns canonical https embed URL or null.
+ * @param {string} raw
+ * @returns {string|null}
+ */
+export function parseCanonicalVideoEmbedUrl(raw) {
+  const trimmed = String(raw || "").trim();
+  if (!trimmed) return null;
+  if (/^\s*(javascript|data|vbscript):/i.test(trimmed)) return null;
+
+  let parsed;
+  try {
+    parsed = new URL(trimmed.includes("://") ? trimmed : `https://${trimmed}`);
+  } catch {
+    return null;
+  }
+  if (parsed.protocol !== "https:") return null;
+
+  const host = parsed.hostname.toLowerCase();
+
+  if (host === "youtu.be") {
+    const id = parsed.pathname.replace(/^\//, "").split("/").filter(Boolean)[0];
+    if (!id || !VIDEO_EMBED_ID_RE.test(id)) return null;
+    return `https://www.youtube-nocookie.com/embed/${id}`;
+  }
+
+  if (YOUTUBE_EMBED_HOSTS.has(host)) {
+    const parts = parsed.pathname.split("/").filter(Boolean);
+    let id = null;
+    if (parts[0] === "watch" || parsed.pathname === "/watch" || parsed.pathname === "/watch/") {
+      id = parsed.searchParams.get("v");
+    } else if (parts[0] === "embed" && parts[1]) {
+      id = parts[1];
+    } else if (parts[0] === "shorts" && parts[1]) {
+      id = parts[1];
+    } else if (parts[0] === "live" && parts[1]) {
+      id = parts[1];
+    }
+    if (!id || !VIDEO_EMBED_ID_RE.test(id)) return null;
+    return `https://www.youtube-nocookie.com/embed/${id}`;
+  }
+
+  if (host === "vimeo.com" || host === "www.vimeo.com" || host === "player.vimeo.com") {
+    const parts = parsed.pathname.split("/").filter(Boolean);
+    let id = parts[parts.length - 1];
+    if (parts[0] === "video" && parts[1]) id = parts[1];
+    if (!id || !VIDEO_EMBED_ID_RE.test(id)) return null;
+    return `https://player.vimeo.com/video/${id}`;
+  }
+
+  if (host === "loom.com" || host === "www.loom.com") {
+    const parts = parsed.pathname.split("/").filter(Boolean);
+    if (parts[0] !== "share" && parts[0] !== "embed") return null;
+    const id = parts[1];
+    if (!id || !VIDEO_EMBED_ID_RE.test(id)) return null;
+    return `https://www.loom.com/embed/${id}`;
+  }
+
+  return null;
+}
+
+function resolveMediaUrls(data) {
+  if (!isComponentVideoEnabled()) {
+    const rawEmbed = looksLikeHttpUrl(data.embedUrl) ? data.embedUrl.trim() : "";
+    const embedUrl = rawEmbed ? normalizeEmbedUrlForIframe(rawEmbed) : "";
+    const videoUrl = looksLikeHttpUrl(data.videoUrl) ? data.videoUrl : "";
+    const posterImageUrl = looksLikeHttpUrl(data.posterImageUrl) ? data.posterImageUrl : "";
+    return { embedUrl, videoUrl, posterImageUrl, strictMode: false, rawEmbed };
+  }
+
+  const rawEmbed = String(data.embedUrl || "").trim();
+  const embedUrl = rawEmbed ? parseCanonicalVideoEmbedUrl(rawEmbed) || "" : "";
+  const videoUrl = sanitizeHttpHref(data.videoUrl) || "";
+  const posterImageUrl = sanitizeHttpHref(data.posterImageUrl) || "";
+  return { embedUrl, videoUrl, posterImageUrl, strictMode: true, rawEmbed };
+}
+
 export default function VideoEmbedBlock({ template, ...data }) {
   const isAgent = template === "agent";
-  const rawEmbed = looksLikeHttpUrl(data.embedUrl) ? data.embedUrl.trim() : "";
-  const embedUrl = rawEmbed ? normalizeEmbedUrlForIframe(rawEmbed) : "";
-  const videoUrl = looksLikeHttpUrl(data.videoUrl) ? data.videoUrl : "";
-  const posterImageUrl = looksLikeHttpUrl(data.posterImageUrl) ? data.posterImageUrl : "";
+  const { embedUrl, videoUrl, posterImageUrl, strictMode, rawEmbed } = resolveMediaUrls(data);
+  const rejectEmbed =
+    strictMode && rawEmbed && !embedUrl;
+  const iframeSrc = !rejectEmbed ? embedUrl : "";
+
   const shellClass = isAgent
     ? "agent-panel rounded-[1.75rem] p-6 md:p-8"
     : "max-w-5xl mx-auto rounded-2xl border border-gray-200 bg-white p-6 md:p-8 shadow-sm";
@@ -75,14 +166,21 @@ export default function VideoEmbedBlock({ template, ...data }) {
           </div>
 
           <div className={mediaFrameClass}>
-            {embedUrl ? (
+            {iframeSrc ? (
               <div className="aspect-video">
                 <iframe
-                  src={embedUrl}
+                  src={iframeSrc}
                   title={data.title || "Embedded video"}
                   className="h-full w-full"
                   allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                   allowFullScreen
+                  {...(strictMode
+                    ? {
+                        sandbox: "allow-scripts allow-same-origin allow-presentation",
+                        referrerPolicy: "strict-origin-when-cross-origin",
+                        loading: "lazy",
+                      }
+                    : {})}
                 />
               </div>
             ) : videoUrl ? (
@@ -99,7 +197,7 @@ export default function VideoEmbedBlock({ template, ...data }) {
             )}
           </div>
 
-          {(data.provider || (!embedUrl && !videoUrl)) && (
+          {(data.provider || (!iframeSrc && !videoUrl)) && (
             <p className={isAgent ? "mt-3 text-sm text-[color:var(--agent-muted)]" : "mt-3 text-sm text-gray-500"}>
               {data.provider || "YouTube, Vimeo, Loom, or a hosted MP4 all work here."}
             </p>
