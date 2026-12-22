@@ -12,6 +12,10 @@ jest.mock("@/shared/config/accountTeams", () => ({
   isAccountTeamsEnabled: () => true,
 }));
 
+jest.mock("@/shared/config/sharedAdminUsersRoles", () => ({
+  isSharedAdminUsersRolesModuleEnabled: () => false,
+}));
+
 jest.mock("react-toastify", () => ({
   toast: { error: jest.fn(), success: jest.fn() },
 }));
