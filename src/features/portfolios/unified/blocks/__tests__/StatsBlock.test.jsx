@@ -28,4 +28,17 @@ describe("StatsBlock", () => {
     expect(screen.getByText("12+")).toBeInTheDocument();
     expect(screen.getByText("Years Experience")).toBeInTheDocument();
   });
+
+  it("renders multiple visible stats for healthcare template", () => {
+    render(
+      <StatsBlock
+        template="healthcare"
+        yearsExperience="15"
+        patientsServed="5,000"
+        visibility={{ yearsExperience: true, patientsServed: true }}
+      />
+    );
+    expect(screen.getByText("15+")).toBeInTheDocument();
+    expect(screen.getByText("5,000+")).toBeInTheDocument();
+  });
 });

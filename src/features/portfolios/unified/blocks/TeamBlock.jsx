@@ -1,3 +1,6 @@
+import { isComponentTeamEnabled } from "../componentTeamFlag";
+import { sanitizeHttpOrSameSitePath } from "./featureUrlUtils";
+
 function initials(name = "") {
   return String(name)
     .trim()
@@ -5,6 +8,22 @@ function initials(name = "") {
     .slice(0, 2)
     .map((part) => part.charAt(0).toUpperCase())
     .join("");
+}
+
+function memberImageUrl(item) {
+  if (!isComponentTeamEnabled()) {
+    return item.imageUrl;
+  }
+  if (!item.imageUrl) return null;
+  return sanitizeHttpOrSameSitePath(item.imageUrl);
+}
+
+function memberProfileUrl(item) {
+  if (!isComponentTeamEnabled()) {
+    return item.profileUrl;
+  }
+  if (!item.profileUrl) return null;
+  return sanitizeHttpOrSameSitePath(item.profileUrl);
 }
 
 export default function TeamBlock({ template, ...data }) {
@@ -33,11 +52,14 @@ export default function TeamBlock({ template, ...data }) {
           </div>
 
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-            {(items.length ? items : [{ name: "", role: "", bio: "", imageUrl: "" }]).map((item, index) => (
+            {(items.length ? items : [{ name: "", role: "", bio: "", imageUrl: "" }]).map((item, index) => {
+              const imageUrl = memberImageUrl(item);
+              const profileUrl = memberProfileUrl(item);
+              return (
               <div key={index} className={cardClass}>
                 <div className="mb-4 flex items-center gap-4">
-                  {item.imageUrl ? (
-                    <img src={item.imageUrl} alt={item.name || "Team member"} className="h-16 w-16 rounded-2xl object-cover" />
+                  {imageUrl ? (
+                    <img src={imageUrl} alt={item.name || "Team member"} className="h-16 w-16 rounded-2xl object-cover" />
                   ) : (
                     <div
                       className={isAgent ? "flex h-16 w-16 items-center justify-center rounded-2xl bg-white/10 text-lg font-semibold text-[color:var(--agent-text)]" : "flex h-16 w-16 items-center justify-center rounded-2xl bg-gray-200 text-lg font-semibold text-gray-700"}
@@ -59,9 +81,9 @@ export default function TeamBlock({ template, ...data }) {
                   {item.bio || "Add a short bio that explains this person's contribution."}
                 </p>
 
-                {item.profileUrl && (
+                {profileUrl && (
                   <a
-                    href={item.profileUrl}
+                    href={profileUrl}
                     target="_blank"
                     rel="noopener noreferrer"
                     className={isAgent ? "mt-4 inline-flex text-sm font-medium text-[color:var(--agent-accent)] hover:opacity-80" : "mt-4 inline-flex text-sm font-medium text-blue-700 hover:text-blue-900"}
@@ -70,7 +92,8 @@ export default function TeamBlock({ template, ...data }) {
                   </a>
                 )}
               </div>
-            ))}
+            );
+            })}
           </div>
         </div>
       </div>

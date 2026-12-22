@@ -6,6 +6,8 @@ import { isComponentBookingEnabled } from "../componentBookingFlag";
 import { isComponentFaqEnabled } from "../componentFaqFlag";
 import { isComponentBlogEnabled } from "../componentBlogFlag";
 import { isComponentVideoEnabled } from "../componentVideoFlag";
+import { isComponentTeamEnabled } from "../componentTeamFlag";
+import { isComponentStatsEnabled } from "../componentStatsFlag";
 
 const PUCK_SOCIAL_PREVIEW_PORTFOLIO = {
   _id: "puck-social-preview",
@@ -40,6 +42,12 @@ export function buildPuckEditorConfig(serializableConfig, template) {
       continue;
     }
     if (type === "VideoEmbed" && !isComponentVideoEnabled()) {
+      continue;
+    }
+    if (type === "Team" && !isComponentTeamEnabled()) {
+      continue;
+    }
+    if (type === "Stats" && !isComponentStatsEnabled()) {
       continue;
     }
     const blockType = definition?.metadata?.blockType;

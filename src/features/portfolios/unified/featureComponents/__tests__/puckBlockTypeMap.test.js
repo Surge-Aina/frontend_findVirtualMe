@@ -26,6 +26,32 @@ describe("puckBlockTypeMap", () => {
     import.meta.env.VITE_COMPONENT_FAQ_ENABLED = prev;
   });
 
+  it("treats team and stats independently behind their flags", () => {
+    const prevTeam = import.meta.env.VITE_COMPONENT_TEAM_ENABLED;
+    const prevStats = import.meta.env.VITE_COMPONENT_STATS_ENABLED;
+    import.meta.env.VITE_COMPONENT_TEAM_ENABLED = "";
+    import.meta.env.VITE_COMPONENT_STATS_ENABLED = "";
+    expect(isFeatureSectionBlockType("team")).toBe(false);
+    expect(isFeatureSectionBlockType("stats")).toBe(false);
+    expect(puckTypeForBlockType("team")).toBeNull();
+    expect(puckTypeForBlockType("stats")).toBeNull();
+
+    import.meta.env.VITE_COMPONENT_TEAM_ENABLED = "true";
+    expect(isFeatureSectionBlockType("team")).toBe(true);
+    expect(isFeatureSectionBlockType("stats")).toBe(false);
+    expect(puckTypeForBlockType("team")).toBe("Team");
+    expect(puckTypeForBlockType("stats")).toBeNull();
+
+    import.meta.env.VITE_COMPONENT_TEAM_ENABLED = "";
+    import.meta.env.VITE_COMPONENT_STATS_ENABLED = "true";
+    expect(isFeatureSectionBlockType("team")).toBe(false);
+    expect(isFeatureSectionBlockType("stats")).toBe(true);
+    expect(puckTypeForBlockType("stats")).toBe("Stats");
+
+    import.meta.env.VITE_COMPONENT_TEAM_ENABLED = prevTeam;
+    import.meta.env.VITE_COMPONENT_STATS_ENABLED = prevStats;
+  });
+
   it("treats videoEmbed as a feature section only when Video flag is on", () => {
     const prev = import.meta.env.VITE_COMPONENT_VIDEO_ENABLED;
     import.meta.env.VITE_COMPONENT_VIDEO_ENABLED = "";
