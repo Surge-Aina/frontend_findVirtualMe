@@ -55,6 +55,9 @@ jobs:
       - name: Build
         run: npm run build
 
+      - name: Check main entry bundle budget
+        run: npm run check:entry-bundle
+
       - name: Upload frontend build
         uses: actions/upload-artifact@v4
         with:
