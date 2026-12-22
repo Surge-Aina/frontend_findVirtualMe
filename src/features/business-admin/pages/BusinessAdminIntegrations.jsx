@@ -1166,7 +1166,7 @@ function DeliveriesTab({ deliveries, nextCursor, onLoadMore, detail, canWrite, o
                   #{att.attemptNumber} {att.trigger} — {att.outcome}
                   {att.httpStatus != null ? ` (HTTP ${att.httpStatus})` : ""}
                   {att.latencyMs != null ? ` · ${att.latencyMs} ms` : ""}
-                  <span className="block text-slate-500">{formatWhen(att.createdAt)}</span>
+                  <span className="block text-slate-500">{formatWhen(att.attemptedAt)}</span>
                 </li>
               ))}
             </ol>

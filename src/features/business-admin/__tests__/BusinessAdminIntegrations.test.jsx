@@ -152,7 +152,15 @@ beforeEach(() => {
       status: "delivered",
       endpointUrl: "https://hooks.example.test/h",
       payload: { type: "webhook.test" },
-      attempts: [{ id: "att1", attemptNumber: 1, trigger: "initial", outcome: "delivered", createdAt: "2026-01-01T00:00:00.000Z" }],
+      attempts: [
+        {
+          id: "att1",
+          attemptNumber: 1,
+          trigger: "initial",
+          outcome: "delivered",
+          attemptedAt: "2026-01-01T00:00:00.000Z",
+        },
+      ],
     },
   });
   sharedAdminIntegrationsApi.listInboundEvents.mockResolvedValue({
@@ -240,6 +248,7 @@ describe("BusinessAdminIntegrations", () => {
     await waitFor(() => expect(screen.getByText("webhook.test")).toBeInTheDocument());
     await user.click(screen.getByText("webhook.test"));
     await waitFor(() => expect(screen.getByText(/Attempts \(oldest first\)/)).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText(/2026/)).toBeInTheDocument());
     await user.click(screen.getByRole("button", { name: "Redeliver" }));
     await waitFor(() => expect(sharedAdminIntegrationsApi.redeliverWebhook).toHaveBeenCalledWith("acc1", "d1"));
   });
