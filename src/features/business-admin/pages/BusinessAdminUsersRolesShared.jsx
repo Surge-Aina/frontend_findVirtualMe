@@ -16,6 +16,7 @@ import {
   usersRolesErrorMessage,
   validateInviteContact,
 } from "../usersRoles/usersRolesMessages";
+import { isSharedAdminModuleDisabledError } from "../sharedAdminModuleGuard";
 
 const ASSIGNABLE_ROLES = ["account_admin", "editor", "viewer"];
 const TABS = { members: "members", invites: "invites", audit: "audit" };
@@ -29,6 +30,7 @@ export default function BusinessAdminUsersRolesShared() {
   const teamsOn = isAccountTeamsEnabled();
 
   const [permissions, setPermissions] = useState([]);
+  const [moduleDisabledServer, setModuleDisabledServer] = useState(false);
   const [tab, setTab] = useState(TABS.members);
 
   const [members, setMembers] = useState([]);
@@ -79,8 +81,10 @@ export default function BusinessAdminUsersRolesShared() {
     try {
       const res = await sharedAdminUsersRolesApi.getMyPermissions(activeAccountId);
       setPermissions(Array.isArray(res.data?.permissions) ? res.data.permissions : []);
+      setModuleDisabledServer(false);
     } catch (error) {
-      if (error.response?.status === 503) {
+      if (isSharedAdminModuleDisabledError(error)) {
+        setModuleDisabledServer(true);
         setPermissions([]);
         return;
       }
@@ -102,6 +106,10 @@ export default function BusinessAdminUsersRolesShared() {
         setMembers((prev) => (append ? [...prev, ...items] : items));
         setMembersNextCursor(res.data?.nextCursor || null);
       } catch (error) {
+        if (isSharedAdminModuleDisabledError(error)) {
+          setModuleDisabledServer(true);
+          return;
+        }
         logApiError(error, "users_roles_members");
         toast.error(usersRolesErrorMessage(error, "Could not load members"));
       } finally {
@@ -206,6 +214,16 @@ export default function BusinessAdminUsersRolesShared() {
     return (
       <section className="bg-white dark:bg-neutral-900 rounded-2xl shadow-md p-6 border border-slate-200 dark:border-neutral-700">
         <p className="text-sm text-slate-600 dark:text-neutral-400">Select a workspace to view members.</p>
+      </section>
+    );
+  }
+
+  if (moduleDisabledServer) {
+    return (
+      <section className="bg-white dark:bg-neutral-900 rounded-2xl shadow-md p-6 border border-slate-200 dark:border-neutral-700">
+        <p className="text-sm text-slate-600 dark:text-neutral-400" role="status">
+          Users and roles are disabled on the server for this environment.
+        </p>
       </section>
     );
   }

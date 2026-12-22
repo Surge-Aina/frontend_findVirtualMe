@@ -7,12 +7,14 @@ import { isSharedAdminCustomersModuleEnabled } from "@/shared/config/sharedAdmin
 import { sharedAdminCustomersApi } from "@/shared/api/sharedAdminCustomersApi";
 import { logApiError } from "@/shared/api/safeLog";
 import { businessAdminHref } from "../registry";
+import { isSharedAdminModuleDisabledError } from "../sharedAdminModuleGuard";
 
 export default function BusinessAdminCustomers() {
   const { activeAccountId } = useContext(AccountContext);
   const [items, setItems] = useState([]);
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(false);
+  const [moduleDisabledServer, setModuleDisabledServer] = useState(false);
 
   const moduleOn = isSharedAdminCustomersModuleEnabled();
   const teamsOn = isAccountTeamsEnabled();
@@ -20,6 +22,7 @@ export default function BusinessAdminCustomers() {
   const reload = useCallback(async () => {
     if (!moduleOn || !teamsOn || !activeAccountId) return;
     setLoading(true);
+    setModuleDisabledServer(false);
     try {
       const q = search.trim();
       const res = q
@@ -27,7 +30,8 @@ export default function BusinessAdminCustomers() {
         : await sharedAdminCustomersApi.list(activeAccountId, { limit: 50 });
       setItems(Array.isArray(res.data?.items) ? res.data.items : []);
     } catch (error) {
-      if (error.response?.status === 503 && error.response?.data?.code === "module_disabled") {
+      if (isSharedAdminModuleDisabledError(error)) {
+        setModuleDisabledServer(true);
         setItems([]);
         return;
       }
@@ -60,6 +64,16 @@ export default function BusinessAdminCustomers() {
     return (
       <section className="bg-white dark:bg-neutral-900 rounded-2xl shadow-md p-6 border border-slate-200 dark:border-neutral-700">
         <p className="text-sm text-slate-600 dark:text-neutral-400">Select a workspace to view customers.</p>
+      </section>
+    );
+  }
+
+  if (moduleDisabledServer) {
+    return (
+      <section className="bg-white dark:bg-neutral-900 rounded-2xl shadow-md p-6 border border-slate-200 dark:border-neutral-700">
+        <p className="text-sm text-slate-600 dark:text-neutral-400" role="status">
+          Customers are disabled on the server for this environment.
+        </p>
       </section>
     );
   }
