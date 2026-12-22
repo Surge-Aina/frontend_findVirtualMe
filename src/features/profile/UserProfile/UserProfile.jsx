@@ -687,6 +687,7 @@ export default function UserProfile() {
                     <DomainCard
                       key={domain._id || domain.id || Math.random()}
                       domain={domain}
+                      portfolios={user?.portfolios || []}
                       onRemove={handleRemoveDomain}
                       onVerify={handleVerifyDomain}
                       verifyStatus={domainVerifyById[domain._id]}
@@ -891,10 +892,11 @@ function ToggleSwitch({ enabled, onChange }) {
 }
 
 // domain card component
-function DomainCard({ domain, onRemove, onVerify, verifyStatus, dnsHints = {} }) {
+function DomainCard({ domain, onRemove, onVerify, verifyStatus, dnsHints = {}, portfolios = [] }) {
   const setup = guidanceForDomain(domain, dnsHints);
   const showGuidance = domainNeedsDnsGuidance(domain, dnsHints);
   const [selectedPortfolio, setSelectedPortfolio] = useState(domain.portfolioId || "");
+  const portfolioList = Array.isArray(portfolios) ? portfolios : [];
 
   const onConnectProject = async (domainName, portfolioId) => {
     // Implement the logic to connect the domain to the selected portfolio type
@@ -950,7 +952,7 @@ function DomainCard({ domain, onRemove, onVerify, verifyStatus, dnsHints = {} })
             Verify
           </button>
           {/* Domain Portfolio */}
-          {user.portfolios?.length > 0 && (
+          {portfolioList.length > 0 && (
             <select
               className="px-2 py-1 text-sm border border-gray-300 dark:border-neutral-600 rounded bg-white dark:bg-neutral-800 dark:text-neutral-200 hover:border-gray-400 dark:hover:border-neutral-500 transition min-w-0"
               value={selectedPortfolio}
@@ -960,7 +962,7 @@ function DomainCard({ domain, onRemove, onVerify, verifyStatus, dnsHints = {} })
                 Select portfolio
               </option>
 
-              {user.portfolios.map(
+              {portfolioList.map(
                 (portfolio) =>
                   portfolio.portfolioId && (
                     <option key={portfolio._id} value={portfolio.portfolioId}>

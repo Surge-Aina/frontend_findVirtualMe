@@ -70,7 +70,6 @@ export default function BusinessAdminIntegrations() {
   const [keysCursor, setKeysCursor] = useState(null);
 
   const [endpoints, setEndpoints] = useState([]);
-  const [endpointsCursor, setEndpointsCursor] = useState(null);
   const [eventTypes, setEventTypes] = useState([]);
 
   const [deliveries, setDeliveries] = useState([]);
@@ -177,7 +176,6 @@ export default function BusinessAdminIntegrations() {
       ]);
       setEventTypes((typesRes.data?.items || []).filter((row) => row.type !== "webhook.test"));
       setEndpoints(listRes.data?.items || []);
-      setEndpointsCursor(listRes.data?.nextCursor || null);
     } catch (error) {
       handleApiError(error, "webhook_endpoints", "Could not load webhook endpoints");
     }

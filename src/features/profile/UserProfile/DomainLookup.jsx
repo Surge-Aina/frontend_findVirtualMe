@@ -55,8 +55,9 @@ const DomainLookup = () => {
     enabled: !!user?._id,
   });
 
-  const freeDomainVoucher = vouchers?.find(
-    v => v.voucherId?.type === "free_domain" && v.status === "active"
+  const voucherList = Array.isArray(vouchers) ? vouchers : [];
+  const freeDomainVoucher = voucherList.find(
+    (v) => v.voucherId?.type === "free_domain" && v.status === "active"
   );
 
   /*

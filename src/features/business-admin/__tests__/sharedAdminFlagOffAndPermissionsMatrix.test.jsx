@@ -107,7 +107,6 @@ const { sharedAdminOrdersApi } = require("@/shared/api/sharedAdminOrdersApi");
 const { sharedAdminAccountingApi } = require("@/shared/api/sharedAdminAccountingApi");
 const { sharedAdminIntegrationsApi } = require("@/shared/api/sharedAdminIntegrationsApi");
 const { sharedAdminUsersRolesApi } = require("@/shared/api/sharedAdminUsersRolesApi");
-const { accountsApi } = require("@/shared/api/accountsApi");
 
 const { isBusinessAdminBuildEnabled } = jest.requireActual("@/shared/config/businessAdmin");
 const { isSharedAdminIntegrationsModuleEnabled: realIntegrationsFlag } = jest.requireActual(

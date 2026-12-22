@@ -1,6 +1,12 @@
-import React from 'react';
-import { render, screen } from '@testing-library/react';
-import ErrorBoundary from '@/shared/components/ErrorBoundary';
+import React from "react";
+import { render, screen } from "@testing-library/react";
+import ErrorBoundary, { RouteAwareErrorBoundary } from "@/shared/components/ErrorBoundary";
+
+let mockLocation = { pathname: "/broken", search: "" };
+jest.mock("react-router-dom", () => ({
+  ...jest.requireActual("react-router-dom"),
+  useLocation: () => mockLocation,
+}));
 
 // Component that throws an error
 const ThrowError = () => {
@@ -53,5 +59,56 @@ describe('ErrorBoundary', () => {
 
     // The error message should not be visible to users
     expect(screen.queryByText('Test error')).not.toBeInTheDocument();
+  });
+
+  it("clears the error state when resetKey changes", () => {
+    const ConditionalThrow = ({ shouldThrow }) => {
+      if (shouldThrow) throw new Error("Test error");
+      return <div>Recovered content</div>;
+    };
+
+    const { rerender } = render(
+      <ErrorBoundary resetKey="route-a">
+        <ConditionalThrow shouldThrow />
+      </ErrorBoundary>
+    );
+
+    expect(screen.getByText("Something went wrong")).toBeInTheDocument();
+
+    rerender(
+      <ErrorBoundary resetKey="route-b">
+        <ConditionalThrow shouldThrow={false} />
+      </ErrorBoundary>
+    );
+
+    expect(screen.getByText("Recovered content")).toBeInTheDocument();
+    expect(screen.queryByText("Something went wrong")).not.toBeInTheDocument();
+  });
+
+  it("RouteAwareErrorBoundary resets when the route location changes", () => {
+    const ConditionalThrow = ({ shouldThrow }) => {
+      if (shouldThrow) throw new Error("Test error");
+      return <div>Safe route content</div>;
+    };
+
+    mockLocation = { pathname: "/broken", search: "" };
+
+    const { rerender } = render(
+      <RouteAwareErrorBoundary>
+        <ConditionalThrow shouldThrow />
+      </RouteAwareErrorBoundary>
+    );
+
+    expect(screen.getByText("Something went wrong")).toBeInTheDocument();
+
+    mockLocation = { pathname: "/ok", search: "?tab=domains" };
+    rerender(
+      <RouteAwareErrorBoundary>
+        <ConditionalThrow shouldThrow={false} />
+      </RouteAwareErrorBoundary>
+    );
+
+    expect(screen.getByText("Safe route content")).toBeInTheDocument();
+    expect(screen.queryByText("Something went wrong")).not.toBeInTheDocument();
   });
 });
