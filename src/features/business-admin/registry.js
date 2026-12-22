@@ -5,6 +5,7 @@
 import { isSharedAdminCustomersModuleEnabled } from "@/shared/config/sharedAdminCustomers";
 import { isSharedAdminOrdersModuleEnabled } from "@/shared/config/sharedAdminOrders";
 import { isSharedAdminAccountingModuleEnabled } from "@/shared/config/sharedAdminAccounting";
+import { isSharedAdminIntegrationsModuleEnabled } from "@/shared/config/sharedAdminIntegrations";
 
 export const BUSINESS_ADMIN_BASE_PATH = "/admin/business";
 
@@ -23,7 +24,13 @@ export const businessAdminNavItems = [
     segment: "orders",
     module: "orders",
   },
-  { id: "connected-apps", label: "Connected apps", segment: "connected-apps", placeholder: true },
+  {
+    id: "connected-apps",
+    label: "Connected apps",
+    segment: "connected-apps",
+    module: "integrations",
+    placeholderWhenModuleOff: true,
+  },
   {
     id: "accounting",
     label: "Accounting",
@@ -43,6 +50,7 @@ function isModuleNavVisible(item, env) {
   if (item.module === "customers") return isSharedAdminCustomersModuleEnabled(env);
   if (item.module === "orders") return isSharedAdminOrdersModuleEnabled(env);
   if (item.module === "accounting") return isSharedAdminAccountingModuleEnabled(env);
+  if (item.module === "integrations") return isSharedAdminIntegrationsModuleEnabled(env);
   return true;
 }
 
@@ -58,7 +66,7 @@ export function isBusinessAdminNavItemLive(item, env) {
 
 export function getVisibleBusinessAdminNavItems(env = import.meta.env, { user } = {}) {
   const superAdmin = isSuperAdminViewer(user);
-  return getBusinessAdminNavItems()
+  return getBusinessAdminNavItems(env)
     .filter((item) => {
       if (isBusinessAdminNavItemLive(item, env)) return true;
       return superAdmin;
@@ -76,7 +84,7 @@ export function getVisibleBusinessAdminNavItems(env = import.meta.env, { user } 
 /** Overview shortcuts for shared-admin modules (no Coming soon placeholders). */
 export function getBusinessAdminModuleTiles(env = import.meta.env, { user } = {}) {
   const superAdmin = isSuperAdminViewer(user);
-  return businessAdminNavItems
+  return getBusinessAdminNavItems(env)
     .filter((item) => item.module)
     .map((item) => {
       const enabled = isModuleNavVisible(item, env);
@@ -94,8 +102,25 @@ export function getBusinessAdminPlaceholderNavItems(env = import.meta.env) {
   return getVisibleBusinessAdminNavItems(env).filter((item) => item.placeholder);
 }
 
-export function getBusinessAdminNavItems() {
-  return [...businessAdminNavItems, ...extraModules];
+function resolveBusinessAdminNavItem(item, env) {
+  if (item.placeholderWhenModuleOff && item.module === "integrations") {
+    if (isSharedAdminIntegrationsModuleEnabled(env)) {
+      const { placeholderWhenModuleOff: _omit, ...live } = item;
+      return live;
+    }
+    return {
+      id: item.id,
+      label: item.label,
+      segment: item.segment,
+      placeholder: true,
+    };
+  }
+  return item;
+}
+
+export function getBusinessAdminNavItems(env = import.meta.env) {
+  const resolved = businessAdminNavItems.map((item) => resolveBusinessAdminNavItem(item, env));
+  return [...resolved, ...extraModules];
 }
 
 export function businessAdminHref(segment) {

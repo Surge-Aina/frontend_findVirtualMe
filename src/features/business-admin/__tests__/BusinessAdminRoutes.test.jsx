@@ -8,6 +8,7 @@ import { AccountContext } from "@/shared/context/AccountContext";
 
 jest.mock("@/shared/config/businessAdmin", () => ({
   isBusinessAdminShellVisible: jest.fn(),
+  isBusinessAdminBuildEnabled: jest.fn(() => false),
 }));
 
 const { isBusinessAdminShellVisible } = require("@/shared/config/businessAdmin");
