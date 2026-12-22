@@ -2,6 +2,7 @@ import {
   clampQrSize,
   resolveQrEncodeTarget,
   sanitizeHttpHref,
+  sanitizeHttpOrSameSitePath,
   validateSameSitePath,
 } from "../featureUrlUtils";
 
@@ -23,6 +24,20 @@ describe("featureUrlUtils", () => {
   it("sanitizeHttpHref prepends https only for scheme-less hosts", () => {
     expect(sanitizeHttpHref("example.test/page")).toBe("https://example.test/page");
     expect(sanitizeHttpHref("/relative-only")).toBeNull();
+  });
+
+  it("sanitizeHttpOrSameSitePath allows https and same-site paths", () => {
+    expect(sanitizeHttpOrSameSitePath("https://cdn.example.test/x.jpg")).toBe(
+      "https://cdn.example.test/x.jpg"
+    );
+    expect(sanitizeHttpOrSameSitePath("/blog/welcome")).toBe("/blog/welcome");
+  });
+
+  it("sanitizeHttpOrSameSitePath blocks javascript, data, and vbscript", () => {
+    expect(sanitizeHttpOrSameSitePath("javascript:alert(1)")).toBeNull();
+    expect(sanitizeHttpOrSameSitePath("data:text/plain,x")).toBeNull();
+    expect(sanitizeHttpOrSameSitePath("vbscript:msgbox(1)")).toBeNull();
+    expect(sanitizeHttpOrSameSitePath("/a/../b")).toBeNull();
   });
 
   it("validateSameSitePath rejects dot-segment paths", () => {

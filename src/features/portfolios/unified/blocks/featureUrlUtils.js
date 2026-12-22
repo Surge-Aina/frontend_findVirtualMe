@@ -33,6 +33,23 @@ export function validateSameSitePath(path) {
  * @param {string} href
  * @returns {string|null}
  */
+/**
+ * Allow absolute http(s) URLs or same-site root-relative paths; block dangerous schemes.
+ * @param {string} href
+ * @returns {string|null}
+ */
+export function sanitizeHttpOrSameSitePath(href) {
+  if (href === undefined || href === null) return null;
+  const raw = String(href).trim();
+  if (!raw || FORBIDDEN_QR_PREFIXES.test(raw) || raw.startsWith("//")) {
+    return null;
+  }
+  if (raw.startsWith("/")) {
+    return validateSameSitePath(raw) ? raw : null;
+  }
+  return sanitizeHttpHref(raw);
+}
+
 export function sanitizeHttpHref(href) {
   if (href === undefined || href === null) return null;
   const trimmed = String(href).trim();
