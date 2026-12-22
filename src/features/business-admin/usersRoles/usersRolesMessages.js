@@ -83,9 +83,12 @@ export function usersRolesErrorMessage(error, fallback = "Something went wrong")
 }
 
 export function formatRoleChange(fromRole, toRole) {
-  const from = fromRole ? labelForAccountRole(fromRole) : "—";
-  const to = toRole ? labelForAccountRole(toRole) : "—";
-  return `${from} → ${to}`;
+  const from = fromRole ? labelForAccountRole(fromRole) : null;
+  const to = toRole ? labelForAccountRole(toRole) : null;
+  if (from && to) return `${from} → ${to}`;
+  if (to) return to;
+  if (from) return from;
+  return "—";
 }
 
 export const E164_PHONE_PATTERN = /^\+[1-9]\d{1,14}$/;

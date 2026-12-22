@@ -3,6 +3,7 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import BusinessAdminAccounting from "../pages/BusinessAdminAccounting";
 import { sharedAdminAccountingApi } from "@/shared/api/sharedAdminAccountingApi";
+import { sharedAdminUsersRolesApi } from "@/shared/api/sharedAdminUsersRolesApi";
 import { AccountContext } from "@/shared/context/AccountContext";
 import { AuthContext } from "@/shared/context/AuthContext";
 
@@ -12,6 +13,12 @@ jest.mock("@/shared/config/accountTeams", () => ({
 
 jest.mock("@/shared/config/sharedAdminAccounting", () => ({
   isSharedAdminAccountingModuleEnabled: () => true,
+}));
+
+jest.mock("@/shared/api/sharedAdminUsersRolesApi", () => ({
+  sharedAdminUsersRolesApi: {
+    getMyPermissions: jest.fn(),
+  },
 }));
 
 jest.mock("@/shared/api/sharedAdminAccountingApi", () => ({
@@ -39,6 +46,9 @@ const authValue = {
 describe("BusinessAdminAccounting ledger currency", () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    sharedAdminUsersRolesApi.getMyPermissions.mockResolvedValue({
+      data: { permissions: ["accounting:read", "accounting:export"] },
+    });
     sharedAdminAccountingApi.getSettings.mockResolvedValue({
       data: { timezone: "UTC" },
     });
@@ -76,5 +86,20 @@ describe("BusinessAdminAccounting ledger currency", () => {
         currency: "INR",
       });
     });
+  });
+
+  it("hides export when accounting:export is not granted", async () => {
+    sharedAdminUsersRolesApi.getMyPermissions.mockResolvedValue({
+      data: { permissions: ["accounting:read"] },
+    });
+    render(
+      <AuthContext.Provider value={authValue}>
+        <AccountContext.Provider value={accountValue}>
+          <BusinessAdminAccounting />
+        </AccountContext.Provider>
+      </AuthContext.Provider>
+    );
+    await screen.findByText(/59000 INR/);
+    expect(screen.queryByRole("button", { name: /export csv/i })).not.toBeInTheDocument();
   });
 });

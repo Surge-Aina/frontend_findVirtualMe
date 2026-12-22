@@ -1,11 +1,17 @@
 import {
   formatAuditAction,
+  formatRoleChange,
   inviteDeliveryHint,
   usersRolesErrorMessage,
   validateInviteContact,
 } from "../usersRolesMessages";
 
 describe("usersRolesMessages", () => {
+  it("formats role changes without a dangling arrow", () => {
+    expect(formatRoleChange(null, "viewer")).toBe("Viewer");
+    expect(formatRoleChange("editor", "viewer")).toBe("Editor → Viewer");
+  });
+
   it("labels audit actions for display", () => {
     expect(formatAuditAction("member.role_changed")).toBe("Member role changed");
     expect(formatAuditAction("custom.event")).toBe("custom event");

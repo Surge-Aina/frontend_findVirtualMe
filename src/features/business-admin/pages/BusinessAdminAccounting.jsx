@@ -5,6 +5,7 @@ import { canReadAccounting } from "@/features/business-admin/accountAccess";
 import { isAccountTeamsEnabled } from "@/shared/config/accountTeams";
 import { isSharedAdminAccountingModuleEnabled } from "@/shared/config/sharedAdminAccounting";
 import { sharedAdminAccountingApi } from "@/shared/api/sharedAdminAccountingApi";
+import { sharedAdminUsersRolesApi } from "@/shared/api/sharedAdminUsersRolesApi";
 import {
   accountingErrorMessage,
   LEDGER_CURRENCY_OPTIONS,
@@ -42,6 +43,9 @@ export default function BusinessAdminAccounting() {
   const [closeDate, setCloseDate] = useState("");
   const [reopenReason, setReopenReason] = useState("");
   const [exporting, setExporting] = useState(false);
+  const [permissions, setPermissions] = useState([]);
+
+  const canExportLedger = permissions.includes("accounting:export");
 
   const load = useCallback(async () => {
     if (!enabled || !teamsOn || !activeAccountId || !canAccountingRead) return;
@@ -74,6 +78,27 @@ export default function BusinessAdminAccounting() {
   useEffect(() => {
     load();
   }, [load]);
+
+  useEffect(() => {
+    if (!enabled || !teamsOn || !activeAccountId || !canAccountingRead) {
+      setPermissions([]);
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await sharedAdminUsersRolesApi.getMyPermissions(activeAccountId);
+        if (!cancelled) {
+          setPermissions(Array.isArray(res.data?.permissions) ? res.data.permissions : []);
+        }
+      } catch (_err) {
+        if (!cancelled) setPermissions([]);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [activeAccountId, canAccountingRead, enabled, teamsOn]);
 
   const saveTimezone = async () => {
     if (!activeAccountId) return;
@@ -272,14 +297,16 @@ export default function BusinessAdminAccounting() {
                 ))}
               </select>
             </label>
-            <button
-              type="button"
-              className="rounded border px-3 py-1 text-sm"
-              disabled={exporting}
-              onClick={exportLedgerCsv}
-            >
-              {exporting ? "Exporting…" : "Export CSV"}
-            </button>
+            {canExportLedger ? (
+              <button
+                type="button"
+                className="rounded border px-3 py-1 text-sm"
+                disabled={exporting}
+                onClick={exportLedgerCsv}
+              >
+                {exporting ? "Exporting…" : "Export CSV"}
+              </button>
+            ) : null}
           </div>
         </div>
         {ledger.items?.length ? (

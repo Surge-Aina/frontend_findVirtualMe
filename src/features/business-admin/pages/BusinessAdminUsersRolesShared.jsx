@@ -34,10 +34,16 @@ export default function BusinessAdminUsersRolesShared() {
   const [members, setMembers] = useState([]);
   const [invites, setInvites] = useState([]);
   const [audit, setAudit] = useState([]);
+  const [membersNextCursor, setMembersNextCursor] = useState(null);
+  const [invitesNextCursor, setInvitesNextCursor] = useState(null);
+  const [auditNextCursor, setAuditNextCursor] = useState(null);
 
   const [loadingMembers, setLoadingMembers] = useState(false);
   const [loadingInvites, setLoadingInvites] = useState(false);
   const [loadingAudit, setLoadingAudit] = useState(false);
+  const [loadingMoreMembers, setLoadingMoreMembers] = useState(false);
+  const [loadingMoreInvites, setLoadingMoreInvites] = useState(false);
+  const [loadingMoreAudit, setLoadingMoreAudit] = useState(false);
 
   const [inviteChannel, setInviteChannel] = useState("email");
   const [inviteEmail, setInviteEmail] = useState("");
@@ -83,47 +89,92 @@ export default function BusinessAdminUsersRolesShared() {
     }
   }, [activeAccountId, teamsOn]);
 
-  const reloadMembers = useCallback(async () => {
-    if (!activeAccountId || !canMembersRead) return;
-    setLoadingMembers(true);
-    try {
-      const res = await sharedAdminUsersRolesApi.listMembers(activeAccountId, { limit: 100 });
-      setMembers(Array.isArray(res.data?.items) ? res.data.items : []);
-    } catch (error) {
-      logApiError(error, "users_roles_members");
-      toast.error(usersRolesErrorMessage(error, "Could not load members"));
-    } finally {
-      setLoadingMembers(false);
-    }
-  }, [activeAccountId, canMembersRead]);
+  const fetchMembersPage = useCallback(
+    async ({ cursor, append } = {}) => {
+      if (!activeAccountId || !canMembersRead) return;
+      const params = { limit: 25 };
+      if (cursor) params.cursor = cursor;
+      if (append) setLoadingMoreMembers(true);
+      else setLoadingMembers(true);
+      try {
+        const res = await sharedAdminUsersRolesApi.listMembers(activeAccountId, params);
+        const items = Array.isArray(res.data?.items) ? res.data.items : [];
+        setMembers((prev) => (append ? [...prev, ...items] : items));
+        setMembersNextCursor(res.data?.nextCursor || null);
+      } catch (error) {
+        logApiError(error, "users_roles_members");
+        toast.error(usersRolesErrorMessage(error, "Could not load members"));
+      } finally {
+        if (append) setLoadingMoreMembers(false);
+        else setLoadingMembers(false);
+      }
+    },
+    [activeAccountId, canMembersRead]
+  );
 
-  const reloadInvites = useCallback(async () => {
-    if (!activeAccountId || !canInvitesRead) return;
-    setLoadingInvites(true);
-    try {
-      const res = await sharedAdminUsersRolesApi.listInvites(activeAccountId, { limit: 100 });
-      setInvites(Array.isArray(res.data?.items) ? res.data.items : []);
-    } catch (error) {
-      logApiError(error, "users_roles_invites");
-      toast.error(usersRolesErrorMessage(error, "Could not load invites"));
-    } finally {
-      setLoadingInvites(false);
-    }
-  }, [activeAccountId, canInvitesRead]);
+  const reloadMembers = useCallback(() => fetchMembersPage(), [fetchMembersPage]);
 
-  const reloadAudit = useCallback(async () => {
-    if (!activeAccountId || !canAudit) return;
-    setLoadingAudit(true);
-    try {
-      const res = await sharedAdminUsersRolesApi.listMemberAudit(activeAccountId, { limit: 50 });
-      setAudit(Array.isArray(res.data?.items) ? res.data.items : []);
-    } catch (error) {
-      logApiError(error, "users_roles_audit");
-      toast.error(usersRolesErrorMessage(error, "Could not load history"));
-    } finally {
-      setLoadingAudit(false);
-    }
-  }, [activeAccountId, canAudit]);
+  const loadMoreMembers = useCallback(() => {
+    if (membersNextCursor) fetchMembersPage({ cursor: membersNextCursor, append: true });
+  }, [fetchMembersPage, membersNextCursor]);
+
+  const fetchInvitesPage = useCallback(
+    async ({ cursor, append } = {}) => {
+      if (!activeAccountId || !canInvitesRead) return;
+      const params = { limit: 25 };
+      if (cursor) params.cursor = cursor;
+      if (append) setLoadingMoreInvites(true);
+      else setLoadingInvites(true);
+      try {
+        const res = await sharedAdminUsersRolesApi.listInvites(activeAccountId, params);
+        const items = Array.isArray(res.data?.items) ? res.data.items : [];
+        setInvites((prev) => (append ? [...prev, ...items] : items));
+        setInvitesNextCursor(res.data?.nextCursor || null);
+      } catch (error) {
+        logApiError(error, "users_roles_invites");
+        toast.error(usersRolesErrorMessage(error, "Could not load invites"));
+      } finally {
+        if (append) setLoadingMoreInvites(false);
+        else setLoadingInvites(false);
+      }
+    },
+    [activeAccountId, canInvitesRead]
+  );
+
+  const reloadInvites = useCallback(() => fetchInvitesPage(), [fetchInvitesPage]);
+
+  const loadMoreInvites = useCallback(() => {
+    if (invitesNextCursor) fetchInvitesPage({ cursor: invitesNextCursor, append: true });
+  }, [fetchInvitesPage, invitesNextCursor]);
+
+  const fetchAuditPage = useCallback(
+    async ({ cursor, append } = {}) => {
+      if (!activeAccountId || !canAudit) return;
+      const params = { limit: 25 };
+      if (cursor) params.cursor = cursor;
+      if (append) setLoadingMoreAudit(true);
+      else setLoadingAudit(true);
+      try {
+        const res = await sharedAdminUsersRolesApi.listMemberAudit(activeAccountId, params);
+        const items = Array.isArray(res.data?.items) ? res.data.items : [];
+        setAudit((prev) => (append ? [...prev, ...items] : items));
+        setAuditNextCursor(res.data?.nextCursor || null);
+      } catch (error) {
+        logApiError(error, "users_roles_audit");
+        toast.error(usersRolesErrorMessage(error, "Could not load history"));
+      } finally {
+        if (append) setLoadingMoreAudit(false);
+        else setLoadingAudit(false);
+      }
+    },
+    [activeAccountId, canAudit]
+  );
+
+  const reloadAudit = useCallback(() => fetchAuditPage(), [fetchAuditPage]);
+
+  const loadMoreAudit = useCallback(() => {
+    if (auditNextCursor) fetchAuditPage({ cursor: auditNextCursor, append: true });
+  }, [auditNextCursor, fetchAuditPage]);
 
   useEffect(() => {
     loadPermissions();
@@ -330,6 +381,16 @@ export default function BusinessAdminUsersRolesShared() {
               ))}
             </ul>
           )}
+          {membersNextCursor ? (
+            <button
+              type="button"
+              className="mt-4 rounded-lg border border-slate-300 px-4 py-2 text-sm"
+              disabled={loadingMoreMembers}
+              onClick={loadMoreMembers}
+            >
+              {loadingMoreMembers ? "Loading…" : "Load more"}
+            </button>
+          ) : null}
         </section>
       ) : null}
 
@@ -458,6 +519,16 @@ export default function BusinessAdminUsersRolesShared() {
                 ))}
               </ul>
             )}
+            {invitesNextCursor ? (
+              <button
+                type="button"
+                className="mt-4 rounded-lg border border-slate-300 px-4 py-2 text-sm"
+                disabled={loadingMoreInvites}
+                onClick={loadMoreInvites}
+              >
+                {loadingMoreInvites ? "Loading…" : "Load more"}
+              </button>
+            ) : null}
           </section>
         </div>
       ) : null}
@@ -489,6 +560,16 @@ export default function BusinessAdminUsersRolesShared() {
               ))}
             </ul>
           )}
+          {auditNextCursor ? (
+            <button
+              type="button"
+              className="mt-4 rounded-lg border border-slate-300 px-4 py-2 text-sm"
+              disabled={loadingMoreAudit}
+              onClick={loadMoreAudit}
+            >
+              {loadingMoreAudit ? "Loading…" : "Load more"}
+            </button>
+          ) : null}
         </section>
       ) : null}
     </div>

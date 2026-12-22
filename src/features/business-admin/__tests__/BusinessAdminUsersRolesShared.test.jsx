@@ -108,4 +108,35 @@ describe("BusinessAdminUsersRolesShared", () => {
       await screen.findByDisplayValue("https://app.example.test/invite/accept?token=abc")
     ).toBeInTheDocument();
   });
+
+  it("loads more members when nextCursor is present", async () => {
+    const user = userEvent.setup();
+    sharedAdminUsersRolesApi.listMembers
+      .mockResolvedValueOnce({
+        data: {
+          items: [{ id: "m1", name: "Page One", role: "viewer", status: "active" }],
+          nextCursor: "cursor-2",
+        },
+      })
+      .mockResolvedValueOnce({
+        data: {
+          items: [{ id: "m2", name: "Page Two", role: "editor", status: "active" }],
+          nextCursor: null,
+        },
+      });
+    render(
+      <AccountContext.Provider value={accountValue}>
+        <MemoryRouter>
+          <BusinessAdminUsersRolesShared />
+        </MemoryRouter>
+      </AccountContext.Provider>
+    );
+    expect(await screen.findByText("Page One")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /load more/i }));
+    expect(await screen.findByText("Page Two")).toBeInTheDocument();
+    expect(sharedAdminUsersRolesApi.listMembers).toHaveBeenLastCalledWith("acc1", {
+      limit: 25,
+      cursor: "cursor-2",
+    });
+  });
 });
