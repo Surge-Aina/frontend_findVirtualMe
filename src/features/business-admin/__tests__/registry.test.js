@@ -42,6 +42,19 @@ describe("business admin registry", () => {
     expect(accounting?.navDisabled).toBe(true);
   });
 
+  it("shows connected apps nav when integrations flags are on", () => {
+    const envOn = {
+      VITE_BUSINESS_ADMIN_ENABLED: "true",
+      VITE_SHARED_ADMIN_INTEGRATIONS_MODULE_ENABLED: "true",
+    };
+    expect(getVisibleBusinessAdminNavItems(envOn).some((item) => item.id === "connected-apps")).toBe(
+      true
+    );
+    const connected = getBusinessAdminNavItems(envOn).find((item) => item.id === "connected-apps");
+    expect(connected?.placeholder).toBeFalsy();
+    expect(connected?.module).toBe("integrations");
+  });
+
   it("shows customers nav labeled off for super_admin when module flag is off", () => {
     const envOff = {};
     const items = getVisibleBusinessAdminNavItems(envOff, {
