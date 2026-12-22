@@ -1,7 +1,16 @@
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "react-toastify";
-import { portfolioApi } from "@/shared/api/portfolioApi";
+import {
+  isVersionDiffDisabledError,
+  portfolioApi,
+} from "@/shared/api/portfolioApi";
 import { formatDraftSourceLabel } from "./portfolioDraftEditor";
+import { isVersionDiffEnabled } from "./versionDiffFlag";
+import {
+  changeKindLabel,
+  formatDiffValue,
+  isDiffEmpty,
+} from "./versionDiffDisplay";
 
 function formatWhen(iso) {
   if (!iso) return "—";
@@ -16,11 +25,17 @@ function formatWhen(iso) {
 }
 
 export function PortfolioVersionHistoryPanel({ portfolioId, draftsEnabled, onDraftRestored }) {
+  const versionDiffOn = isVersionDiffEnabled();
   const [versions, setVersions] = useState([]);
   const [loading, setLoading] = useState(false);
   const [preview, setPreview] = useState(null);
   const [previewLoading, setPreviewLoading] = useState(false);
   const [reverting, setReverting] = useState(false);
+  const [diffVersion, setDiffVersion] = useState(null);
+  const [diffAgainst, setDiffAgainst] = useState("draft");
+  const [diffData, setDiffData] = useState(null);
+  const [diffLoading, setDiffLoading] = useState(false);
+  const [diffError, setDiffError] = useState(null);
 
   const loadVersions = useCallback(async () => {
     if (!portfolioId || !draftsEnabled) return;
@@ -40,6 +55,34 @@ export function PortfolioVersionHistoryPanel({ portfolioId, draftsEnabled, onDra
     loadVersions();
   }, [loadVersions]);
 
+  const loadDiff = useCallback(
+    async (versionNumber, against) => {
+      if (!versionDiffOn || !portfolioId || versionNumber == null) return;
+      setDiffLoading(true);
+      setDiffError(null);
+      setDiffData(null);
+      try {
+        const res = await portfolioApi.getVersionDiff(portfolioId, versionNumber, { against });
+        setDiffData(res.data?.diff || null);
+      } catch (err) {
+        if (isVersionDiffDisabledError(err)) {
+          setDiffError("Version diff is not enabled on the server.");
+        } else {
+          setDiffError(err.response?.data?.error || "Could not load version diff");
+        }
+        setDiffData(null);
+      } finally {
+        setDiffLoading(false);
+      }
+    },
+    [portfolioId, versionDiffOn]
+  );
+
+  useEffect(() => {
+    if (!versionDiffOn || diffVersion == null) return;
+    loadDiff(diffVersion, diffAgainst);
+  }, [versionDiffOn, diffVersion, diffAgainst, loadDiff]);
+
   if (!draftsEnabled) return null;
 
   const openPreview = async (versionNumber) => {
@@ -55,6 +98,18 @@ export function PortfolioVersionHistoryPanel({ portfolioId, draftsEnabled, onDra
     }
   };
 
+  const openCompare = (versionNumber) => {
+    setPreview(null);
+    setDiffVersion(versionNumber);
+    setDiffAgainst("draft");
+  };
+
+  const closeCompare = () => {
+    setDiffVersion(null);
+    setDiffData(null);
+    setDiffError(null);
+  };
+
   const handleRevert = async (versionNumber) => {
     const message =
       `Restore version ${versionNumber} into your working draft? ` +
@@ -68,6 +123,7 @@ export function PortfolioVersionHistoryPanel({ portfolioId, draftsEnabled, onDra
       await loadVersions();
       toast.success(`Version ${versionNumber} loaded into your draft`);
       setPreview(null);
+      if (versionDiffOn) closeCompare();
     } catch (err) {
       toast.error(err.response?.data?.error || "Failed to restore version");
     } finally {
@@ -76,6 +132,16 @@ export function PortfolioVersionHistoryPanel({ portfolioId, draftsEnabled, onDra
   };
 
   const previewSnapshot = preview?.snapshot;
+  const againstOptions = [
+    { value: "draft", label: "Working draft" },
+    { value: "published", label: "Published site" },
+    ...versions
+      .filter((v) => v.versionNumber !== diffVersion)
+      .map((v) => ({
+        value: String(v.versionNumber),
+        label: `Version ${v.versionNumber}`,
+      })),
+  ];
 
   return (
     <div className="bg-white dark:bg-neutral-900 rounded-xl shadow-sm border border-gray-200 dark:border-neutral-700 p-4 space-y-4">
@@ -115,6 +181,15 @@ export function PortfolioVersionHistoryPanel({ portfolioId, draftsEnabled, onDra
               >
                 Preview
               </button>
+              {versionDiffOn ? (
+                <button
+                  type="button"
+                  className="text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:underline"
+                  onClick={() => openCompare(v.versionNumber)}
+                >
+                  Compare
+                </button>
+              ) : null}
               <button
                 type="button"
                 disabled={reverting}
@@ -127,6 +202,94 @@ export function PortfolioVersionHistoryPanel({ portfolioId, draftsEnabled, onDra
           ))}
         </ul>
       )}
+
+      {versionDiffOn && (diffVersion != null || diffLoading) ? (
+        <div
+          className="rounded-lg border border-indigo-200 dark:border-indigo-900/60 bg-indigo-50/40 dark:bg-indigo-950/20 p-3 space-y-3"
+          aria-label="Version diff"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h4 className="text-sm font-semibold text-gray-900 dark:text-neutral-100">
+              {diffLoading && diffVersion == null
+                ? "Loading diff…"
+                : `Compare version ${diffVersion}`}
+            </h4>
+            <button
+              type="button"
+              className="text-xs text-gray-500 hover:text-gray-800 dark:hover:text-neutral-200"
+              onClick={closeCompare}
+            >
+              Close
+            </button>
+          </div>
+          {diffVersion != null ? (
+            <label className="flex flex-wrap items-center gap-2 text-xs text-gray-600 dark:text-neutral-300">
+              <span className="font-medium">Against</span>
+              <select
+                className="rounded border border-gray-300 dark:border-neutral-600 bg-white dark:bg-neutral-900 px-2 py-1 text-xs"
+                value={diffAgainst}
+                onChange={(e) => setDiffAgainst(e.target.value)}
+                aria-label="Compare against"
+              >
+                {againstOptions.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : null}
+          {diffLoading ? (
+            <p className="text-sm text-gray-500 dark:text-neutral-400">Loading diff…</p>
+          ) : diffError ? (
+            <p className="text-sm text-amber-800 dark:text-amber-200" role="alert">
+              {diffError}
+            </p>
+          ) : diffData && isDiffEmpty(diffData) ? (
+            <p className="text-sm text-gray-600 dark:text-neutral-300">
+              No differences from the selected comparison.
+            </p>
+          ) : diffData ? (
+            <>
+              <dl className="flex flex-wrap gap-3 text-xs" aria-label="Diff summary">
+                {["added", "removed", "moved", "changed"].map((key) => (
+                  <div
+                    key={key}
+                    className="rounded-md bg-white/80 dark:bg-neutral-900/80 border border-gray-200 dark:border-neutral-600 px-2 py-1"
+                  >
+                    <dt className="text-gray-400 capitalize">{key}</dt>
+                    <dd className="font-semibold tabular-nums text-gray-900 dark:text-neutral-100">
+                      {diffData.summary?.[key] ?? 0}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+              <ul className="space-y-3 max-h-64 overflow-y-auto text-xs" aria-label="Diff changes">
+                {(diffData.changes || []).map((change, index) => (
+                  <li
+                    key={`${change.kind}-${change.path}-${index}`}
+                    className="rounded border border-gray-200 dark:border-neutral-600 bg-white dark:bg-neutral-900 p-2 space-y-1"
+                  >
+                    <p className="font-medium text-gray-800 dark:text-neutral-100">
+                      {changeKindLabel(change.kind)}
+                      {change.sectionType ? ` · ${change.sectionType}` : ""}
+                      {change.path ? ` · ${change.path}` : ""}
+                    </p>
+                    <p className="text-gray-500 dark:text-neutral-400 whitespace-pre-wrap break-words">
+                      <span className="font-medium text-gray-600 dark:text-neutral-300">Before: </span>
+                      {formatDiffValue(change.before)}
+                    </p>
+                    <p className="text-gray-500 dark:text-neutral-400 whitespace-pre-wrap break-words">
+                      <span className="font-medium text-gray-600 dark:text-neutral-300">After: </span>
+                      {formatDiffValue(change.after)}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            </>
+          ) : null}
+        </div>
+      ) : null}
 
       {(preview || previewLoading) && (
         <div className="rounded-lg border border-gray-200 dark:border-neutral-600 bg-gray-50 dark:bg-neutral-800/80 p-3 space-y-2">

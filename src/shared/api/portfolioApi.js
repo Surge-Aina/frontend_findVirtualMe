@@ -99,6 +99,10 @@ export const portfolioApi = {
   publish: (id) => axiosAuth.post(`${BASE}/${id}/publish`),
   listVersions: (id) => axiosAuth.get(`${BASE}/${id}/versions`),
   getVersion: (id, versionNumber) => axiosAuth.get(`${BASE}/${id}/versions/${versionNumber}`),
+  getVersionDiff: (id, versionNumber, { against = "draft" } = {}) =>
+    axiosAuth.get(`${BASE}/${id}/versions/${versionNumber}/diff`, {
+      params: { against: String(against) },
+    }),
   revertVersion: (id, versionNumber) =>
     axiosAuth.post(`${BASE}/${id}/versions/${versionNumber}/revert`),
 };
@@ -109,4 +113,8 @@ export function isPortfolioDraftsDisabledError(err) {
 
 export function isFeatureComponentsDisabledError(err) {
   return err?.response?.status === 404 && err?.response?.data?.code === "FEATURE_COMPONENTS_DISABLED";
+}
+
+export function isVersionDiffDisabledError(err) {
+  return err?.response?.status === 404 && err?.response?.data?.code === "FEATURE_VERSION_DIFF_DISABLED";
 }
