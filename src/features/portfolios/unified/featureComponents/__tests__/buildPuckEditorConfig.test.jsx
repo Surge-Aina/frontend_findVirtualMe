@@ -171,6 +171,27 @@ describe("buildPuckEditorConfig", () => {
     import.meta.env.VITE_COMPONENT_CLIENT_LOGOS_ENABLED = prevLogo;
   });
 
+  it("omits CaseStudy from puck config when VITE_COMPONENT_CASE_STUDY_ENABLED is off", () => {
+    const withCaseStudy = {
+      root: serializable.root,
+      components: {
+        CaseStudy: {
+          label: "Case study",
+          fields: {},
+          defaultProps: { title: "", link: "" },
+          metadata: { blockType: "caseStudy" },
+        },
+      },
+    };
+    const prev = import.meta.env.VITE_COMPONENT_CASE_STUDY_ENABLED;
+    import.meta.env.VITE_COMPONENT_CASE_STUDY_ENABLED = "";
+    expect(buildPuckEditorConfig(withCaseStudy, "agent").components.CaseStudy).toBeUndefined();
+    import.meta.env.VITE_COMPONENT_CASE_STUDY_ENABLED = "true";
+    const enabled = buildPuckEditorConfig(withCaseStudy, "agent");
+    expect(typeof enabled.components.CaseStudy.render).toBe("function");
+    import.meta.env.VITE_COMPONENT_CASE_STUDY_ENABLED = prev;
+  });
+
   it("omits Projects from puck config when VITE_COMPONENT_PROJECTS_ENABLED is off", () => {
     const withProjects = {
       root: serializable.root,

@@ -1,6 +1,17 @@
 import { FaArrowRight } from "react-icons/fa";
+import { isComponentCaseStudyEnabled } from "../componentCaseStudyFlag";
+import { sanitizeHttpOrSameSitePath } from "./featureUrlUtils";
+
+function caseStudyLinkUrl(value) {
+  if (!isComponentCaseStudyEnabled()) {
+    return value;
+  }
+  if (!value) return null;
+  return sanitizeHttpOrSameSitePath(value);
+}
 
 export default function CaseStudyBlock({ template, ...data }) {
+  const linkHref = caseStudyLinkUrl(data.link);
   const metrics = (Array.isArray(data.metrics) ? data.metrics : []).filter((m) => String(m).trim());
   const tools = (Array.isArray(data.tools) ? data.tools : []).filter((t) => String(t).trim());
   const isAgent = template === "agent";
@@ -29,9 +40,9 @@ export default function CaseStudyBlock({ template, ...data }) {
               )}
             </div>
 
-            {data.link && (
+            {linkHref && (
               <a
-                href={data.link}
+                href={linkHref}
                 target="_blank"
                 rel="noopener noreferrer"
                 className={isDS ? "text-emerald-400 hover:text-emerald-300 text-sm font-mono inline-flex items-center gap-2" : isAgent ? "text-[color:var(--agent-accent)] hover:opacity-80 text-sm inline-flex items-center gap-2" : "text-blue-400 hover:text-blue-300 text-sm inline-flex items-center gap-2"}

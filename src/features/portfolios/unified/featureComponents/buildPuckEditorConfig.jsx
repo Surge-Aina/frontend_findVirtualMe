@@ -11,6 +11,7 @@ import { isComponentStatsEnabled } from "../componentStatsFlag";
 import { isComponentProjectsEnabled } from "../componentProjectsFlag";
 import { isComponentCertificationsEnabled } from "../componentCertificationsFlag";
 import { isComponentClientLogosEnabled } from "../componentClientLogosFlag";
+import { isComponentCaseStudyEnabled } from "../componentCaseStudyFlag";
 
 const PUCK_SOCIAL_PREVIEW_PORTFOLIO = {
   _id: "puck-social-preview",
@@ -60,6 +61,9 @@ export function buildPuckEditorConfig(serializableConfig, template) {
       continue;
     }
     if (type === "ClientLogos" && !isComponentClientLogosEnabled()) {
+      continue;
+    }
+    if (type === "CaseStudy" && !isComponentCaseStudyEnabled()) {
       continue;
     }
     const blockType = definition?.metadata?.blockType;
