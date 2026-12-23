@@ -1,6 +1,7 @@
 import {
   clampQrSize,
   resolveQrEncodeTarget,
+  sanitizeHeroCtaHref,
   sanitizeHttpHref,
   sanitizeHttpOrSameSitePath,
   validateSameSitePath,
@@ -40,9 +41,23 @@ describe("featureUrlUtils", () => {
     expect(sanitizeHttpOrSameSitePath("/a/../b")).toBeNull();
   });
 
-  it("validateSameSitePath rejects dot-segment paths", () => {
+  it("validateSameSitePath rejects dot-segment and mixed-encoding traversal", () => {
     expect(validateSameSitePath("/a/../b")).toBe(false);
+    expect(validateSameSitePath("/.%2e/private")).toBe(false);
+    expect(validateSameSitePath("/%2e./x")).toBe(false);
     expect(validateSameSitePath("/welcome")).toBe(true);
+    expect(validateSameSitePath("/my%2Efile.pdf")).toBe(true);
+    expect(validateSameSitePath("/docs/v1.2/guide?tab=1#section")).toBe(true);
+  });
+
+  it("sanitizeHeroCtaHref allows safe schemes and blocks unsafe input", () => {
+    expect(sanitizeHeroCtaHref("#contact")).toBe("#contact");
+    expect(sanitizeHeroCtaHref("mailto:hello@example.test")).toBe("mailto:hello@example.test");
+    expect(sanitizeHeroCtaHref("tel:+15550001111")).toBe("tel:+15550001111");
+    expect(sanitizeHeroCtaHref("https://cta.example.test/a")).toBe("https://cta.example.test/a");
+    expect(sanitizeHeroCtaHref("javascript:alert(1)")).toBeNull();
+    expect(sanitizeHeroCtaHref("/.%2e/x")).toBeNull();
+    expect(sanitizeHeroCtaHref("mailto:bad\n@example.test")).toBeNull();
   });
 
   it("resolveQrEncodeTarget uses site URL when target empty", () => {
