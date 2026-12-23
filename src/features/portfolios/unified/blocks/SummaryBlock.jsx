@@ -1,6 +1,16 @@
 import { FaEnvelope, FaPhone, FaMapMarkerAlt, FaFileAlt } from "react-icons/fa";
 import { usePortfolioView } from "../context/PortfolioViewContext";
+import { isSanitizeSummaryLinksEnabled } from "../sanitizeSummaryLinksFlag";
 import { isMeaningfulContactValue } from "./contactDisplay";
+import { sanitizeHttpOrSameSitePath } from "./featureUrlUtils";
+
+function summaryResumeHref(resumeUrl) {
+  if (!resumeUrl) return null;
+  if (isSanitizeSummaryLinksEnabled()) {
+    return sanitizeHttpOrSameSitePath(resumeUrl);
+  }
+  return resumeUrl;
+}
 
 function SocialRow({ socialLinks, variant = "pm" }) {
   if (!socialLinks) return null;
@@ -58,6 +68,7 @@ export default function SummaryBlock({ template, ...data }) {
   const showEmailInSummary =
     isMeaningfulContactValue(data.email) &&
     (!isMeaningfulContactValue(contactEmail) || summaryEmailNorm !== contactEmailNorm);
+  const resumeHref = summaryResumeHref(data.resumeUrl);
 
   if (isDS) {
     return (
@@ -164,9 +175,9 @@ export default function SummaryBlock({ template, ...data }) {
                     {data.location || "City, Country"}
                   </span>
                 )}
-                {data.resumeUrl && (
+                {resumeHref && (
                   <a
-                    href={data.resumeUrl}
+                    href={resumeHref}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="flex items-center gap-2 text-emerald-400/90 hover:text-emerald-300"
@@ -268,9 +279,9 @@ export default function SummaryBlock({ template, ...data }) {
                   <FaPhone /> {data.phone}
                 </a>
               )}
-              {data.resumeUrl && (
+              {resumeHref && (
                 <a
-                  href={data.resumeUrl}
+                  href={resumeHref}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="flex items-center gap-2 hover:opacity-80"
@@ -369,8 +380,13 @@ export default function SummaryBlock({ template, ...data }) {
                 <FaPhone /> {data.phone}
               </a>
             )}
-            {data.resumeUrl && (
-              <a href={data.resumeUrl} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 hover:text-blue-400">
+            {resumeHref && (
+              <a
+                href={resumeHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center gap-2 hover:text-blue-400"
+              >
                 <FaFileAlt /> Resume
               </a>
             )}
