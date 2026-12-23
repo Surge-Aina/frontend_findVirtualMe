@@ -1,6 +1,17 @@
+import { isComponentCertificationsEnabled } from "../componentCertificationsFlag";
+import { sanitizeHttpOrSameSitePath } from "./featureUrlUtils";
+
 function formatDateRange(earnedDate, expiresDate) {
   const parts = [earnedDate, expiresDate ? `Expires ${expiresDate}` : ""].filter(Boolean);
   return parts.join(" · ");
+}
+
+function certificationUrl(value) {
+  if (!isComponentCertificationsEnabled()) {
+    return value;
+  }
+  if (!value) return null;
+  return sanitizeHttpOrSameSitePath(value);
 }
 
 export default function CertificationsBlock({ template, ...data }) {
@@ -24,7 +35,9 @@ export default function CertificationsBlock({ template, ...data }) {
           </div>
 
           <div className="grid gap-4 md:grid-cols-2">
-            {(items.length ? items : [{ name: "", issuer: "", credentialId: "" }]).map((item, index) => (
+            {(items.length ? items : [{ name: "", issuer: "", credentialId: "" }]).map((item, index) => {
+              const credentialUrl = certificationUrl(item.url);
+              return (
               <div key={index} className={cardClass}>
                 <h3 className={isAgent ? "text-lg font-semibold text-[color:var(--agent-text)]" : "text-lg font-semibold text-gray-900"}>
                   {item.name || "Add a credential"}
@@ -37,9 +50,9 @@ export default function CertificationsBlock({ template, ...data }) {
                     {[item.credentialId, formatDateRange(item.earnedDate, item.expiresDate)].filter(Boolean).join(" · ")}
                   </p>
                 )}
-                {item.url && (
+                {credentialUrl && (
                   <a
-                    href={item.url}
+                    href={credentialUrl}
                     target="_blank"
                     rel="noopener noreferrer"
                     className={isAgent ? "mt-3 inline-flex text-sm font-medium text-[color:var(--agent-accent)] hover:opacity-80" : "mt-3 inline-flex text-sm font-medium text-blue-700 hover:text-blue-900"}
@@ -48,7 +61,8 @@ export default function CertificationsBlock({ template, ...data }) {
                   </a>
                 )}
               </div>
-            ))}
+            );
+            })}
           </div>
         </div>
       </div>

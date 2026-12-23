@@ -1,3 +1,6 @@
+import { isComponentClientLogosEnabled } from "../componentClientLogosFlag";
+import { sanitizeHttpOrSameSitePath } from "./featureUrlUtils";
+
 function getInitials(name = "") {
   return String(name)
     .trim()
@@ -5,6 +8,22 @@ function getInitials(name = "") {
     .slice(0, 2)
     .map((part) => part.charAt(0).toUpperCase())
     .join("");
+}
+
+function clientLogoAssetUrl(value) {
+  if (!isComponentClientLogosEnabled()) {
+    return value;
+  }
+  if (!value) return null;
+  return sanitizeHttpOrSameSitePath(value);
+}
+
+function clientLogoLinkUrl(value) {
+  if (!isComponentClientLogosEnabled()) {
+    return value;
+  }
+  if (!value) return null;
+  return sanitizeHttpOrSameSitePath(value);
 }
 
 export default function ClientLogosBlock({ template, ...data }) {
@@ -34,8 +53,15 @@ export default function ClientLogosBlock({ template, ...data }) {
 
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {(items.length ? items : [{ name: "Client", logoUrl: "", url: "" }]).map((item, index) => {
-              const content = item.logoUrl ? (
-                <img src={item.logoUrl} alt={item.name || "Client logo"} className="max-h-12 w-auto max-w-full object-contain" />
+              const logoSrc = clientLogoAssetUrl(item.logoUrl);
+              const linkHref = clientLogoLinkUrl(item.url);
+              const rejectedLogo = isComponentClientLogosEnabled() && item.logoUrl && !logoSrc;
+              const content = logoSrc ? (
+                <img src={logoSrc} alt={item.name || "Client logo"} className="max-h-12 w-auto max-w-full object-contain" />
+              ) : rejectedLogo ? (
+                <span className={isAgent ? "text-lg font-semibold text-[color:var(--agent-muted)]" : "text-lg font-semibold text-gray-700"}>
+                  {item.name || "Client"}
+                </span>
               ) : (
                 <span className={isAgent ? "text-lg font-semibold tracking-[0.2em] text-[color:var(--agent-muted)]" : "text-lg font-semibold tracking-[0.2em] text-gray-500"}>
                   {getInitials(item.name || "Client") || "CL"}
@@ -48,8 +74,8 @@ export default function ClientLogosBlock({ template, ...data }) {
                 </div>
               );
 
-              return item.url ? (
-                <a key={index} href={item.url} target="_blank" rel="noopener noreferrer" aria-label={item.name || "Client"} className="block hover:opacity-90">
+              return linkHref ? (
+                <a key={index} href={linkHref} target="_blank" rel="noopener noreferrer" aria-label={item.name || "Client"} className="block hover:opacity-90">
                   {inner}
                 </a>
               ) : (
