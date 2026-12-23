@@ -85,6 +85,7 @@ function HealthcareGallery({ facilityImages = [], beforeAfterCases = [] }) {
       {lightbox && (
         <div className="fixed inset-0 bg-black/80 z-50 flex items-center justify-center p-4" onClick={() => setLightbox(null)}>
           <BlockImage
+            layout="gallery"
             src={lightbox.url}
             alt={lightbox.caption || ""}
             className="max-h-[80vh] max-w-full object-contain rounded-lg"

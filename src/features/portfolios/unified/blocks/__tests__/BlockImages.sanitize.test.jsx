@@ -1,5 +1,5 @@
 import React from "react";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import GalleryBlock from "../GalleryBlock";
 import HeroBlock from "../HeroBlock";
 import ServicesBlock from "../ServicesBlock";
@@ -54,6 +54,31 @@ describe("block image src sanitization", () => {
       cleanup();
       const { container: second } = render(ui);
       expect(second.innerHTML).toBe(html);
+    });
+
+    it.each([
+      ["missing url", {}],
+      ["empty url", { url: "" }],
+      ["zero url", { url: 0 }],
+    ])("healthcare lightbox flag OFF renders img for %s", (_label, item) => {
+      const { container } = render(
+        <GalleryBlock template="healthcare" facilityImages={[item]} />
+      );
+      const card = container.querySelector(".cursor-pointer");
+      expect(card).toBeTruthy();
+      fireEvent.click(card);
+      const overlay = container.querySelector(".fixed.inset-0");
+      expect(overlay).toBeTruthy();
+      const lightboxImg = overlay.querySelector("img");
+      expect(lightboxImg).toBeInTheDocument();
+      if (item.url === 0) {
+        expect(lightboxImg).toHaveAttribute("src", "0");
+      } else if (item.url === "") {
+        expect(lightboxImg.getAttribute("src") ?? "").toBe("");
+      } else {
+        expect(lightboxImg.getAttribute("src")).toBeNull();
+      }
+      cleanup();
     });
 
     it("gallery flag OFF always renders img for missing or falsy url values", () => {
