@@ -1,14 +1,35 @@
 import { FaPhone } from "react-icons/fa";
 import { isMeaningfulContactValue } from "./contactDisplay";
 import { humanizeSlugLabel, pickPublicCopy } from "./generatedCopy";
+import { isSanitizeHeroLinksEnabled } from "../sanitizeHeroLinksFlag";
+import { sanitizeHeroCtaHref } from "./featureUrlUtils";
 
-/** In-page anchors, mailto, tel stay same-tab; http(s) opens new tab. */
-function heroLinkProps(href) {
-  const h = (href && String(href).trim()) || "#";
+function linkPropsForHref(h) {
   if (/^https?:\/\//i.test(h)) {
     return { href: h, target: "_blank", rel: "noopener noreferrer" };
   }
   return { href: h };
+}
+
+/** In-page anchors, mailto, tel stay same-tab; http(s) opens new tab. */
+export function heroLinkProps(href, defaultAnchor) {
+  const resolvedDefault =
+    defaultAnchor !== undefined && defaultAnchor !== null
+      ? String(defaultAnchor).trim()
+      : "";
+
+  if (isSanitizeHeroLinksEnabled()) {
+    const raw = href != null && String(href).trim() ? String(href).trim() : "";
+    const fallback = resolvedDefault || "#";
+    const safe = raw ? sanitizeHeroCtaHref(raw) : null;
+    const h = safe || fallback;
+    return linkPropsForHref(h);
+  }
+
+  const legacyInput =
+    defaultAnchor !== undefined && defaultAnchor !== null ? href || defaultAnchor : href;
+  const h = (legacyInput && String(legacyInput).trim()) || "#";
+  return linkPropsForHref(h);
 }
 
 const healthcareVariant = (data) => (
@@ -31,7 +52,7 @@ const healthcareVariant = (data) => (
       <div className="flex flex-wrap gap-4 justify-center">
         {data.primaryButtonText && (
           <a
-            {...heroLinkProps(data.primaryButtonUrl || "#contact")}
+            {...heroLinkProps(data.primaryButtonUrl, "#contact")}
             className="bg-white text-blue-700 px-8 py-3 rounded-lg font-semibold hover:scale-105 transition-transform"
           >
             {data.primaryButtonText}
@@ -39,7 +60,7 @@ const healthcareVariant = (data) => (
         )}
         {data.secondaryButtonText && (
           <a
-            {...heroLinkProps(data.secondaryButtonUrl || "#services")}
+            {...heroLinkProps(data.secondaryButtonUrl, "#services")}
             className="border-2 border-white text-white px-8 py-3 rounded-lg font-semibold hover:bg-white/10 transition-colors"
           >
             {data.secondaryButtonText}
@@ -68,7 +89,7 @@ const handymanVariant = (data) => (
         <div className="flex flex-wrap gap-4 pt-2">
           {data.ctaText && (
             <a
-              {...heroLinkProps(data.ctaUrl || "#contact")}
+              {...heroLinkProps(data.ctaUrl, "#contact")}
               className="bg-amber-500 hover:bg-amber-600 text-white px-8 py-3 rounded-lg font-semibold transition-colors"
             >
               {data.ctaText}
@@ -131,7 +152,8 @@ const agentVariant = (data) => {
   const primaryText = resolveAgentPrimaryLabel(data);
   const secondaryText = resolveAgentSecondaryLabel(data);
   const primaryHref = (data.primaryButtonUrl && String(data.primaryButtonUrl).trim()) || "#contact";
-  const secondaryHref = (data.secondaryButtonUrl && String(data.secondaryButtonUrl).trim()) || "#projects";
+  const secondaryHref =
+    (data.secondaryButtonUrl && String(data.secondaryButtonUrl).trim()) || "#projects";
   const phone = isMeaningfulContactValue(data.phoneNumber || data.phone)
     ? String(data.phoneNumber || data.phone).trim()
     : "";
@@ -179,7 +201,9 @@ const agentVariant = (data) => {
               <div className="flex flex-wrap gap-4">
                 {primaryText && (
                   <a
-                    {...heroLinkProps(primaryHref)}
+                    {...(isSanitizeHeroLinksEnabled()
+                      ? heroLinkProps(data.primaryButtonUrl, "#contact")
+                      : heroLinkProps(primaryHref))}
                     className="px-6 py-3 rounded-full font-semibold text-slate-950 transition-transform hover:-translate-y-0.5"
                     style={{ backgroundColor: "var(--agent-accent)" }}
                   >
@@ -188,7 +212,9 @@ const agentVariant = (data) => {
                 )}
                 {secondaryText && (
                   <a
-                    {...heroLinkProps(secondaryHref)}
+                    {...(isSanitizeHeroLinksEnabled()
+                      ? heroLinkProps(data.secondaryButtonUrl, "#projects")
+                      : heroLinkProps(secondaryHref))}
                     className="px-6 py-3 rounded-full font-semibold border transition-colors text-[color:var(--agent-text)]"
                     style={{ borderColor: "var(--agent-border)" }}
                   >
