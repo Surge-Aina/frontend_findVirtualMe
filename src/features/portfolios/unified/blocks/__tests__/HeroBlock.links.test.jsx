@@ -23,6 +23,44 @@ describe("HeroBlock CTA links", () => {
       });
     });
 
+    it.each(["   ", "\t", " \n "])(
+      "whitespace-only primary URL renders href=\"#\" on healthcare (main parity)",
+      (primaryButtonUrl) => {
+        render(
+          <HeroBlock
+            template="healthcare"
+            practiceName="Clinic"
+            primaryButtonText="Book"
+            primaryButtonUrl={primaryButtonUrl}
+          />
+        );
+        expect(screen.getByRole("link", { name: /book/i })).toHaveAttribute("href", "#");
+      }
+    );
+
+    it.each(["   ", "\t", " \n "])(
+      "whitespace-only cta URL renders href=\"#\" on handyman (main parity)",
+      (ctaUrl) => {
+        render(<HeroBlock template="handyman" title="H" ctaText="Go" ctaUrl={ctaUrl} />);
+        expect(screen.getByRole("link", { name: /go/i })).toHaveAttribute("href", "#");
+      }
+    );
+
+    it.each(["   ", "\t", " \n "])(
+      "whitespace-only primary URL renders href=\"#\" on default healthcare template",
+      (primaryButtonUrl) => {
+        render(
+          <HeroBlock practiceName="Clinic" primaryButtonText="Book" primaryButtonUrl={primaryButtonUrl} />
+        );
+        expect(screen.getByRole("link", { name: /book/i })).toHaveAttribute("href", "#");
+      }
+    );
+
+    it("agent whitespace-only primary uses trim-before-default (#contact)", () => {
+      render(<HeroBlock template="agent" primaryButtonUrl="   " />);
+      expect(screen.getByRole("link", { name: /get in touch/i })).toHaveAttribute("href", "#contact");
+    });
+
     it.each([
       ["healthcare", { template: "healthcare", practiceName: "Clinic", primaryButtonText: "P", primaryButtonUrl: "javascript:alert(1)", secondaryButtonText: "S", secondaryButtonUrl: "#services" }],
       ["handyman", { template: "handyman", title: "H", ctaText: "Go", ctaUrl: "data:text/plain,x" }],
@@ -93,6 +131,14 @@ describe("HeroBlock CTA links", () => {
       expect(heroLinkProps("/my%2Efile.pdf", "#contact")).toEqual({
         href: "/my%2Efile.pdf",
       });
+    });
+
+    it.each([
+      ["mailto encoded CRLF", "healthcare", { practiceName: "C", primaryButtonText: "M", primaryButtonUrl: "mailto:a%0d%0abcc:x@example.test" }, /m/i, "#contact"],
+      ["tel encoded CR", "handyman", { title: "H", ctaText: "Call", ctaUrl: "tel:%0a123" }, /call/i, "#contact"],
+    ])("%s falls back to default anchor", (_label, template, data, linkName, expectedHref) => {
+      render(<HeroBlock template={template} {...data} />);
+      expect(screen.getByRole("link", { name: linkName })).toHaveAttribute("href", expectedHref);
     });
   });
 });

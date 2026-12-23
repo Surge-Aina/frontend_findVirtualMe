@@ -58,6 +58,8 @@ describe("featureUrlUtils", () => {
     expect(sanitizeHeroCtaHref("javascript:alert(1)")).toBeNull();
     expect(sanitizeHeroCtaHref("/.%2e/x")).toBeNull();
     expect(sanitizeHeroCtaHref("mailto:bad\n@example.test")).toBeNull();
+    expect(sanitizeHeroCtaHref("mailto:a%0d%0abcc:x@example.test")).toBeNull();
+    expect(sanitizeHeroCtaHref("tel:%0a123")).toBeNull();
   });
 
   it("resolveQrEncodeTarget uses site URL when target empty", () => {

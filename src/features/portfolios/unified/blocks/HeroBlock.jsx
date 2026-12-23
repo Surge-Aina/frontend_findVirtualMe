@@ -26,7 +26,9 @@ export function heroLinkProps(href, defaultAnchor) {
     return linkPropsForHref(h);
   }
 
-  const h = (href && String(href).trim()) || resolvedDefault || "#";
+  const legacyInput =
+    defaultAnchor !== undefined && defaultAnchor !== null ? href || defaultAnchor : href;
+  const h = (legacyInput && String(legacyInput).trim()) || "#";
   return linkPropsForHref(h);
 }
 
@@ -149,6 +151,9 @@ const agentVariant = (data) => {
   const image = data.imageUrl || data.profileImage || data.logoImage || "";
   const primaryText = resolveAgentPrimaryLabel(data);
   const secondaryText = resolveAgentSecondaryLabel(data);
+  const primaryHref = (data.primaryButtonUrl && String(data.primaryButtonUrl).trim()) || "#contact";
+  const secondaryHref =
+    (data.secondaryButtonUrl && String(data.secondaryButtonUrl).trim()) || "#projects";
   const phone = isMeaningfulContactValue(data.phoneNumber || data.phone)
     ? String(data.phoneNumber || data.phone).trim()
     : "";
@@ -196,7 +201,9 @@ const agentVariant = (data) => {
               <div className="flex flex-wrap gap-4">
                 {primaryText && (
                   <a
-                    {...heroLinkProps(data.primaryButtonUrl, "#contact")}
+                    {...(isSanitizeHeroLinksEnabled()
+                      ? heroLinkProps(data.primaryButtonUrl, "#contact")
+                      : heroLinkProps(primaryHref))}
                     className="px-6 py-3 rounded-full font-semibold text-slate-950 transition-transform hover:-translate-y-0.5"
                     style={{ backgroundColor: "var(--agent-accent)" }}
                   >
@@ -205,7 +212,9 @@ const agentVariant = (data) => {
                 )}
                 {secondaryText && (
                   <a
-                    {...heroLinkProps(data.secondaryButtonUrl, "#projects")}
+                    {...(isSanitizeHeroLinksEnabled()
+                      ? heroLinkProps(data.secondaryButtonUrl, "#projects")
+                      : heroLinkProps(secondaryHref))}
                     className="px-6 py-3 rounded-full font-semibold border transition-colors text-[color:var(--agent-text)]"
                     style={{ borderColor: "var(--agent-border)" }}
                   >

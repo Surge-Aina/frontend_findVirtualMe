@@ -4,6 +4,7 @@ const PATH_SEGMENT = /^[a-zA-Z0-9_.~%-]*$/;
 const PATH_QUERY = /^[a-zA-Z0-9&=%_.~+-]*$/;
 const PATH_FRAGMENT = /^[a-zA-Z0-9_.~%-]*$/;
 const ENCODED_SLASH_OR_BACKSLASH = /%(?:2f|5c)/i;
+const ENCODED_CRLF = /%(?:0d|0a)/i;
 const ENCODED_PATH_TRAVERSAL_MARKERS = [
   /%2e%2e/i,
   /%252e%252e/i,
@@ -111,7 +112,13 @@ function sanitizeMailtoOrTel(href, protocol) {
   }
   if (parsed.protocol !== protocol) return null;
   const normalized = href.trim();
-  if (hasControlChars(normalized) || FORBIDDEN_QR_PREFIXES.test(normalized)) return null;
+  if (
+    hasControlChars(normalized) ||
+    ENCODED_CRLF.test(normalized) ||
+    FORBIDDEN_QR_PREFIXES.test(normalized)
+  ) {
+    return null;
+  }
   return normalized;
 }
 
