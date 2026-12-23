@@ -171,6 +171,46 @@ describe("buildPuckEditorConfig", () => {
     import.meta.env.VITE_COMPONENT_CLIENT_LOGOS_ENABLED = prevLogo;
   });
 
+  it("omits Process and Languages independently when their flags are off", () => {
+    const withGated = {
+      root: serializable.root,
+      components: {
+        Process: {
+          label: "Process steps",
+          fields: {},
+          defaultProps: { sectionTitle: "Workflow", steps: [] },
+          metadata: { blockType: "process" },
+        },
+        Languages: {
+          label: "Languages",
+          fields: {},
+          defaultProps: { sectionTitle: "Languages", items: [] },
+          metadata: { blockType: "languages" },
+        },
+      },
+    };
+    const prevProcess = import.meta.env.VITE_COMPONENT_PROCESS_ENABLED;
+    const prevLanguages = import.meta.env.VITE_COMPONENT_LANGUAGES_ENABLED;
+    import.meta.env.VITE_COMPONENT_PROCESS_ENABLED = "";
+    import.meta.env.VITE_COMPONENT_LANGUAGES_ENABLED = "";
+    expect(buildPuckEditorConfig(withGated, "handyman").components.Process).toBeUndefined();
+    expect(buildPuckEditorConfig(withGated, "agent").components.Languages).toBeUndefined();
+
+    import.meta.env.VITE_COMPONENT_PROCESS_ENABLED = "true";
+    const processOn = buildPuckEditorConfig(withGated, "handyman");
+    expect(typeof processOn.components.Process.render).toBe("function");
+    expect(processOn.components.Languages).toBeUndefined();
+
+    import.meta.env.VITE_COMPONENT_PROCESS_ENABLED = "";
+    import.meta.env.VITE_COMPONENT_LANGUAGES_ENABLED = "true";
+    const languagesOn = buildPuckEditorConfig(withGated, "agent");
+    expect(languagesOn.components.Process).toBeUndefined();
+    expect(typeof languagesOn.components.Languages.render).toBe("function");
+
+    import.meta.env.VITE_COMPONENT_PROCESS_ENABLED = prevProcess;
+    import.meta.env.VITE_COMPONENT_LANGUAGES_ENABLED = prevLanguages;
+  });
+
   it("omits CaseStudy from puck config when VITE_COMPONENT_CASE_STUDY_ENABLED is off", () => {
     const withCaseStudy = {
       root: serializable.root,

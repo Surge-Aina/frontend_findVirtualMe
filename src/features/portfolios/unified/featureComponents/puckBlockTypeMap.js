@@ -9,6 +9,8 @@ import { isComponentProjectsEnabled } from "../componentProjectsFlag";
 import { isComponentCertificationsEnabled } from "../componentCertificationsFlag";
 import { isComponentClientLogosEnabled } from "../componentClientLogosFlag";
 import { isComponentCaseStudyEnabled } from "../componentCaseStudyFlag";
+import { isComponentProcessEnabled } from "../componentProcessFlag";
+import { isComponentLanguagesEnabled } from "../componentLanguagesFlag";
 
 export { puckPropsToSectionData };
 
@@ -56,6 +58,12 @@ export function getFeatureSectionBlockTypes() {
   if (isComponentCaseStudyEnabled()) {
     types.push("caseStudy");
   }
+  if (isComponentProcessEnabled()) {
+    types.push("process");
+  }
+  if (isComponentLanguagesEnabled()) {
+    types.push("languages");
+  }
   return Object.freeze(types);
 }
 
@@ -80,6 +88,8 @@ export const BLOCK_TYPE_TO_PUCK_TYPE = Object.freeze({
   certifications: "Certifications",
   clientLogos: "ClientLogos",
   caseStudy: "CaseStudy",
+  process: "Process",
+  languages: "Languages",
 });
 
 export const UNIFIED_SITE_TEMPLATES = Object.freeze([
@@ -125,6 +135,12 @@ export function isFeatureSectionBlockType(blockType) {
   if (blockType === "caseStudy") {
     return isComponentCaseStudyEnabled();
   }
+  if (blockType === "process") {
+    return isComponentProcessEnabled();
+  }
+  if (blockType === "languages") {
+    return isComponentLanguagesEnabled();
+  }
   return FEATURE_SECTION_BLOCK_TYPES_CORE.includes(blockType);
 }
 
@@ -154,6 +170,12 @@ export function puckTypeForBlockType(blockType) {
     return null;
   }
   if (blockType === "caseStudy" && !isComponentCaseStudyEnabled()) {
+    return null;
+  }
+  if (blockType === "process" && !isComponentProcessEnabled()) {
+    return null;
+  }
+  if (blockType === "languages" && !isComponentLanguagesEnabled()) {
     return null;
   }
   return BLOCK_TYPE_TO_PUCK_TYPE[blockType] || null;
