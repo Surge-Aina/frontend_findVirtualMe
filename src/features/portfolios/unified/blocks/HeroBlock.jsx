@@ -5,7 +5,8 @@ import { isSanitizeHeroLinksEnabled } from "../sanitizeHeroLinksFlag";
 import { sanitizeHeroCtaHref } from "./featureUrlUtils";
 import { BlockImage } from "../BlockImage";
 import { isSanitizeBlockImagesEnabled } from "../sanitizeBlockImagesFlag";
-import { blockBackgroundImageSrc, blockImageSlot } from "../blockImageSrc";
+import { blockImageSlot } from "../blockImageSrc";
+import { heroHealthcareBackgroundStyle } from "../heroBackgroundImage";
 
 function linkPropsForHref(h) {
   if (/^https?:\/\//i.test(h)) {
@@ -36,21 +37,15 @@ export function heroLinkProps(href, defaultAnchor) {
 }
 
 const healthcareVariant = (data) => {
-  const backgroundImage = blockBackgroundImageSrc(data.backgroundImage);
+  const { active: hasBgImage, style: bgStyle } = heroHealthcareBackgroundStyle(
+    data.backgroundImage
+  );
   return (
   <section
     className="relative bg-gradient-to-br from-blue-700 to-blue-900 text-white pt-30 pb-20"
-    style={
-      backgroundImage
-        ? {
-            backgroundImage: `url(${backgroundImage})`,
-            backgroundSize: "cover",
-            backgroundPosition: "center",
-          }
-        : undefined
-    }
+    style={bgStyle}
   >
-    {backgroundImage && <div className="absolute inset-0 bg-black/40" />}
+    {hasBgImage && <div className="absolute inset-0 bg-black/40" />}
     <div className="relative max-w-7xl mx-auto px-4 text-center">
       <BlockImage src={data.logoImage} alt="" className="h-20 mx-auto mb-6 object-contain" />
       <h1 className="text-4xl md:text-6xl font-bold mb-4">{data.practiceName}</h1>

@@ -1,4 +1,5 @@
 import { SECTION_LABELS } from "./sectionNavLabels";
+import { sectionBannerBackgroundImageCss } from "./heroBackgroundImage";
 
 const TEMPLATE_BANNER_GRADIENT = {
   healthcare: { from: "#1d4ed8", to: "#1e3a8a" },
@@ -50,10 +51,12 @@ export default function SectionPageBanner({
     (pageBannerDefaults.backgroundImage && String(pageBannerDefaults.backgroundImage).trim()) ||
     "";
   const resolvedBg = resolveImageUrl(sectionBg);
+  const backgroundImageCss = sectionBannerBackgroundImageCss(resolvedBg);
 
   const bgMode = pageBanner.bannerBackground;
+  const hasBannerImage = Boolean(backgroundImageCss);
   const useImageBackground =
-    bgMode === "image" || (bgMode !== "gradient" && resolvedBg);
+    bgMode === "image" || (bgMode !== "gradient" && hasBannerImage);
 
   const gradientOverlayStyle = (() => {
     const a = "e6";
@@ -75,13 +78,13 @@ export default function SectionPageBanner({
           <div
             className="absolute inset-0 bg-cover bg-center"
             style={
-              resolvedBg
-                ? { backgroundImage: `url(${resolvedBg})` }
+              backgroundImageCss
+                ? { backgroundImage: backgroundImageCss }
                 : { background: `linear-gradient(to right, ${gradientFrom}, ${gradientTo})` }
             }
             aria-hidden
           />
-          {resolvedBg ? (
+          {backgroundImageCss ? (
             <div className="absolute inset-0 pointer-events-none" style={gradientOverlayStyle} aria-hidden />
           ) : null}
         </>
