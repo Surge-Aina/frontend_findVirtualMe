@@ -131,6 +131,46 @@ describe("buildPuckEditorConfig", () => {
     import.meta.env.VITE_COMPONENT_STATS_ENABLED = prev;
   });
 
+  it("omits Certifications and ClientLogos independently when their flags are off", () => {
+    const withGated = {
+      root: serializable.root,
+      components: {
+        Certifications: {
+          label: "Certifications",
+          fields: {},
+          defaultProps: { sectionTitle: "Certifications", items: [] },
+          metadata: { blockType: "certifications" },
+        },
+        ClientLogos: {
+          label: "Client logos",
+          fields: {},
+          defaultProps: { sectionTitle: "Trusted by", items: [] },
+          metadata: { blockType: "clientLogos" },
+        },
+      },
+    };
+    const prevCert = import.meta.env.VITE_COMPONENT_CERTIFICATIONS_ENABLED;
+    const prevLogo = import.meta.env.VITE_COMPONENT_CLIENT_LOGOS_ENABLED;
+    import.meta.env.VITE_COMPONENT_CERTIFICATIONS_ENABLED = "";
+    import.meta.env.VITE_COMPONENT_CLIENT_LOGOS_ENABLED = "";
+    expect(buildPuckEditorConfig(withGated, "agent").components.Certifications).toBeUndefined();
+    expect(buildPuckEditorConfig(withGated, "agent").components.ClientLogos).toBeUndefined();
+
+    import.meta.env.VITE_COMPONENT_CERTIFICATIONS_ENABLED = "true";
+    const certOn = buildPuckEditorConfig(withGated, "agent");
+    expect(typeof certOn.components.Certifications.render).toBe("function");
+    expect(certOn.components.ClientLogos).toBeUndefined();
+
+    import.meta.env.VITE_COMPONENT_CERTIFICATIONS_ENABLED = "";
+    import.meta.env.VITE_COMPONENT_CLIENT_LOGOS_ENABLED = "true";
+    const logoOn = buildPuckEditorConfig(withGated, "agent");
+    expect(logoOn.components.Certifications).toBeUndefined();
+    expect(typeof logoOn.components.ClientLogos.render).toBe("function");
+
+    import.meta.env.VITE_COMPONENT_CERTIFICATIONS_ENABLED = prevCert;
+    import.meta.env.VITE_COMPONENT_CLIENT_LOGOS_ENABLED = prevLogo;
+  });
+
   it("omits Projects from puck config when VITE_COMPONENT_PROJECTS_ENABLED is off", () => {
     const withProjects = {
       root: serializable.root,

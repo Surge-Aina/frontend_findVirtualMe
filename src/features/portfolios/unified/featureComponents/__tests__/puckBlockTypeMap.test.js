@@ -74,6 +74,30 @@ describe("puckBlockTypeMap", () => {
     import.meta.env.VITE_COMPONENT_BLOG_ENABLED = prev;
   });
 
+  it("treats certifications and clientLogos independently behind their flags", () => {
+    const prevCert = import.meta.env.VITE_COMPONENT_CERTIFICATIONS_ENABLED;
+    const prevLogo = import.meta.env.VITE_COMPONENT_CLIENT_LOGOS_ENABLED;
+    import.meta.env.VITE_COMPONENT_CERTIFICATIONS_ENABLED = "";
+    import.meta.env.VITE_COMPONENT_CLIENT_LOGOS_ENABLED = "";
+    expect(isFeatureSectionBlockType("certifications")).toBe(false);
+    expect(isFeatureSectionBlockType("clientLogos")).toBe(false);
+
+    import.meta.env.VITE_COMPONENT_CERTIFICATIONS_ENABLED = "true";
+    expect(isFeatureSectionBlockType("certifications")).toBe(true);
+    expect(isFeatureSectionBlockType("clientLogos")).toBe(false);
+    expect(puckTypeForBlockType("certifications")).toBe("Certifications");
+    expect(puckTypeForBlockType("clientLogos")).toBeNull();
+
+    import.meta.env.VITE_COMPONENT_CERTIFICATIONS_ENABLED = "";
+    import.meta.env.VITE_COMPONENT_CLIENT_LOGOS_ENABLED = "true";
+    expect(isFeatureSectionBlockType("certifications")).toBe(false);
+    expect(isFeatureSectionBlockType("clientLogos")).toBe(true);
+    expect(puckTypeForBlockType("clientLogos")).toBe("ClientLogos");
+
+    import.meta.env.VITE_COMPONENT_CERTIFICATIONS_ENABLED = prevCert;
+    import.meta.env.VITE_COMPONENT_CLIENT_LOGOS_ENABLED = prevLogo;
+  });
+
   it("treats projects as a feature section only when Projects flag is on", () => {
     const prev = import.meta.env.VITE_COMPONENT_PROJECTS_ENABLED;
     import.meta.env.VITE_COMPONENT_PROJECTS_ENABLED = "";
