@@ -4,6 +4,8 @@ import { AuthContext } from "@/shared/context/AuthContext";
 import { canReadAccounting } from "@/features/business-admin/accountAccess";
 import { isAccountTeamsEnabled } from "@/shared/config/accountTeams";
 import { isSharedAdminAccountingModuleEnabled } from "@/shared/config/sharedAdminAccounting";
+import { isSharedAdminAccountingV2Enabled } from "@/shared/config/sharedAdminAccountingV2";
+import PeriodTaxSummary from "../accounting/PeriodTaxSummary";
 import { sharedAdminAccountingApi } from "@/shared/api/sharedAdminAccountingApi";
 import { sharedAdminUsersRolesApi } from "@/shared/api/sharedAdminUsersRolesApi";
 import {
@@ -31,6 +33,7 @@ export default function BusinessAdminAccounting() {
   const canAccountingClose =
     user?.role === "super_admin" || activeAccount?.role === "account_admin";
   const enabled = isSharedAdminAccountingModuleEnabled();
+  const accountingV2On = isSharedAdminAccountingV2Enabled();
   const teamsOn = isAccountTeamsEnabled();
   const [settings, setSettings] = useState(null);
   const [periodLock, setPeriodLock] = useState(null);
@@ -247,6 +250,10 @@ export default function BusinessAdminAccounting() {
           <p className="text-xs text-muted-foreground">No period is closed yet.</p>
         )}
       </section>
+
+      {accountingV2On ? (
+        <PeriodTaxSummary orgId={activeAccountId} canExport={canExportLedger} />
+      ) : null}
 
       {canAccountingClose ? (
         <section className="space-y-3 rounded-lg border p-4">
