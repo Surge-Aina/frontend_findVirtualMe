@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { BlockImage } from "../BlockImage";
 
 function trimStr(s) {
   return typeof s === "string" ? s.trim() : "";
@@ -44,7 +45,7 @@ function HealthcareGallery({ facilityImages = [], beforeAfterCases = [] }) {
                   className="bg-white rounded-xl shadow-lg overflow-hidden cursor-pointer hover:shadow-xl transition-shadow"
                   onClick={() => setLightbox(img)}
                 >
-                  <img src={img.url} alt={img.caption || ""} className="w-full h-64 object-cover" />
+                  <BlockImage layout="gallery" src={img.url} alt={img.caption || ""} className="w-full h-64 object-cover" />
                   {img.caption && <p className="p-4 text-gray-700 font-medium">{img.caption}</p>}
                 </div>
               ))}
@@ -66,11 +67,11 @@ function HealthcareGallery({ facilityImages = [], beforeAfterCases = [] }) {
                   <div className="grid grid-cols-2 gap-4">
                     <div className="bg-red-50 rounded-lg overflow-hidden">
                       <p className="text-center text-sm font-medium text-red-600 py-2">Before</p>
-                      <img src={c.beforeImage} alt="Before" className="w-full h-64 object-cover" />
+                      <BlockImage layout="gallery" src={c.beforeImage} alt="Before" className="w-full h-64 object-cover" />
                     </div>
                     <div className="bg-green-50 rounded-lg overflow-hidden">
                       <p className="text-center text-sm font-medium text-green-600 py-2">After</p>
-                      <img src={c.afterImage} alt="After" className="w-full h-64 object-cover" />
+                      <BlockImage layout="gallery" src={c.afterImage} alt="After" className="w-full h-64 object-cover" />
                     </div>
                   </div>
                   {c.description && <p className="text-gray-600 mt-4">{c.description}</p>}
@@ -83,7 +84,12 @@ function HealthcareGallery({ facilityImages = [], beforeAfterCases = [] }) {
 
       {lightbox && (
         <div className="fixed inset-0 bg-black/80 z-50 flex items-center justify-center p-4" onClick={() => setLightbox(null)}>
-          <img src={lightbox.url} alt={lightbox.caption || ""} className="max-h-[80vh] max-w-full object-contain rounded-lg" />
+          <BlockImage
+            layout="gallery"
+            src={lightbox.url}
+            alt={lightbox.caption || ""}
+            className="max-h-[80vh] max-w-full object-contain rounded-lg"
+          />
         </div>
       )}
     </section>
@@ -133,16 +139,16 @@ function HandymanGallery({ sectionTitle, sectionSubtitle, allLabel = "All", item
                   <div className="grid grid-cols-2 h-56">
                     <div className="relative">
                       <span className="absolute top-2 left-2 bg-red-500 text-white text-xs px-2 py-1 rounded">Before</span>
-                      <img src={item.beforeImageUrl} alt="Before" className="w-full h-full object-cover" />
+                      <BlockImage layout="gallery" src={item.beforeImageUrl} alt="Before" className="w-full h-full object-cover" />
                     </div>
                     <div className="relative">
                       <span className="absolute top-2 left-2 bg-green-500 text-white text-xs px-2 py-1 rounded">After</span>
-                      <img src={item.afterImageUrl} alt="After" className="w-full h-full object-cover" />
+                      <BlockImage layout="gallery" src={item.afterImageUrl} alt="After" className="w-full h-full object-cover" />
                     </div>
                   </div>
                 ) : (
                   <div className="h-56 bg-gray-100">
-                    <img src={singleUrl} alt={item.title || ""} className="w-full h-full object-cover" />
+                    <BlockImage layout="gallery" src={singleUrl} alt={item.title || ""} className="w-full h-full object-cover" />
                   </div>
                 )}
                 <div className="p-4">
@@ -226,16 +232,16 @@ function AgentGallery({
                       <div className="grid grid-cols-2 h-56">
                         <div className="relative">
                           <span className="absolute top-2 left-2 text-white text-xs px-2 py-1 rounded bg-black/60">Before</span>
-                          <img src={item.beforeImageUrl} alt="Before" className="w-full h-full object-cover" />
+                          <BlockImage layout="gallery" src={item.beforeImageUrl} alt="Before" className="w-full h-full object-cover" />
                         </div>
                         <div className="relative">
                           <span className="absolute top-2 left-2 text-white text-xs px-2 py-1 rounded bg-black/60">After</span>
-                          <img src={item.afterImageUrl} alt="After" className="w-full h-full object-cover" />
+                          <BlockImage layout="gallery" src={item.afterImageUrl} alt="After" className="w-full h-full object-cover" />
                         </div>
                       </div>
                     ) : (
                       <div className="h-56 bg-black/20">
-                        <img src={singleUrl} alt={item.title || ""} className="w-full h-full object-cover" />
+                        <BlockImage layout="gallery" src={singleUrl} alt={item.title || ""} className="w-full h-full object-cover" />
                       </div>
                     )}
                     <div className="p-4">
@@ -255,7 +261,7 @@ function AgentGallery({
                 <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
                   {facilityImages.map((img, i) => (
                     <div key={i} className="agent-panel-alt rounded-[1.5rem] overflow-hidden">
-                      <img src={img.url} alt={img.caption || ""} className="w-full h-64 object-cover" />
+                      <BlockImage layout="gallery" src={img.url} alt={img.caption || ""} className="w-full h-64 object-cover" />
                       {img.caption && <p className="p-4 text-[color:var(--agent-muted)]">{img.caption}</p>}
                     </div>
                   ))}
@@ -272,8 +278,8 @@ function AgentGallery({
                         </p>
                       )}
                       <div className="grid grid-cols-2 gap-4">
-                        <img src={c.beforeImage} alt="Before" className="w-full h-64 object-cover rounded-2xl" />
-                        <img src={c.afterImage} alt="After" className="w-full h-64 object-cover rounded-2xl" />
+                        <BlockImage layout="gallery" src={c.beforeImage} alt="Before" className="w-full h-64 object-cover rounded-2xl" />
+                        <BlockImage layout="gallery" src={c.afterImage} alt="After" className="w-full h-64 object-cover rounded-2xl" />
                       </div>
                       {c.description && <p className="text-[color:var(--agent-muted)] mt-4">{c.description}</p>}
                     </div>

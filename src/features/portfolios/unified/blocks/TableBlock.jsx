@@ -1,3 +1,6 @@
+import { BlockImage } from "../BlockImage";
+import { blockImageSlot } from "../blockImageSrc";
+
 const COMMON_COLUMN_ORDER = [
   "label",
   "name",
@@ -107,7 +110,16 @@ function renderCellValue(column, row, titleClass, mutedClass) {
   }
 
   if (column.type === "image" && typeof value === "string") {
-    return <img src={value} alt={column.label} className="h-10 w-10 rounded-lg object-cover border border-white/10" />;
+    if (!blockImageSlot(value).show) {
+      return <span className={mutedClass}>—</span>;
+    }
+    return (
+      <BlockImage
+        src={value}
+        alt={column.label}
+        className="h-10 w-10 rounded-lg object-cover border border-white/10"
+      />
+    );
   }
 
   if (column.type === "link") {

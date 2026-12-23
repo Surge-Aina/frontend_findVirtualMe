@@ -127,6 +127,42 @@ function sanitizeMailtoOrTel(href, protocol) {
  * @param {string} href
  * @returns {string|null}
  */
+const SAFE_RASTER_DATA_IMAGE =
+  /^data:image\/(?:png|jpeg|jpg|gif|webp|avif|bmp|ico);base64,[a-z0-9+/]+=*$/i;
+
+/**
+ * Image src for block <img> tags: http(s), safe same-site paths, allowed raster data URLs.
+ * @returns {string} sanitized src or "" when rejected
+ */
+export function sanitizeImageSrc(href) {
+  if (href === undefined || href === null) return "";
+  const raw = String(href);
+  const trimmed = raw.trim();
+  if (!trimmed || hasControlChars(raw)) return "";
+
+  if (/^data:/i.test(trimmed)) {
+    return SAFE_RASTER_DATA_IMAGE.test(trimmed) ? trimmed : "";
+  }
+
+  if (FORBIDDEN_QR_PREFIXES.test(trimmed) || trimmed.startsWith("//")) return "";
+
+  if (trimmed.startsWith("/")) {
+    return validateSameSitePath(trimmed) ? trimmed : "";
+  }
+
+  if (/^https?:\/\//i.test(trimmed)) {
+    try {
+      const parsed = new URL(trimmed);
+      if (parsed.protocol === "http:" || parsed.protocol === "https:") return trimmed;
+    } catch {
+      return "";
+    }
+    return "";
+  }
+
+  return "";
+}
+
 export function sanitizeHeroCtaHref(href) {
   if (href === undefined || href === null) return null;
   const raw = String(href).trim();
