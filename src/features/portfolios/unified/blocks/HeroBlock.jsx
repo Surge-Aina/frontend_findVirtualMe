@@ -3,6 +3,8 @@ import { isMeaningfulContactValue } from "./contactDisplay";
 import { humanizeSlugLabel, pickPublicCopy } from "./generatedCopy";
 import { isSanitizeHeroLinksEnabled } from "../sanitizeHeroLinksFlag";
 import { sanitizeHeroCtaHref } from "./featureUrlUtils";
+import { BlockImage } from "../BlockImage";
+import { blockImageSlot } from "../blockImageSrc";
 
 function linkPropsForHref(h) {
   if (/^https?:\/\//i.test(h)) {
@@ -43,9 +45,7 @@ const healthcareVariant = (data) => (
   >
     {data.backgroundImage && <div className="absolute inset-0 bg-black/40" />}
     <div className="relative max-w-7xl mx-auto px-4 text-center">
-      {data.logoImage && (
-        <img src={data.logoImage} alt="" className="h-20 mx-auto mb-6 object-contain" />
-      )}
+      <BlockImage src={data.logoImage} alt="" className="h-20 mx-auto mb-6 object-contain" />
       <h1 className="text-4xl md:text-6xl font-bold mb-4">{data.practiceName}</h1>
       {data.tagline && <p className="text-xl md:text-2xl mb-4 text-blue-100">{data.tagline}</p>}
       {data.description && <p className="text-lg max-w-2xl mx-auto mb-8 text-blue-100">{data.description}</p>}
@@ -102,9 +102,9 @@ const handymanVariant = (data) => (
           )}
         </div>
       </div>
-      {data.imageUrl && (
+      {blockImageSlot(data.imageUrl).show && (
         <div className="flex-1 max-w-md">
-          <img src={data.imageUrl} alt="" className="w-full rounded-2xl shadow-xl object-cover" />
+          <BlockImage src={data.imageUrl} alt="" className="w-full rounded-2xl shadow-xl object-cover" />
         </div>
       )}
     </div>
@@ -114,9 +114,11 @@ const handymanVariant = (data) => (
 const projectManagerVariant = (data) => (
   <section className="bg-slate-800 text-white py-16">
     <div className="max-w-4xl mx-auto px-4 text-center space-y-4">
-      {data.profileImage && (
-        <img src={data.profileImage} alt="" className="w-32 h-32 rounded-full mx-auto object-cover border-4 border-blue-500 shadow-lg" />
-      )}
+      <BlockImage
+        src={data.profileImage}
+        alt=""
+        className="w-32 h-32 rounded-full mx-auto object-cover border-4 border-blue-500 shadow-lg"
+      />
       <h1 className="text-4xl font-bold">{data.name}</h1>
       {data.title && <p className="text-xl text-blue-300">{data.title}</p>}
       {data.bio && <p className="text-slate-300 max-w-2xl mx-auto">{data.bio}</p>}
@@ -148,7 +150,8 @@ const agentVariant = (data) => {
   const title = data.title || data.practiceName || data.name || "Your custom portfolio";
   const subtitle = pickPublicCopy(data.subtitle, data.tagline, data.summary, data.bio);
   const description = pickPublicCopy(data.description, data.about);
-  const image = data.imageUrl || data.profileImage || data.logoImage || "";
+  const imageRaw = data.imageUrl || data.profileImage || data.logoImage || "";
+  const heroImage = blockImageSlot(imageRaw);
   const primaryText = resolveAgentPrimaryLabel(data);
   const secondaryText = resolveAgentSecondaryLabel(data);
   const primaryHref = (data.primaryButtonUrl && String(data.primaryButtonUrl).trim()) || "#contact";
@@ -167,7 +170,7 @@ const agentVariant = (data) => {
         <div className="agent-panel rounded-[1.75rem] overflow-hidden">
           <div
             className={`grid gap-10 px-6 py-8 md:px-10 md:py-12 items-center ${
-              image ? "lg:grid-cols-[1.2fr_0.8fr]" : "grid-cols-1"
+              heroImage.show ? "lg:grid-cols-[1.2fr_0.8fr]" : "grid-cols-1"
             }`}
           >
             <div className="space-y-6">
@@ -232,11 +235,11 @@ const agentVariant = (data) => {
                 )}
               </div>
             </div>
-            {image && (
+            {heroImage.show && (
               <div>
                 <div className="agent-panel-alt rounded-[1.5rem] p-4 md:p-6">
-                  <img
-                    src={image}
+                  <BlockImage
+                    src={imageRaw}
                     alt=""
                     className="w-full aspect-[4/3] rounded-[1.25rem] object-cover"
                   />

@@ -2,6 +2,7 @@ import {
   clampQrSize,
   resolveQrEncodeTarget,
   sanitizeHeroCtaHref,
+  sanitizeImageSrc,
   sanitizeHttpHref,
   sanitizeHttpOrSameSitePath,
   validateSameSitePath,
@@ -48,6 +49,15 @@ describe("featureUrlUtils", () => {
     expect(validateSameSitePath("/welcome")).toBe(true);
     expect(validateSameSitePath("/my%2Efile.pdf")).toBe(true);
     expect(validateSameSitePath("/docs/v1.2/guide?tab=1#section")).toBe(true);
+  });
+
+  it("sanitizeImageSrc allows safe image sources and rejects unsafe input", () => {
+    expect(sanitizeImageSrc("https://cdn.example.test/a.png")).toBe("https://cdn.example.test/a.png");
+    expect(sanitizeImageSrc("/images/pic.png")).toBe("/images/pic.png");
+    expect(sanitizeImageSrc("data:image/png;base64,ab")).toBe("data:image/png;base64,ab");
+    expect(sanitizeImageSrc("javascript:alert(1)")).toBe("");
+    expect(sanitizeImageSrc("data:image/svg+xml,<svg/>")).toBe("");
+    expect(sanitizeImageSrc("//evil.test/x")).toBe("");
   });
 
   it("sanitizeHeroCtaHref allows safe schemes and blocks unsafe input", () => {
