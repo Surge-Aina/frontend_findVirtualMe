@@ -98,6 +98,17 @@ describe("puckBlockTypeMap", () => {
     import.meta.env.VITE_COMPONENT_CLIENT_LOGOS_ENABLED = prevLogo;
   });
 
+  it("treats caseStudy as a feature section only when CaseStudy flag is on", () => {
+    const prev = import.meta.env.VITE_COMPONENT_CASE_STUDY_ENABLED;
+    import.meta.env.VITE_COMPONENT_CASE_STUDY_ENABLED = "";
+    expect(isFeatureSectionBlockType("caseStudy")).toBe(false);
+    expect(puckTypeForBlockType("caseStudy")).toBeNull();
+    import.meta.env.VITE_COMPONENT_CASE_STUDY_ENABLED = "true";
+    expect(isFeatureSectionBlockType("caseStudy")).toBe(true);
+    expect(puckTypeForBlockType("caseStudy")).toBe("CaseStudy");
+    import.meta.env.VITE_COMPONENT_CASE_STUDY_ENABLED = prev;
+  });
+
   it("treats projects as a feature section only when Projects flag is on", () => {
     const prev = import.meta.env.VITE_COMPONENT_PROJECTS_ENABLED;
     import.meta.env.VITE_COMPONENT_PROJECTS_ENABLED = "";
