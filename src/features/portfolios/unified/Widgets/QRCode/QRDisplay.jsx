@@ -3,6 +3,7 @@ import { QRCodeCanvas } from "qrcode.react";
 import axios from "axios";
 import { toast } from "react-toastify";
 import { logApiError } from "@/shared/api/safeLog";
+import { openQrLink } from "@/shared/utils/safeWindowOpen";
 
 // Component to display a QR code based on its ID
 // backend returns { ownerId, portfolioId, title, description, url, align, alignVertical, size, active } 
@@ -42,12 +43,10 @@ export default function QRDisplay({ qrId, qrObject }) {
 
     //handle on click to open URL in new tab
     const handleClick = () => {
-        if (qrData && qrData.url) {
-            window.open(qrData.url, "_blank");
-        } else {
-            
-            toast.error("No URL found for this QR code");
+        if (qrData?.url && openQrLink(qrData.url)) {
+            return;
         }
+        toast.error("No URL found for this QR code");
     };
 
     // Loading state

@@ -18,6 +18,7 @@ import {
   stopTracking,
   logPortfolioAction,
 } from "@/shared/utils/portfolioEditLogger";
+import { openResumeLink } from "@/shared/utils/safeWindowOpen";
 
 // helper: ensure links are real URLs
 const normalizeUrl = (url) => {
@@ -493,13 +494,7 @@ const SummaryCard = ({ portfolio }) => {
         <button
           type="button"
           className="text-xs text-blue-300 hover:underline mt-2"
-          onClick={() =>
-            window.open(
-              editData.resumeUrl,
-              "_blank",
-              "noopener,noreferrer"
-            )
-          }
+          onClick={() => openResumeLink(editData.resumeUrl)}
         >
           View current resume
         </button>

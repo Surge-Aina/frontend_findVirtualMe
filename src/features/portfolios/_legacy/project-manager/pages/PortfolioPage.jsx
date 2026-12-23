@@ -14,6 +14,7 @@ import "../style.css";
 import { usePortfolio } from "@/shared/context/PortfolioContext";
 import Footer from "../components/Footer";
 import { logApiError } from "@/shared/api/safeLog";
+import { openResumeLink } from "@/shared/utils/safeWindowOpen";
 
 const PortfolioPage = ({ portfolioId, portfolioType: _portfolioType }) => {
   const {  
@@ -74,9 +75,10 @@ const PortfolioPage = ({ portfolioId, portfolioType: _portfolioType }) => {
     // Handle top nav click (including Resume)
   const handleNavSelect = (key) => {
     if (key === "resume") {
-      if (portfolio?.resumeUrl) {
-        window.open(portfolio.resumeUrl, "_blank", "noopener,noreferrer");
-      } else {
+      if (portfolio?.resumeUrl && openResumeLink(portfolio.resumeUrl)) {
+        return;
+      }
+      if (!portfolio?.resumeUrl) {
         alert("Resume not uploaded yet.");
       }
     } else {
