@@ -31,6 +31,8 @@ jest.mock("@/shared/api/sharedAdminAccountingApi", () => ({
     updateSettings: jest.fn(),
     setPeriodLock: jest.fn(),
     exportLedgerCsv: jest.fn(),
+    getPeriodSummary: jest.fn(),
+    exportAccountingCsvV2: jest.fn(),
   },
 }));
 

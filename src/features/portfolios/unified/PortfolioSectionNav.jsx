@@ -4,6 +4,16 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { SECTION_LABELS } from "./sectionNavLabels";
 import { PortfolioNavBrandMark } from "./PortfolioNavBrand";
 import { filterSectionsForPublicNav } from "./portfolioSectionVisibility";
+import { isSanitizeSummaryLinksEnabled } from "./sanitizeSummaryLinksFlag";
+import { sanitizeHttpOrSameSitePath } from "./blocks/featureUrlUtils";
+
+function sectionNavResumeHref(resumeUrl) {
+  if (!resumeUrl) return null;
+  if (isSanitizeSummaryLinksEnabled()) {
+    return sanitizeHttpOrSameSitePath(resumeUrl);
+  }
+  return resumeUrl;
+}
 
 /**
  * Sticky anchor nav for all v2 portfolio templates (replaces ProjectManager-only nav).
@@ -63,17 +73,12 @@ export default function PortfolioSectionNav({
     });
   }
 
-  const resumeUrl = summaryData?.resumeUrl;
-  if (template === "projectManager" && resumeUrl) {
-    links.push({ id: "resume", label: "Resume", href: resumeUrl, external: true });
-  }
-
-  if (template === "dataScientist" && resumeUrl) {
-    links.push({ id: "resume", label: "Resume", href: resumeUrl, external: true });
-  }
-
-  if (template === "agent" && resumeUrl) {
-    links.push({ id: "resume", label: "Resume", href: resumeUrl, external: true });
+  const resumeHref = sectionNavResumeHref(summaryData?.resumeUrl);
+  if (
+    (template === "projectManager" || template === "dataScientist" || template === "agent") &&
+    resumeHref
+  ) {
+    links.push({ id: "resume", label: "Resume", href: resumeHref, external: true });
   }
 
   if (links.length === 0) return null;
