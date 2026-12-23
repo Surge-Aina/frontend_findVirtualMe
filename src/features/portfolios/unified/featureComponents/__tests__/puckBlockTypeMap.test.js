@@ -98,6 +98,32 @@ describe("puckBlockTypeMap", () => {
     import.meta.env.VITE_COMPONENT_CLIENT_LOGOS_ENABLED = prevLogo;
   });
 
+  it("treats process and languages independently behind their flags", () => {
+    const prevProcess = import.meta.env.VITE_COMPONENT_PROCESS_ENABLED;
+    const prevLanguages = import.meta.env.VITE_COMPONENT_LANGUAGES_ENABLED;
+    import.meta.env.VITE_COMPONENT_PROCESS_ENABLED = "";
+    import.meta.env.VITE_COMPONENT_LANGUAGES_ENABLED = "";
+    expect(isFeatureSectionBlockType("process")).toBe(false);
+    expect(isFeatureSectionBlockType("languages")).toBe(false);
+    expect(puckTypeForBlockType("process")).toBeNull();
+    expect(puckTypeForBlockType("languages")).toBeNull();
+
+    import.meta.env.VITE_COMPONENT_PROCESS_ENABLED = "true";
+    expect(isFeatureSectionBlockType("process")).toBe(true);
+    expect(isFeatureSectionBlockType("languages")).toBe(false);
+    expect(puckTypeForBlockType("process")).toBe("Process");
+    expect(puckTypeForBlockType("languages")).toBeNull();
+
+    import.meta.env.VITE_COMPONENT_PROCESS_ENABLED = "";
+    import.meta.env.VITE_COMPONENT_LANGUAGES_ENABLED = "true";
+    expect(isFeatureSectionBlockType("process")).toBe(false);
+    expect(isFeatureSectionBlockType("languages")).toBe(true);
+    expect(puckTypeForBlockType("languages")).toBe("Languages");
+
+    import.meta.env.VITE_COMPONENT_PROCESS_ENABLED = prevProcess;
+    import.meta.env.VITE_COMPONENT_LANGUAGES_ENABLED = prevLanguages;
+  });
+
   it("treats caseStudy as a feature section only when CaseStudy flag is on", () => {
     const prev = import.meta.env.VITE_COMPONENT_CASE_STUDY_ENABLED;
     import.meta.env.VITE_COMPONENT_CASE_STUDY_ENABLED = "";
