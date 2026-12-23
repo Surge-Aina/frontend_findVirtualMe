@@ -1,4 +1,4 @@
-import { useCallback, useContext, useEffect, useState } from "react";
+import { useCallback, useContext, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { toast } from "react-toastify";
 import { AccountContext } from "@/shared/context/AccountContext";
@@ -12,6 +12,8 @@ import CreateOrderForm from "../orders/CreateOrderForm";
 import { canCreateOrders } from "../orders/orderPermissions";
 import { orderErrorMessage } from "../orders/ordersMessages";
 import { isSharedAdminModuleDisabledError } from "../sharedAdminModuleGuard";
+import { businessAdminTableHeaderProps, isBusinessAdminA11yEnabled } from "@/shared/config/businessAdminA11y";
+import { FilterResultAnnouncer, FilteredSearchEmptyState } from "../a11y/FilterStatus";
 
 function formatMoney(cents, currency = "USD") {
   return new Intl.NumberFormat(undefined, { style: "currency", currency }).format(
@@ -27,8 +29,11 @@ export default function BusinessAdminOrders() {
   const [permissions, setPermissions] = useState([]);
   const [moduleDisabled, setModuleDisabled] = useState(false);
   const [showCreate, setShowCreate] = useState(false);
+  const searchInputRef = useRef(null);
 
   const moduleOn = isSharedAdminOrdersModuleEnabled();
+  const a11yOn = isBusinessAdminA11yEnabled();
+  const filtersActive = search.trim().length > 0;
   const teamsOn = isAccountTeamsEnabled();
   const mayCreate = canCreateOrders(permissions);
 
@@ -103,6 +108,13 @@ export default function BusinessAdminOrders() {
     );
   }
 
+  const resetFilters = () => {
+    setSearch("");
+    queueMicrotask(() => searchInputRef.current?.focus());
+  };
+
+  const thProps = businessAdminTableHeaderProps();
+
   return (
     <section className="bg-white dark:bg-neutral-900 rounded-2xl shadow-md p-6 border border-slate-200 dark:border-neutral-700">
       <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
@@ -138,24 +150,36 @@ export default function BusinessAdminOrders() {
           Search by customer name or email
         </label>
         <input
+          ref={searchInputRef}
           type="search"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           className="w-full max-w-md rounded-lg border border-slate-300 dark:border-neutral-600 bg-white dark:bg-neutral-800 px-3 py-2 text-sm"
         />
       </form>
+      {a11yOn ? <FilterResultAnnouncer count={loading ? 0 : items.length} pluralLabel="orders" singularLabel="order" /> : null}
       {loading ? (
         <p className="text-sm text-slate-500">Loading…</p>
       ) : items.length === 0 ? (
-        <p className="text-sm text-slate-600 dark:text-neutral-400">No orders yet.</p>
+        a11yOn && filtersActive ? (
+          <FilteredSearchEmptyState onResetFilters={resetFilters} />
+        ) : (
+          <p className="text-sm text-slate-600 dark:text-neutral-400">No orders yet.</p>
+        )
       ) : (
         <div className="overflow-x-auto">
           <table className="min-w-full text-sm text-left">
             <thead>
               <tr className="border-b border-slate-200 dark:border-neutral-700 text-slate-600 dark:text-neutral-400">
-                <th className="py-2 pr-4 font-medium">Order</th>
-                <th className="py-2 pr-4 font-medium">Status</th>
-                <th className="py-2 pr-4 font-medium">Total</th>
+                <th className="py-2 pr-4 font-medium" {...thProps}>
+                  Order
+                </th>
+                <th className="py-2 pr-4 font-medium" {...thProps}>
+                  Status
+                </th>
+                <th className="py-2 pr-4 font-medium" {...thProps}>
+                  Total
+                </th>
               </tr>
             </thead>
             <tbody>

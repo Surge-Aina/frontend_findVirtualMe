@@ -26,6 +26,7 @@ import {
   canWritePartnerKeys,
   canWriteWebhooks,
 } from "../integrations/integrationsPermissions";
+import { businessAdminTableHeaderProps } from "@/shared/config/businessAdminA11y";
 
 const TABS = {
   apps: "apps",
@@ -868,6 +869,7 @@ function AppLinksPanel({ links, portfolios, canWrite, canDelete, onLink, onUnlin
 function PartnerKeysTab({ keys, nextCursor, onLoadMore, canWrite, canDelete, onCreate, onRevoke, onError }) {
   const [name, setName] = useState("");
   const [saving, setSaving] = useState(false);
+  const thProps = businessAdminTableHeaderProps();
 
   return (
     <section className="bg-white dark:bg-neutral-900 rounded-2xl shadow-md p-6 border border-slate-200 dark:border-neutral-700 space-y-4">
@@ -909,11 +911,19 @@ function PartnerKeysTab({ keys, nextCursor, onLoadMore, canWrite, canDelete, onC
       <table className="min-w-full text-sm text-left">
         <thead>
           <tr className="border-b text-slate-500">
-            <th className="py-2 pr-4">Name</th>
-            <th className="py-2 pr-4">Prefix</th>
-            <th className="py-2 pr-4">Last 4</th>
-            <th className="py-2 pr-4">Status</th>
-            <th />
+            <th className="py-2 pr-4" {...thProps}>
+              Name
+            </th>
+            <th className="py-2 pr-4" {...thProps}>
+              Prefix
+            </th>
+            <th className="py-2 pr-4" {...thProps}>
+              Last 4
+            </th>
+            <th className="py-2 pr-4" {...thProps}>
+              Status
+            </th>
+            <th {...thProps} />
           </tr>
         </thead>
         <tbody>
@@ -1112,6 +1122,8 @@ function WebhookEnabledHeader({ ep, canWrite, onUpdate }) {
 }
 
 function DeliveriesTab({ deliveries, nextCursor, onLoadMore, detail, canWrite, onSelect, onRedeliver, onError }) {
+  const thProps = businessAdminTableHeaderProps();
+
   return (
     <section className="bg-white dark:bg-neutral-900 rounded-2xl shadow-md p-6 border border-slate-200 dark:border-neutral-700 grid lg:grid-cols-2 gap-6">
       <div>
@@ -1119,10 +1131,18 @@ function DeliveriesTab({ deliveries, nextCursor, onLoadMore, detail, canWrite, o
         <table className="min-w-full text-sm text-left">
           <thead>
             <tr className="border-b text-slate-500 text-xs">
-              <th className="py-2 pr-2">Event</th>
-              <th className="py-2 pr-2">Status</th>
-              <th className="py-2 pr-2">Attempts</th>
-              <th className="py-2 pr-2">Latency</th>
+              <th className="py-2 pr-2" {...thProps}>
+                Event
+              </th>
+              <th className="py-2 pr-2" {...thProps}>
+                Status
+              </th>
+              <th className="py-2 pr-2" {...thProps}>
+                Attempts
+              </th>
+              <th className="py-2 pr-2" {...thProps}>
+                Latency
+              </th>
             </tr>
           </thead>
           <tbody>

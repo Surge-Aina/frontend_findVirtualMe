@@ -1,4 +1,4 @@
-import { useCallback, useContext, useEffect, useState } from "react";
+import { useCallback, useContext, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { toast } from "react-toastify";
 import { AccountContext } from "@/shared/context/AccountContext";
@@ -8,6 +8,8 @@ import { sharedAdminCustomersApi } from "@/shared/api/sharedAdminCustomersApi";
 import { logApiError } from "@/shared/api/safeLog";
 import { businessAdminHref } from "../registry";
 import { isSharedAdminModuleDisabledError } from "../sharedAdminModuleGuard";
+import { businessAdminTableHeaderProps, isBusinessAdminA11yEnabled } from "@/shared/config/businessAdminA11y";
+import { FilterResultAnnouncer, FilteredSearchEmptyState } from "../a11y/FilterStatus";
 
 export default function BusinessAdminCustomers() {
   const { activeAccountId } = useContext(AccountContext);
@@ -15,8 +17,11 @@ export default function BusinessAdminCustomers() {
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(false);
   const [moduleDisabledServer, setModuleDisabledServer] = useState(false);
+  const searchInputRef = useRef(null);
 
   const moduleOn = isSharedAdminCustomersModuleEnabled();
+  const a11yOn = isBusinessAdminA11yEnabled();
+  const filtersActive = search.trim().length > 0;
   const teamsOn = isAccountTeamsEnabled();
 
   const reload = useCallback(async () => {
@@ -80,6 +85,13 @@ export default function BusinessAdminCustomers() {
 
   const newHref = `${businessAdminHref("customers")}/new`;
 
+  const resetFilters = () => {
+    setSearch("");
+    queueMicrotask(() => searchInputRef.current?.focus());
+  };
+
+  const thProps = businessAdminTableHeaderProps();
+
   return (
     <section className="bg-white dark:bg-neutral-900 rounded-2xl shadow-md p-6 border border-slate-200 dark:border-neutral-700">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
@@ -107,6 +119,7 @@ export default function BusinessAdminCustomers() {
           Search
         </label>
         <input
+          ref={searchInputRef}
           type="search"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
@@ -114,19 +127,32 @@ export default function BusinessAdminCustomers() {
           className="w-full max-w-md rounded-lg border border-slate-300 dark:border-neutral-600 bg-white dark:bg-neutral-800 px-3 py-2 text-sm"
         />
       </form>
+      {a11yOn ? <FilterResultAnnouncer count={loading ? 0 : items.length} pluralLabel="customers" singularLabel="customer" /> : null}
       {loading ? (
         <p className="text-sm text-slate-500">Loading…</p>
       ) : items.length === 0 ? (
-        <p className="text-sm text-slate-600 dark:text-neutral-400">No customers yet.</p>
+        a11yOn && filtersActive ? (
+          <FilteredSearchEmptyState onResetFilters={resetFilters} />
+        ) : (
+          <p className="text-sm text-slate-600 dark:text-neutral-400">No customers yet.</p>
+        )
       ) : (
         <div className="overflow-x-auto">
           <table className="min-w-full text-sm text-left">
             <thead>
               <tr className="border-b border-slate-200 dark:border-neutral-700 text-slate-600 dark:text-neutral-400">
-                <th className="py-2 pr-4 font-medium">Name</th>
-                <th className="py-2 pr-4 font-medium">Email</th>
-                <th className="py-2 pr-4 font-medium">Company</th>
-                <th className="py-2 pr-4 font-medium">Status</th>
+                <th className="py-2 pr-4 font-medium" {...thProps}>
+                  Name
+                </th>
+                <th className="py-2 pr-4 font-medium" {...thProps}>
+                  Email
+                </th>
+                <th className="py-2 pr-4 font-medium" {...thProps}>
+                  Company
+                </th>
+                <th className="py-2 pr-4 font-medium" {...thProps}>
+                  Status
+                </th>
               </tr>
             </thead>
             <tbody>
