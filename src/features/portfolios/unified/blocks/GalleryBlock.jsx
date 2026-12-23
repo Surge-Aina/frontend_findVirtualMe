@@ -45,7 +45,7 @@ function HealthcareGallery({ facilityImages = [], beforeAfterCases = [] }) {
                   className="bg-white rounded-xl shadow-lg overflow-hidden cursor-pointer hover:shadow-xl transition-shadow"
                   onClick={() => setLightbox(img)}
                 >
-                  <BlockImage src={img.url} alt={img.caption || ""} className="w-full h-64 object-cover" />
+                  <BlockImage layout="gallery" src={img.url} alt={img.caption || ""} className="w-full h-64 object-cover" />
                   {img.caption && <p className="p-4 text-gray-700 font-medium">{img.caption}</p>}
                 </div>
               ))}
@@ -67,11 +67,11 @@ function HealthcareGallery({ facilityImages = [], beforeAfterCases = [] }) {
                   <div className="grid grid-cols-2 gap-4">
                     <div className="bg-red-50 rounded-lg overflow-hidden">
                       <p className="text-center text-sm font-medium text-red-600 py-2">Before</p>
-                      <BlockImage src={c.beforeImage} alt="Before" className="w-full h-64 object-cover" />
+                      <BlockImage layout="gallery" src={c.beforeImage} alt="Before" className="w-full h-64 object-cover" />
                     </div>
                     <div className="bg-green-50 rounded-lg overflow-hidden">
                       <p className="text-center text-sm font-medium text-green-600 py-2">After</p>
-                      <BlockImage src={c.afterImage} alt="After" className="w-full h-64 object-cover" />
+                      <BlockImage layout="gallery" src={c.afterImage} alt="After" className="w-full h-64 object-cover" />
                     </div>
                   </div>
                   {c.description && <p className="text-gray-600 mt-4">{c.description}</p>}
@@ -138,16 +138,16 @@ function HandymanGallery({ sectionTitle, sectionSubtitle, allLabel = "All", item
                   <div className="grid grid-cols-2 h-56">
                     <div className="relative">
                       <span className="absolute top-2 left-2 bg-red-500 text-white text-xs px-2 py-1 rounded">Before</span>
-                      <BlockImage src={item.beforeImageUrl} alt="Before" className="w-full h-full object-cover" />
+                      <BlockImage layout="gallery" src={item.beforeImageUrl} alt="Before" className="w-full h-full object-cover" />
                     </div>
                     <div className="relative">
                       <span className="absolute top-2 left-2 bg-green-500 text-white text-xs px-2 py-1 rounded">After</span>
-                      <BlockImage src={item.afterImageUrl} alt="After" className="w-full h-full object-cover" />
+                      <BlockImage layout="gallery" src={item.afterImageUrl} alt="After" className="w-full h-full object-cover" />
                     </div>
                   </div>
                 ) : (
                   <div className="h-56 bg-gray-100">
-                    <BlockImage src={singleUrl} alt={item.title || ""} className="w-full h-full object-cover" />
+                    <BlockImage layout="gallery" src={singleUrl} alt={item.title || ""} className="w-full h-full object-cover" />
                   </div>
                 )}
                 <div className="p-4">
@@ -231,16 +231,16 @@ function AgentGallery({
                       <div className="grid grid-cols-2 h-56">
                         <div className="relative">
                           <span className="absolute top-2 left-2 text-white text-xs px-2 py-1 rounded bg-black/60">Before</span>
-                          <BlockImage src={item.beforeImageUrl} alt="Before" className="w-full h-full object-cover" />
+                          <BlockImage layout="gallery" src={item.beforeImageUrl} alt="Before" className="w-full h-full object-cover" />
                         </div>
                         <div className="relative">
                           <span className="absolute top-2 left-2 text-white text-xs px-2 py-1 rounded bg-black/60">After</span>
-                          <BlockImage src={item.afterImageUrl} alt="After" className="w-full h-full object-cover" />
+                          <BlockImage layout="gallery" src={item.afterImageUrl} alt="After" className="w-full h-full object-cover" />
                         </div>
                       </div>
                     ) : (
                       <div className="h-56 bg-black/20">
-                        <BlockImage src={singleUrl} alt={item.title || ""} className="w-full h-full object-cover" />
+                        <BlockImage layout="gallery" src={singleUrl} alt={item.title || ""} className="w-full h-full object-cover" />
                       </div>
                     )}
                     <div className="p-4">
@@ -260,7 +260,7 @@ function AgentGallery({
                 <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
                   {facilityImages.map((img, i) => (
                     <div key={i} className="agent-panel-alt rounded-[1.5rem] overflow-hidden">
-                      <BlockImage src={img.url} alt={img.caption || ""} className="w-full h-64 object-cover" />
+                      <BlockImage layout="gallery" src={img.url} alt={img.caption || ""} className="w-full h-64 object-cover" />
                       {img.caption && <p className="p-4 text-[color:var(--agent-muted)]">{img.caption}</p>}
                     </div>
                   ))}
@@ -277,8 +277,8 @@ function AgentGallery({
                         </p>
                       )}
                       <div className="grid grid-cols-2 gap-4">
-                        <BlockImage src={c.beforeImage} alt="Before" className="w-full h-64 object-cover rounded-2xl" />
-                        <BlockImage src={c.afterImage} alt="After" className="w-full h-64 object-cover rounded-2xl" />
+                        <BlockImage layout="gallery" src={c.beforeImage} alt="Before" className="w-full h-64 object-cover rounded-2xl" />
+                        <BlockImage layout="gallery" src={c.afterImage} alt="After" className="w-full h-64 object-cover rounded-2xl" />
                       </div>
                       {c.description && <p className="text-[color:var(--agent-muted)] mt-4">{c.description}</p>}
                     </div>

@@ -1,14 +1,19 @@
 import { sanitizeImageSrc } from "./blocks/featureUrlUtils";
 import { isSanitizeBlockImagesEnabled } from "./sanitizeBlockImagesFlag";
 
-/**
- * Flag OFF: mirrors main truthiness and raw src on <img>.
- * Flag ON: show is false when sanitizeImageSrc rejects the value.
- */
+/** Flag ON: sanitized src for wrappers; flag OFF: raw value for main-style `value &&` guards. */
 export function blockImageSlot(raw) {
   if (!isSanitizeBlockImagesEnabled()) {
-    return { show: Boolean(raw), src: raw };
+    return { show: raw, src: raw };
   }
   const safe = sanitizeImageSrc(raw);
-  return { show: Boolean(safe), src: safe };
+  return { show: safe || null, src: safe };
+}
+
+export function blockBackgroundImageSrc(raw) {
+  if (!isSanitizeBlockImagesEnabled()) {
+    return raw;
+  }
+  const safe = sanitizeImageSrc(raw);
+  return safe || null;
 }

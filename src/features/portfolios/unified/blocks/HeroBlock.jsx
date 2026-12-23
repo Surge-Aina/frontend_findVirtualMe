@@ -4,7 +4,8 @@ import { humanizeSlugLabel, pickPublicCopy } from "./generatedCopy";
 import { isSanitizeHeroLinksEnabled } from "../sanitizeHeroLinksFlag";
 import { sanitizeHeroCtaHref } from "./featureUrlUtils";
 import { BlockImage } from "../BlockImage";
-import { blockImageSlot } from "../blockImageSrc";
+import { isSanitizeBlockImagesEnabled } from "../sanitizeBlockImagesFlag";
+import { blockBackgroundImageSrc, blockImageSlot } from "../blockImageSrc";
 
 function linkPropsForHref(h) {
   if (/^https?:\/\//i.test(h)) {
@@ -34,16 +35,22 @@ export function heroLinkProps(href, defaultAnchor) {
   return linkPropsForHref(h);
 }
 
-const healthcareVariant = (data) => (
+const healthcareVariant = (data) => {
+  const backgroundImage = blockBackgroundImageSrc(data.backgroundImage);
+  return (
   <section
     className="relative bg-gradient-to-br from-blue-700 to-blue-900 text-white pt-30 pb-20"
     style={
-      data.backgroundImage
-        ? { backgroundImage: `url(${data.backgroundImage})`, backgroundSize: "cover", backgroundPosition: "center" }
+      backgroundImage
+        ? {
+            backgroundImage: `url(${backgroundImage})`,
+            backgroundSize: "cover",
+            backgroundPosition: "center",
+          }
         : undefined
     }
   >
-    {data.backgroundImage && <div className="absolute inset-0 bg-black/40" />}
+    {backgroundImage && <div className="absolute inset-0 bg-black/40" />}
     <div className="relative max-w-7xl mx-auto px-4 text-center">
       <BlockImage src={data.logoImage} alt="" className="h-20 mx-auto mb-6 object-contain" />
       <h1 className="text-4xl md:text-6xl font-bold mb-4">{data.practiceName}</h1>
@@ -69,7 +76,8 @@ const healthcareVariant = (data) => (
       </div>
     </div>
   </section>
-);
+  );
+};
 
 const handymanVariant = (data) => (
   <section className="bg-gradient-to-br from-amber-50 to-white py-16 md:py-24">
@@ -102,9 +110,14 @@ const handymanVariant = (data) => (
           )}
         </div>
       </div>
-      {blockImageSlot(data.imageUrl).show && (
+      {data.imageUrl && (
         <div className="flex-1 max-w-md">
-          <BlockImage src={data.imageUrl} alt="" className="w-full rounded-2xl shadow-xl object-cover" />
+          <BlockImage
+            layout="gallery"
+            src={data.imageUrl}
+            alt=""
+            className="w-full rounded-2xl shadow-xl object-cover"
+          />
         </div>
       )}
     </div>
@@ -151,7 +164,9 @@ const agentVariant = (data) => {
   const subtitle = pickPublicCopy(data.subtitle, data.tagline, data.summary, data.bio);
   const description = pickPublicCopy(data.description, data.about);
   const imageRaw = data.imageUrl || data.profileImage || data.logoImage || "";
-  const heroImage = blockImageSlot(imageRaw);
+  const showHeroImageColumn = isSanitizeBlockImagesEnabled()
+    ? Boolean(blockImageSlot(imageRaw).show)
+    : imageRaw;
   const primaryText = resolveAgentPrimaryLabel(data);
   const secondaryText = resolveAgentSecondaryLabel(data);
   const primaryHref = (data.primaryButtonUrl && String(data.primaryButtonUrl).trim()) || "#contact";
@@ -170,7 +185,7 @@ const agentVariant = (data) => {
         <div className="agent-panel rounded-[1.75rem] overflow-hidden">
           <div
             className={`grid gap-10 px-6 py-8 md:px-10 md:py-12 items-center ${
-              heroImage.show ? "lg:grid-cols-[1.2fr_0.8fr]" : "grid-cols-1"
+              showHeroImageColumn ? "lg:grid-cols-[1.2fr_0.8fr]" : "grid-cols-1"
             }`}
           >
             <div className="space-y-6">
@@ -235,10 +250,11 @@ const agentVariant = (data) => {
                 )}
               </div>
             </div>
-            {heroImage.show && (
+            {showHeroImageColumn && (
               <div>
                 <div className="agent-panel-alt rounded-[1.5rem] p-4 md:p-6">
                   <BlockImage
+                    layout="gallery"
                     src={imageRaw}
                     alt=""
                     className="w-full aspect-[4/3] rounded-[1.25rem] object-cover"

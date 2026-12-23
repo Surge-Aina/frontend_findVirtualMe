@@ -1,5 +1,6 @@
 import { FaCheck } from "react-icons/fa";
 import { isGenericServicesIntro, pickPublicCopy } from "./generatedCopy";
+import { isSanitizeBlockImagesEnabled } from "../sanitizeBlockImagesFlag";
 import { BlockImage } from "../BlockImage";
 import { blockImageSlot } from "../blockImageSrc";
 
@@ -11,7 +12,19 @@ function HealthcareServices({ items = [] }) {
         <div className="grid gap-8 md:grid-cols-2 lg:grid-cols-3">
           {items.map((service, i) => (
             <div key={service.id || i} className="bg-white rounded-xl shadow-lg hover:shadow-xl hover:-translate-y-2 transition-all p-8">
-              {blockImageSlot(service.image).show ? (
+              {isSanitizeBlockImagesEnabled() ? (
+                blockImageSlot(service.image).show ? (
+                  <BlockImage
+                    src={service.image}
+                    alt={service.title}
+                    className="w-full h-48 object-cover rounded-lg mb-4"
+                  />
+                ) : service.icon ? (
+                  <div className="bg-blue-50 rounded-full w-20 h-20 flex items-center justify-center mb-4">
+                    <span className="text-blue-600 text-3xl">{service.icon}</span>
+                  </div>
+                ) : null
+              ) : service.image ? (
                 <BlockImage
                   src={service.image}
                   alt={service.title}
@@ -110,16 +123,26 @@ function AgentServices({ editorPreview: _editorPreview, ...data }) {
               );
               return (
                 <article key={service.id || i} className="agent-panel-alt rounded-[1.5rem] p-6">
-                  {(service.icon || blockImageSlot(service.image).show) &&
-                    (blockImageSlot(service.image).show ? (
-                      <BlockImage
-                        src={service.image}
-                        alt={service.title || ""}
-                        className="w-full h-40 object-cover rounded-2xl mb-4"
-                      />
-                    ) : (
-                      <div className="text-4xl mb-4">{service.icon}</div>
-                    ))}
+                  {isSanitizeBlockImagesEnabled()
+                    ? (blockImageSlot(service.image).show ? (
+                        <BlockImage
+                          src={service.image}
+                          alt={service.title || ""}
+                          className="w-full h-40 object-cover rounded-2xl mb-4"
+                        />
+                      ) : service.icon ? (
+                        <div className="text-4xl mb-4">{service.icon}</div>
+                      ) : null)
+                    : (service.icon || service.image) &&
+                      (service.image ? (
+                        <BlockImage
+                          src={service.image}
+                          alt={service.title || ""}
+                          className="w-full h-40 object-cover rounded-2xl mb-4"
+                        />
+                      ) : (
+                        <div className="text-4xl mb-4">{service.icon}</div>
+                      ))}
                   <h3 className="text-xl font-bold text-[color:var(--agent-text)] mb-2">
                     {service.title || `Service ${i + 1}`}
                   </h3>
