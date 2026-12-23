@@ -1,3 +1,4 @@
+import { navBrandBackgroundStyle } from "./heroBackgroundImage";
 import {
   FaBriefcase,
   FaBriefcaseMedical,
@@ -193,14 +194,11 @@ export function PortfolioNavBrandMark({ navBrand, template }) {
 
   const raw = (nb.initialsText || "").trim().slice(0, 2);
   const display = raw || "?";
-  const useImage = nb.initialsFill === "image" && nb.initialsBgImageUrl;
-  const style = useImage
-    ? {
-        backgroundImage: `url(${nb.initialsBgImageUrl})`,
-        backgroundSize: "cover",
-        backgroundPosition: "center",
-      }
-    : { backgroundColor: nb.initialsBgColor || "#2563eb" };
+  const colorFallback = nb.initialsBgColor || "#2563eb";
+  const { useImage, style } =
+    nb.initialsFill === "image" && nb.initialsBgImageUrl
+      ? navBrandBackgroundStyle(nb.initialsBgImageUrl, colorFallback)
+      : { useImage: false, style: { backgroundColor: colorFallback } };
 
   return (
     <span
