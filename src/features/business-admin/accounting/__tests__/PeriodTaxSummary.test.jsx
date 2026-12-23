@@ -83,11 +83,66 @@ describe("PeriodTaxSummary", () => {
     });
   });
 
-  it("shows truncation notice after export when header was true", async () => {
+  it("renders comparison deltas from previousPeriod.currencies (backend contract)", async () => {
     const user = userEvent.setup();
+    const comparePayload = {
+      ...periodPayload,
+      currencies: [
+        {
+          currency: "USD",
+          grossSales: 11800,
+          cancellations: 0,
+          refunds: 0,
+          netRevenue: 11800,
+          taxCollected: 1800,
+          received: 0,
+          transactionCount: 1,
+          fees: 0,
+          payouts: 0,
+        },
+      ],
+      previousPeriod: {
+        from: "2026-05-25",
+        to: "2026-05-31",
+        currencies: [
+          {
+            currency: "USD",
+            grossSales: 5000,
+            cancellations: 0,
+            refunds: 0,
+            netRevenue: 5000,
+            taxCollected: 0,
+            received: 0,
+            transactionCount: 1,
+            fees: 0,
+            payouts: 0,
+            delta: {
+              grossSales: { current: 11800, previous: 5000, amountDelta: 6800, percentDelta: 36 },
+              netRevenue: { current: 11800, previous: 5000, amountDelta: 6800, percentDelta: 36 },
+            },
+          },
+        ],
+      },
+    };
+    sharedAdminAccountingApi.getPeriodSummary
+      .mockResolvedValueOnce({ data: periodPayload })
+      .mockResolvedValue({ data: comparePayload });
+
+    render(<PeriodTaxSummary orgId="acc1" canExport={false} />);
+    await screen.findByText(/59000/);
+    await user.click(screen.getByRole("checkbox", { name: /compare previous period/i }));
+    expect(await screen.findByText(/Δ net revenue 6800/)).toBeInTheDocument();
+    expect(screen.getByText(/11800/)).toBeInTheDocument();
+  });
+
+  it("shows truncation notice after export when header was true", async () => {
+    jest.useFakeTimers();
+    const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
     const clickSpy = jest
       .spyOn(HTMLAnchorElement.prototype, "click")
       .mockImplementation(() => {});
+    const appendSpy = jest.spyOn(document.body, "appendChild");
+    const removeSpy = jest.spyOn(HTMLElement.prototype, "remove");
 
     sharedAdminAccountingApi.exportAccountingCsvV2.mockResolvedValue({
       blob: new Blob(["x"]),
@@ -99,6 +154,13 @@ describe("PeriodTaxSummary", () => {
     await screen.findByText(/59000/);
     await user.click(screen.getByRole("button", { name: /export period csv/i }));
     expect(await screen.findByRole("status")).toHaveTextContent(/truncated/i);
+    expect(appendSpy).toHaveBeenCalled();
+    expect(removeSpy).toHaveBeenCalled();
+    jest.advanceTimersByTime(1000);
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:mock");
     clickSpy.mockRestore();
+    appendSpy.mockRestore();
+    removeSpy.mockRestore();
+    jest.useRealTimers();
   });
 });

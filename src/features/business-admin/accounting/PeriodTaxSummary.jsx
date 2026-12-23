@@ -16,6 +16,13 @@ function isV2UnavailableError(err) {
   return status === 404 || status === 503;
 }
 
+function previousPeriodDeltaForCurrency(summary, currency) {
+  const rows = summary?.previousPeriod?.currencies;
+  if (!Array.isArray(rows)) return null;
+  const match = rows.find((row) => row.currency === currency);
+  return match?.delta ?? null;
+}
+
 export default function PeriodTaxSummary({ orgId, canExport }) {
   const [from, setFrom] = useState(defaultFromDate);
   const [to, setTo] = useState(defaultToDate);
@@ -67,8 +74,10 @@ export default function PeriodTaxSummary({ orgId, canExport }) {
       const link = document.createElement("a");
       link.href = url;
       link.download = filename;
+      document.body.appendChild(link);
       link.click();
-      URL.revokeObjectURL(url);
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
       setExportTruncated(truncated);
     } catch (err) {
       if (isV2UnavailableError(err)) {
@@ -150,20 +159,23 @@ export default function PeriodTaxSummary({ orgId, canExport }) {
       ) : null}
       {summary?.currencies?.length ? (
         <ul className="space-y-3 text-sm">
-          {summary.currencies.map((row) => (
-            <li key={row.currency} className="rounded border p-3 font-mono">
-              <p className="font-sans font-medium mb-1">{row.currency}</p>
-              <p>
-                Gross {row.grossSales} · Net {row.netRevenue} · Tax {row.taxCollected} · Received{" "}
-                {row.received} · Txn {row.transactionCount}
-              </p>
-              {row.delta ? (
-                <p className="text-muted-foreground font-sans text-xs mt-1">
-                  Δ net revenue {row.delta.netRevenue?.amountDelta ?? "—"}
+          {summary.currencies.map((row) => {
+            const delta = previousPeriodDeltaForCurrency(summary, row.currency);
+            return (
+              <li key={row.currency} className="rounded border p-3 font-mono">
+                <p className="font-sans font-medium mb-1">{row.currency}</p>
+                <p>
+                  Gross {row.grossSales} · Net {row.netRevenue} · Tax {row.taxCollected} · Received{" "}
+                  {row.received} · Txn {row.transactionCount}
                 </p>
-              ) : null}
-            </li>
-          ))}
+                {delta ? (
+                  <p className="text-muted-foreground font-sans text-xs mt-1">
+                    Δ net revenue {delta.netRevenue?.amountDelta ?? "—"}
+                  </p>
+                ) : null}
+              </li>
+            );
+          })}
         </ul>
       ) : summary && !loading ? (
         <p className="text-sm text-muted-foreground">No activity in this period.</p>
