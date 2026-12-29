@@ -44,8 +44,9 @@ describe("auth return continuity", () => {
       </MemoryRouter>
     );
 
-  const renderSignUp = (entry = "/signup") =>
-    render(
+  const renderSignUp = (entry = "/signup") => {
+    window.history.replaceState({}, "", entry);
+    return render(
       <MemoryRouter initialEntries={[entry]}>
         <MaintenanceProvider>
           <AuthContext.Provider value={{ contextLogin: jest.fn() }}>
@@ -54,6 +55,7 @@ describe("auth return continuity", () => {
         </MaintenanceProvider>
       </MemoryRouter>
     );
+  };
 
   beforeEach(() => {
     mockNavigate.mockReset();
