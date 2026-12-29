@@ -3,6 +3,8 @@ import {
   draftContentEquals,
   draftMetaFromDetail,
   mergeDraftMutationPortfolio,
+  portfolioServerSavedBaseline,
+  reconcilePortfolioAfterServerSave,
 } from "../portfolioDraftEditor";
 
 const published = {
@@ -77,6 +79,71 @@ describe("draftMetaFromDetail", () => {
       hasDraft: true,
     });
     expect(meta.hasUnpublishedDraft).toBe(true);
+  });
+});
+
+describe("reconcilePortfolioAfterServerSave", () => {
+  it("reapplies in-flight title edits on top of the server snapshot", () => {
+    const submitted = { ...published, title: "Submitted title" };
+    const latest = { ...submitted, title: "Typed after submit" };
+    const server = { ...published, title: "Saved on server", draftMode: true };
+  const reconciled = reconcilePortfolioAfterServerSave({ latest, submitted, server });
+    expect(reconciled.title).toBe("Typed after submit");
+    expect(portfolioServerSavedBaseline(submitted, server).title).toBe("Saved on server");
+  });
+
+  it("matches sections by id when reapplying in-flight section edits", () => {
+    const submitted = {
+      ...published,
+      sections: [
+        {
+          _id: "s1",
+          type: "hero",
+          order: 0,
+          visible: true,
+          data: { title: "Submitted hero" },
+        },
+      ],
+    };
+    const latest = {
+      ...submitted,
+      sections: [
+        {
+          _id: "s1",
+          type: "hero",
+          order: 0,
+          visible: true,
+          data: { title: "Later hero" },
+        },
+      ],
+    };
+    const server = {
+      ...published,
+      draftMode: true,
+      sections: [
+        {
+          _id: "s1",
+          type: "hero",
+          order: 0,
+          visible: true,
+          data: { title: "Server hero" },
+        },
+      ],
+    };
+    const reconciled = reconcilePortfolioAfterServerSave({ latest, submitted, server });
+    expect(reconciled.sections[0].data.title).toBe("Later hero");
+    expect(portfolioServerSavedBaseline(submitted, server).sections[0].data.title).toBe(
+      "Server hero"
+    );
+  });
+
+  it("reports pending edits after publish when reconciled copy diverges", () => {
+    const submitted = { ...published, title: "Published request" };
+    const latest = { ...submitted, title: "Still editing" };
+    const server = { ...published, title: "Published live", draftMode: false };
+    const reconciled = reconcilePortfolioAfterServerSave({ latest, submitted, server });
+    const baseline = portfolioServerSavedBaseline(submitted, server);
+    expect(draftContentEquals(reconciled, baseline)).toBe(false);
   });
 });
 
