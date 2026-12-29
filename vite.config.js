@@ -22,6 +22,9 @@ export default defineConfig({
     "import.meta.env.FEATURE_MCP_CONNECT_ONBOARDING_ENABLED": JSON.stringify(
       process.env.FEATURE_MCP_CONNECT_ONBOARDING_ENABLED ?? ""
     ),
+    "import.meta.env.FEATURE_DOMAIN_MANAGEMENT_RECOVERY_ENABLED": JSON.stringify(
+      process.env.FEATURE_DOMAIN_MANAGEMENT_RECOVERY_ENABLED ?? ""
+    ),
   },
   resolve: {
     alias: {

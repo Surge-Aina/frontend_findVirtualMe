@@ -31,13 +31,19 @@ import {
   validateByodHostname,
 } from "@/features/profile/domains/byodAttach";
 import DomainLookup from "./DomainLookup";
-import { DomainVerifyStatus, interpretDomainVerifyResult } from "@/features/profile/domains/customDomainUi";
+import {
+  DomainStoredStatusBadge,
+  DomainVerifyStatus,
+  interpretDomainVerifyResult,
+} from "@/features/profile/domains/customDomainUi";
+import { isDomainManagementRecoveryEnabled } from "@/shared/config/domainManagementRecovery";
 import {
   CustomDomainDnsGuidance,
   domainNeedsDnsGuidance,
   guidanceForDomain,
   hasDnsSetupPanelContent,
   listShowsVercelStaticBlock,
+  normalizeDomainHintKey,
   persistDomainDnsHint,
   readDomainDnsHints,
   VercelDnsConfigurationInstructions,
@@ -649,11 +655,35 @@ function ToggleSwitch({ enabled, onChange }) {
   );
 }
 
+function DomainsLoadErrorPanel({ onRetry }) {
+  return (
+    <div
+      role="alert"
+      className="text-center py-12 border border-red-200 dark:border-red-900/50 rounded-lg dark:bg-red-950/20 px-4"
+    >
+      <p className="text-gray-800 dark:text-neutral-200 mb-4">We could not load your domains. Try again.</p>
+      <button
+        type="button"
+        onClick={onRetry}
+        className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition"
+      >
+        Retry loading domains
+      </button>
+    </div>
+  );
+}
+
 function DomainManagementPanel({ apiUrl, user }) {
   const attachUiOn = isByodAttachUiEnabled();
+  const recoveryOn = isDomainManagementRecoveryEnabled();
   const [searchParams] = useSearchParams();
   const [domains, setDomains] = useState([]);
   const [loadingDomains, setLoadingDomains] = useState(false);
+  const [domainsLoadError, setDomainsLoadError] = useState(false);
+  const [domainsLoadSucceeded, setDomainsLoadSucceeded] = useState(false);
+  const domainsLoadRequestRef = useRef(0);
+  const verifyInFlightRef = useRef(new Set());
+  const [verifyingDomainIds, setVerifyingDomainIds] = useState({});
   const [newDomain, setNewDomain] = useState("");
   const [addingDomain, setAddingDomain] = useState(false);
   const [domainSetup, setDomainSetup] = useState(null);
@@ -675,22 +705,30 @@ function DomainManagementPanel({ apiUrl, user }) {
     : legacyPortfolios;
 
   const loadDomains = async () => {
+    const requestId = recoveryOn ? ++domainsLoadRequestRef.current : 0;
     setLoadingDomains(true);
+    if (recoveryOn) {
+      setDomainsLoadError(false);
+    }
     try {
       const [routerRes, myDomainsRes] = await Promise.all([
         axiosAuth.get(`/api/domains/router`),
         axiosAuth.get(`${apiUrl}/api/domains/myDomains`).catch(() => null),
       ]);
+      if (recoveryOn && requestId !== domainsLoadRequestRef.current) {
+        return;
+      }
       const domainsData = routerRes.data;
       const hints = readDomainDnsHints();
       setDomainDnsHints(hints);
 
       const userDomains = myDomainsRes?.data?.domains;
-      const metaByName = {};
+      const metaByExactName = {};
+      const metaByNormalizedKey = {};
       if (Array.isArray(userDomains)) {
         for (const entry of userDomains) {
           if (!entry?.domain) continue;
-          metaByName[entry.domain] = {
+          const meta = {
             status: entry.status,
             provider: entry.provider ?? entry.hostingProvider,
             dnsConfigured: entry.dnsConfigured,
@@ -698,13 +736,26 @@ function DomainManagementPanel({ apiUrl, user }) {
             instructions: entry.instructions,
             apexGuidance: entry.apexGuidance,
           };
+          metaByExactName[entry.domain] = meta;
+          if (recoveryOn) {
+            metaByNormalizedKey[normalizeDomainHintKey(entry.domain)] = meta;
+          }
         }
       }
 
+      const metaForName = (name) => {
+        if (!name) return {};
+        if (metaByExactName[name]) return metaByExactName[name];
+        if (recoveryOn) {
+          return metaByNormalizedKey[normalizeDomainHintKey(name)] || {};
+        }
+        return {};
+      };
+
       const merged = (Array.isArray(domainsData) ? domainsData : []).map((row) => {
         const name = row.domain;
-        const meta = metaByName[name] || {};
-        const hint = hints[name];
+        const meta = metaForName(name);
+        const hint = recoveryOn ? hints[normalizeDomainHintKey(name)] ?? hints[name] : hints[name];
         return {
           ...row,
           status: meta.status ?? row.status,
@@ -715,14 +766,27 @@ function DomainManagementPanel({ apiUrl, user }) {
         };
       });
       setDomains(merged);
+      if (recoveryOn) {
+        setDomainsLoadSucceeded(true);
+        setDomainsLoadError(false);
+      }
     } catch (error) {
+      if (recoveryOn && requestId !== domainsLoadRequestRef.current) {
+        return;
+      }
       logApiError(error, "Failed to load domains");
       if (error.response?.status !== 404) {
         toast.error("Failed to load domains");
       }
-      setDomains([]);
+      if (recoveryOn) {
+        setDomainsLoadError(true);
+      } else {
+        setDomains([]);
+      }
     } finally {
-      setLoadingDomains(false);
+      if (!recoveryOn || requestId === domainsLoadRequestRef.current) {
+        setLoadingDomains(false);
+      }
     }
   };
 
@@ -877,13 +941,26 @@ function DomainManagementPanel({ apiUrl, user }) {
   };
 
   const handleVerifyDomain = async (domainId) => {
-    try {
-      const domain = domains.find((d) => d._id === domainId);
-      if (!domain) {
-        toast.error("Domain not found");
-        return;
-      }
+  const domain = domains.find((d) => d._id === domainId);
+  if (!domain) {
+    toast.error("Domain not found");
+    return;
+  }
 
+  if (recoveryOn) {
+    if (verifyInFlightRef.current.has(domainId)) {
+      return;
+    }
+    verifyInFlightRef.current.add(domainId);
+    setVerifyingDomainIds((prev) => ({ ...prev, [domainId]: true }));
+    setDomainVerifyById((prev) => {
+      const next = { ...prev };
+      delete next[domainId];
+      return next;
+    });
+  }
+
+  try {
       const response = await axiosAuth.post(`${apiUrl}/api/domains/verify/${domain.domain}`);
       const interpreted = interpretDomainVerifyResult(response.status, response.data);
 
@@ -895,6 +972,13 @@ function DomainManagementPanel({ apiUrl, user }) {
       }
 
       if (interpreted.toast === "success") {
+        if (recoveryOn) {
+          setDomainVerifyById((prev) => {
+            const next = { ...prev };
+            delete next[domainId];
+            return next;
+          });
+        }
         await loadDomains();
         toast.success("Domain verification completed!");
       } else if (interpreted.toast === "info") {
@@ -920,7 +1004,16 @@ function DomainManagementPanel({ apiUrl, user }) {
       }
 
       toast.error(data?.message || "Failed to verify domain");
+    } finally {
+    if (recoveryOn) {
+      verifyInFlightRef.current.delete(domainId);
+      setVerifyingDomainIds((prev) => {
+        const next = { ...prev };
+        delete next[domainId];
+        return next;
+      });
     }
+  }
   };
 
   const handleAttachPortfolioSelect = (nextPortfolioId) => {
@@ -999,27 +1092,38 @@ function DomainManagementPanel({ apiUrl, user }) {
             <div className="text-center py-12">
               <div className="text-gray-500 dark:text-neutral-400">Loading domains...</div>
             </div>
-          ) : !Array.isArray(domains) || domains.length === 0 ? (
-            <div className="text-center py-12 border border-gray-200 dark:border-neutral-600 rounded-lg dark:bg-neutral-800/30">
-              <PanelsTopLeft className="w-12 h-12 text-gray-400 dark:text-neutral-500 mx-auto mb-4" />
-              <h4 className="text-lg font-medium text-gray-900 dark:text-neutral-100 mb-2">No domains added yet</h4>
-              <p className="text-gray-600 dark:text-neutral-400">Add your first custom domain to get started.</p>
-            </div>
           ) : (
-            <div className="space-y-3">
-              {domains.map((domain) => (
-                <DomainCard
-                  key={domain._id || domain.id || Math.random()}
-                  domain={domain}
-                  portfolios={portfolioOptions}
-                  onRemove={handleRemoveDomain}
-                  onVerify={handleVerifyDomain}
-                  verifyStatus={domainVerifyById[domain._id]}
-                  dnsHints={domainDnsHints}
-                  attachUiOn={attachUiOn}
-                />
-              ))}
-            </div>
+            <>
+              {recoveryOn && domainsLoadError ? (
+                <DomainsLoadErrorPanel onRetry={loadDomains} />
+              ) : null}
+              {!Array.isArray(domains) || domains.length === 0 ? (
+                recoveryOn && (domainsLoadError || !domainsLoadSucceeded) ? null : (
+                  <div className="text-center py-12 border border-gray-200 dark:border-neutral-600 rounded-lg dark:bg-neutral-800/30">
+                    <PanelsTopLeft className="w-12 h-12 text-gray-400 dark:text-neutral-500 mx-auto mb-4" />
+                    <h4 className="text-lg font-medium text-gray-900 dark:text-neutral-100 mb-2">No domains added yet</h4>
+                    <p className="text-gray-600 dark:text-neutral-400">Add your first custom domain to get started.</p>
+                  </div>
+                )
+              ) : (
+                <div className="space-y-3">
+                  {domains.map((domain) => (
+                    <DomainCard
+                      key={domain._id || domain.id || Math.random()}
+                      domain={domain}
+                      portfolios={portfolioOptions}
+                      onRemove={handleRemoveDomain}
+                      onVerify={handleVerifyDomain}
+                      verifyStatus={domainVerifyById[domain._id]}
+                      dnsHints={domainDnsHints}
+                      attachUiOn={attachUiOn}
+                      recoveryOn={recoveryOn}
+                      isVerifying={Boolean(verifyingDomainIds[domain._id])}
+                    />
+                  ))}
+                </div>
+              )}
+            </>
           )}
         </div>
 
@@ -1163,6 +1267,8 @@ function DomainCard({
   dnsHints = {},
   portfolios = [],
   attachUiOn = false,
+  recoveryOn = false,
+  isVerifying = false,
 }) {
   const setup = guidanceForDomain(domain, dnsHints);
   const showGuidance = domainNeedsDnsGuidance(domain, dnsHints);
@@ -1236,7 +1342,13 @@ function DomainCard({
             <p>Added: {new Date(domain.createdAt).toLocaleDateString()}</p>
             {domain.lastVerified && <p>Last verified: {new Date(domain.lastVerified).toLocaleDateString()}</p>}
             {domain.connectedProject && <p>Connected to: {domain.connectedProject}</p>}
-            {verifyStatus ? (
+            {recoveryOn && verifyStatus?.status ? (
+              <DomainVerifyStatus status={verifyStatus.status} reason={verifyStatus.reason} />
+            ) : recoveryOn && domain.status ? (
+              <p className="mt-2" data-testid="domain-card-status">
+                <DomainStoredStatusBadge status={domain.status} />
+              </p>
+            ) : verifyStatus ? (
               <DomainVerifyStatus status={verifyStatus.status} reason={verifyStatus.reason} />
             ) : null}
           </div>
@@ -1245,10 +1357,23 @@ function DomainCard({
           <button
             type="button"
             onClick={() => onVerify(domain._id)}
-            aria-label={attachUiOn ? `Verify ${domain.domain}` : undefined}
-            className="px-3 py-1 text-sm border border-blue-300 dark:border-blue-700 text-blue-600 dark:text-blue-400 rounded hover:bg-blue-50 dark:hover:bg-blue-950/40 transition"
+            disabled={recoveryOn ? isVerifying : undefined}
+            aria-label={
+              recoveryOn
+                ? isVerifying
+                  ? `Verifying ${domain.domain}`
+                  : `Verify ${domain.domain}`
+                : attachUiOn
+                  ? `Verify ${domain.domain}`
+                  : undefined
+            }
+            className={
+              recoveryOn
+                ? "px-3 py-1 text-sm border border-blue-300 dark:border-blue-700 text-blue-600 dark:text-blue-400 rounded hover:bg-blue-50 dark:hover:bg-blue-950/40 transition disabled:opacity-60 disabled:cursor-not-allowed"
+                : "px-3 py-1 text-sm border border-blue-300 dark:border-blue-700 text-blue-600 dark:text-blue-400 rounded hover:bg-blue-50 dark:hover:bg-blue-950/40 transition"
+            }
           >
-            Verify
+            {recoveryOn && isVerifying ? "Verifying..." : "Verify"}
           </button>
           {attachUiOn && portfolioList.length === 0 ? (
             <Link
