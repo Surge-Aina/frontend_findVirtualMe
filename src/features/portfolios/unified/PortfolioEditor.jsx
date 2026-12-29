@@ -334,6 +334,7 @@ export default function PortfolioEditor({ portfolioData: prefetched }) {
   const [postPublishSlug, setPostPublishSlug] = useState(null);
   const [publishedBaseline, setPublishedBaseline] = useState(null);
   const publishInFlightRef = useRef(false);
+  const slugSaveInFlightRef = useRef(false);
   const [publishSlugWarning, setPublishSlugWarning] = useState("");
   const [slugFieldError, setSlugFieldError] = useState("");
   const [editorDiscardEpoch, setEditorDiscardEpoch] = useState(0);
@@ -794,6 +795,8 @@ export default function PortfolioEditor({ portfolioData: prefetched }) {
 
   const saveSlugIfNeeded = useCallback(async () => {
     if (!publishFlowOn || !portfolio?._id) return portfolio;
+    if (slugSaveInFlightRef.current) return portfolio;
+
     const normalized = normalizePortfolioSlugInput(portfolio.slug);
     const baseline = normalizePortfolioSlugInput(originalPortfolio?.slug);
     if (normalized === baseline) return portfolio;
@@ -804,25 +807,32 @@ export default function PortfolioEditor({ portfolioData: prefetched }) {
       throw new Error(slugCheck.message);
     }
 
+    const slugAtRequest = slugCheck.normalized;
+    slugSaveInFlightRef.current = true;
     try {
-      const response = await portfolioApi.update(portfolio._id, { slug: slugCheck.normalized });
+      const response = await portfolioApi.update(portfolio._id, { slug: slugAtRequest });
       const nextPortfolio = response.data?.portfolio;
       if (nextPortfolio) {
-        applyPortfolioFromServer(nextPortfolio, {
-          currentPortfolio: portfolio,
-          publishedRef: publishedBaseline,
+        const savedSlug = nextPortfolio.slug ?? slugAtRequest;
+        setPortfolio((prev) => {
+          if (!prev) return prev;
+          if (normalizePortfolioSlugInput(prev.slug) !== slugAtRequest) return prev;
+          return { ...prev, slug: savedSlug };
         });
+        setOriginalPortfolio((prev) => (prev ? { ...prev, slug: savedSlug } : prev));
         setSlugFieldError("");
-        return nextPortfolio;
+        return { ...portfolio, slug: savedSlug };
       }
     } catch (err) {
       if (err.response?.status === 409) {
         setSlugFieldError("That public address is already in use.");
       }
       throw err;
+    } finally {
+      slugSaveInFlightRef.current = false;
     }
     return portfolio;
-  }, [applyPortfolioFromServer, originalPortfolio?.slug, portfolio, publishFlowOn, publishedBaseline]);
+  }, [originalPortfolio?.slug, portfolio, publishFlowOn]);
 
   const saveCurrentChangesIfNeeded = useCallback(async () => {
     if (!portfolio || !isDirty) return portfolio;
@@ -846,7 +856,8 @@ export default function PortfolioEditor({ portfolioData: prefetched }) {
       }
       await persistPortfolio(portfolio);
     } catch (err) {
-      if (err.response?.status !== 409) {
+      const isDuplicateSlug = err.response?.status === 409;
+      if (!publishFlowOn || !isDuplicateSlug) {
         toast.error(err.response?.data?.error || "Failed to save");
       }
     } finally {
@@ -975,13 +986,20 @@ export default function PortfolioEditor({ portfolioData: prefetched }) {
   const handlePublish = () => {
     if (!portfolio?._id || !draftsEnabled || publishing) return;
     if (publishFlowOn) {
-      const slugCheck = validatePortfolioSlug(normalizePortfolioSlugInput(portfolio.slug));
-      if (!slugCheck.valid) {
-        setSlugFieldError(slugCheck.message);
-        return;
+      const normalized = normalizePortfolioSlugInput(portfolio.slug);
+      if (!normalized) {
+        setPublishSlugWarning("Enter a public address for your site.");
+        setSlugFieldError("");
+      } else {
+        const slugCheck = validatePortfolioSlug(portfolio.slug);
+        if (!slugCheck.valid) {
+          setSlugFieldError(slugCheck.message);
+          setPublishSlugWarning("");
+          return;
+        }
+        setSlugFieldError("");
+        setPublishSlugWarning("");
       }
-      setSlugFieldError("");
-      setPublishSlugWarning("");
     } else {
       setPublishSlugWarning("");
     }

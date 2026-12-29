@@ -190,7 +190,7 @@ describe("editor publish flow flag", () => {
     });
   });
 
-  it("flag on: shows never-published copy and blocks publish without a valid slug", async () => {
+  it("flag on: shows never-published copy and warns when slug is missing but opens publish dialog", async () => {
     isEditorPublishFlowEnabled.mockReturnValue(true);
     const user = userEvent.setup();
     renderEditor();
@@ -202,7 +202,20 @@ describe("editor publish flow flag", () => {
 
     await openPublishTab(user);
     await user.click(screen.getByRole("button", { name: /publish draft to live site/i }));
-    expect(await screen.findByRole("alert")).toHaveTextContent(/public address/i);
+    const dialog = await screen.findByRole("dialog", { name: /publish draft/i });
+    expect(within(dialog).getByRole("status")).toHaveTextContent(/public address/i);
+    expect(portfolioApi.publish).not.toHaveBeenCalled();
+  });
+
+  it("flag on: blocks publish for an invalid slug format", async () => {
+    isEditorPublishFlowEnabled.mockReturnValue(true);
+    const user = userEvent.setup();
+    renderEditor();
+    await screen.findByDisplayValue("Example Site");
+    await openPublishTab(user);
+    await user.type(screen.getByLabelText(/public address/i), "api");
+    await user.click(screen.getByRole("button", { name: /publish draft to live site/i }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(/reserved/i);
     expect(screen.queryByRole("dialog", { name: /publish draft/i })).not.toBeInTheDocument();
     expect(portfolioApi.publish).not.toHaveBeenCalled();
   });
@@ -235,7 +248,7 @@ describe("editor publish flow flag", () => {
     });
   });
 
-  it("flag on: shows duplicate slug errors beside the field", async () => {
+  it("flag on: shows duplicate slug errors beside the field without a toast", async () => {
     isEditorPublishFlowEnabled.mockReturnValue(true);
     portfolioApi.update.mockRejectedValueOnce({
       response: { status: 409, data: { error: "Slug taken" } },
@@ -247,6 +260,90 @@ describe("editor publish flow flag", () => {
     await user.type(screen.getByLabelText(/public address/i), "acme-demo");
     await user.click(screen.getByRole("button", { name: /save portfolio/i }));
     expect(await screen.findByRole("alert")).toHaveTextContent(/already in use/i);
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  it("flag off: surfaces 409 save errors with a toast like legacy main", async () => {
+    const user = userEvent.setup();
+    portfolioApi.update.mockRejectedValueOnce({
+      response: { status: 409, data: { error: "Slug taken" } },
+    });
+    renderEditor();
+    const titleInput = await screen.findByPlaceholderText("Portfolio title");
+    await user.clear(titleInput);
+    await user.type(titleInput, "Edited title");
+    await user.click(screen.getByRole("button", { name: /save portfolio/i }));
+    await waitFor(() => {
+      expect(toast.error).toHaveBeenCalledWith("Slug taken");
+    });
+  });
+
+  it("flag on: slug save merges only slug and keeps unsaved title edits", async () => {
+    isEditorPublishFlowEnabled.mockReturnValue(true);
+    portfolioApi.update.mockImplementation((_id, body) => {
+      if (body.slug && Object.keys(body).length === 1) {
+        return Promise.resolve({
+          data: {
+            portfolio: {
+              ...examplePortfolio,
+              slug: body.slug,
+              title: "Server overwrote title",
+            },
+          },
+        });
+      }
+      return Promise.resolve({
+        data: {
+          portfolio: {
+            ...examplePortfolio,
+            slug: body.slug || examplePortfolio.slug,
+            title: body.title,
+          },
+        },
+      });
+    });
+    const user = userEvent.setup();
+    renderEditor();
+    const titleInput = await screen.findByPlaceholderText("Portfolio title");
+    await user.clear(titleInput);
+    await user.type(titleInput, "Local title edit");
+    await openPublishTab(user);
+    await user.type(screen.getByLabelText(/public address/i), "acme-demo");
+    await user.click(screen.getByRole("button", { name: /save portfolio/i }));
+
+    await waitFor(() => {
+      expect(portfolioApi.update).toHaveBeenCalledWith("example-portfolio-id", { slug: "acme-demo" });
+    });
+    expect(screen.getByDisplayValue("Local title edit")).toBeInTheDocument();
+  });
+
+  it("flag on: ignores duplicate slug save clicks while the first save is in flight", async () => {
+    isEditorPublishFlowEnabled.mockReturnValue(true);
+    let resolveSlugSave;
+    portfolioApi.update.mockImplementation((_id, body) => {
+      if (body.slug && Object.keys(body).length === 1) {
+        return new Promise((resolve) => {
+          resolveSlugSave = () =>
+            resolve({
+              data: { portfolio: { ...examplePortfolio, slug: body.slug } },
+            });
+        });
+      }
+      return Promise.resolve({ data: { portfolio: examplePortfolio } });
+    });
+    const user = userEvent.setup();
+    renderEditor();
+    await screen.findByDisplayValue("Example Site");
+    await openPublishTab(user);
+    await user.type(screen.getByLabelText(/public address/i), "acme-demo");
+    const saveButton = screen.getByRole("button", { name: /save portfolio/i });
+    await user.click(saveButton);
+    await user.click(saveButton);
+    expect(portfolioApi.update.mock.calls.filter(([, body]) => body.slug).length).toBe(1);
+    resolveSlugSave();
+    await waitFor(() => {
+      expect(toast.success).toHaveBeenCalled();
+    });
   });
 
   it("flag on: publishes after valid slug and shows post-publish links", async () => {
