@@ -15,6 +15,10 @@ jest.mock("@/shared/config/versionHistoryRecovery", () => ({
   isVersionHistoryRecoveryEnabled: jest.fn(() => false),
 }));
 
+jest.mock("@/shared/config/legacyFormsVersionHistoryA11y", () => ({
+  isLegacyFormsVersionHistoryA11yEnabled: jest.fn(() => false),
+}));
+
 jest.mock("@/shared/api/portfolioApi", () => ({
   portfolioApi: {
     listVersions: jest.fn(),
@@ -27,6 +31,7 @@ jest.mock("@/shared/api/portfolioApi", () => ({
 
 import { portfolioApi } from "@/shared/api/portfolioApi";
 import { isVersionHistoryRecoveryEnabled } from "@/shared/config/versionHistoryRecovery";
+import { isLegacyFormsVersionHistoryA11yEnabled } from "@/shared/config/legacyFormsVersionHistoryA11y";
 import { toast } from "react-toastify";
 
 const sampleVersions = [
@@ -136,6 +141,74 @@ describe("version history recovery", () => {
 
       expect(screen.queryByRole("status", { name: /draft recovery/i })).not.toBeInTheDocument();
       expect(portfolioApi.revertVersion).toHaveBeenCalledTimes(1);
+    });
+
+    it("sends only one revert when Restore to draft is double-clicked", async () => {
+      let resolveRevert;
+      portfolioApi.revertVersion.mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            resolveRevert = () => resolve({ data: { ...draftPayload } });
+          })
+      );
+
+      const user = userEvent.setup();
+      render(
+        <PortfolioVersionHistoryPanel portfolioId="pid" draftsEnabled onDraftRestored={jest.fn()} />
+      );
+
+      await screen.findByText(/v2/i);
+      const restore = screen.getByRole("button", { name: /restore to draft/i });
+      await user.click(restore);
+      await user.click(restore);
+      expect(portfolioApi.revertVersion).toHaveBeenCalledTimes(1);
+      resolveRevert();
+    });
+
+    it("sends only one revert when Undo restore is double-clicked", async () => {
+      let resolveRecover;
+      portfolioApi.revertVersion
+        .mockResolvedValueOnce({
+          data: { ...draftPayload, previousVersionNumber: 3 },
+        })
+        .mockImplementationOnce(
+          () =>
+            new Promise((resolve) => {
+              resolveRecover = () => resolve({ data: { ...draftPayload } });
+            })
+        );
+
+      const user = userEvent.setup();
+      render(
+        <PortfolioVersionHistoryPanel portfolioId="pid" draftsEnabled onDraftRestored={jest.fn()} />
+      );
+
+      await screen.findByText(/v2/i);
+      await user.click(screen.getByRole("button", { name: /restore to draft/i }));
+      const undo = await screen.findByRole("button", { name: /undo restore/i });
+      await user.click(undo);
+      await user.click(undo);
+      expect(portfolioApi.revertVersion).toHaveBeenCalledTimes(2);
+      resolveRecover();
+      await waitFor(() => expect(portfolioApi.revertVersion).toHaveBeenCalledTimes(2));
+    });
+
+    it("includes Undo restore in the accessible name when version history a11y is on", async () => {
+      isLegacyFormsVersionHistoryA11yEnabled.mockReturnValue(true);
+      portfolioApi.revertVersion.mockResolvedValueOnce({
+        data: { ...draftPayload, previousVersionNumber: 3 },
+      });
+
+      const user = userEvent.setup();
+      render(
+        <PortfolioVersionHistoryPanel portfolioId="pid" draftsEnabled onDraftRestored={jest.fn()} />
+      );
+
+      await screen.findByText(/v2/i);
+      await user.click(screen.getByRole("button", { name: /restore to draft/i }));
+      expect(
+        screen.getByRole("button", { name: "Undo restore, recover previous draft from version 3" })
+      ).toBeInTheDocument();
     });
 
     it("does not show recovery UI when previousVersionNumber is omitted", async () => {

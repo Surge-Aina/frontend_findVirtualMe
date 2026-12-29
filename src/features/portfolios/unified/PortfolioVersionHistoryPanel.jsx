@@ -198,6 +198,8 @@ export function PortfolioVersionHistoryPanel({ portfolioId, draftsEnabled, onDra
       `Recover your previous working draft from version ${pendingRecoveryVersion}? ` +
       "This will replace your current draft.";
     if (!window.confirm(message)) return;
+    if (versionRecoveryOn && revertInFlightRef.current) return;
+    if (versionRecoveryOn) revertInFlightRef.current = true;
 
     const recoveringVersion = pendingRecoveryVersion;
     setReverting(true);
@@ -217,6 +219,7 @@ export function PortfolioVersionHistoryPanel({ portfolioId, draftsEnabled, onDra
       toast.error(err.response?.data?.error || "Failed to recover previous draft");
     } finally {
       setReverting(false);
+      if (versionRecoveryOn) revertInFlightRef.current = false;
     }
   };
 
@@ -274,7 +277,7 @@ export function PortfolioVersionHistoryPanel({ portfolioId, draftsEnabled, onDra
               className="text-xs font-medium text-amber-800 dark:text-amber-200 hover:underline disabled:opacity-50"
               aria-label={
                 versionHistoryA11y
-                  ? `Recover previous draft from version ${pendingRecoveryVersion}`
+                  ? `Undo restore, recover previous draft from version ${pendingRecoveryVersion}`
                   : undefined
               }
               onClick={handleRecoverPreviousDraft}
