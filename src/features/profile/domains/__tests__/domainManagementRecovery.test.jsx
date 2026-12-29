@@ -119,6 +119,37 @@ describe("domainManagementRecovery", () => {
       });
       expect(screen.queryByRole("button", { name: "Retry loading domains" })).not.toBeInTheDocument();
     });
+
+    it("does not add recovery-only Verify button classes when flag is off", async () => {
+      axiosAuth.get.mockImplementation((url) => {
+        if (url === "/api/domains/router") {
+          return Promise.resolve({
+            data: [
+              {
+                _id: "d-parity",
+                domain: "parity-verify.example.test",
+                createdAt: "2025-06-01T12:00:00.000Z",
+              },
+            ],
+          });
+        }
+        if (String(url).includes("/api/domains/myDomains")) {
+          return Promise.resolve({ data: { domains: [] } });
+        }
+        if (url === "/api/vouchers/my") {
+          return Promise.resolve({ data: [] });
+        }
+        return Promise.resolve({ data: {} });
+      });
+
+      renderDomainTab();
+      await waitFor(() => {
+        expect(screen.getByRole("link", { name: "parity-verify.example.test" })).toBeInTheDocument();
+      });
+      const verifyBtn = screen.getByRole("button", { name: "Verify" });
+      expect(verifyBtn.className).not.toMatch(/disabled:opacity-60/);
+      expect(verifyBtn.className).not.toMatch(/disabled:cursor-not-allowed/);
+    });
   });
 
   describe("flag on", () => {
@@ -143,6 +174,91 @@ describe("domainManagementRecovery", () => {
       });
       expect(screen.getByRole("button", { name: "Retry loading domains" })).toBeInTheDocument();
       expect(screen.queryByText("No domains added yet")).not.toBeInTheDocument();
+    });
+
+    it("keeps loaded domains visible when a reload fails", async () => {
+      let routerCalls = 0;
+      axiosAuth.get.mockImplementation((url) => {
+        if (url === "/api/domains/router") {
+          routerCalls += 1;
+          if (routerCalls === 1) {
+            return Promise.resolve({
+              data: [
+                {
+                  _id: "d-keep",
+                  domain: "keep-on-reload.example.test",
+                  createdAt: "2025-06-01T12:00:00.000Z",
+                },
+              ],
+            });
+          }
+          return Promise.reject(new Error("network"));
+        }
+        if (String(url).includes("/api/domains/myDomains")) {
+          return Promise.resolve({ data: { domains: [] } });
+        }
+        if (url === "/api/vouchers/my") {
+          return Promise.resolve({ data: [] });
+        }
+        return Promise.resolve({ data: {} });
+      });
+      axiosAuth.post.mockResolvedValue({
+        status: 200,
+        data: { message: "verified" },
+      });
+
+      const user = userEvent.setup();
+      renderDomainTab();
+      await waitFor(() => {
+        expect(screen.getByRole("link", { name: "keep-on-reload.example.test" })).toBeInTheDocument();
+      });
+      await user.click(screen.getByRole("button", { name: "Verify keep-on-reload.example.test" }));
+      await waitFor(() => {
+        expect(screen.getByRole("alert")).toHaveTextContent(/could not load your domains/i);
+      });
+      expect(screen.getByRole("link", { name: "keep-on-reload.example.test" })).toBeInTheDocument();
+    });
+
+    it("prefers exact apex metadata over normalized www fallbacks", async () => {
+      axiosAuth.get.mockImplementation((url) => {
+        if (url === "/api/domains/router") {
+          return Promise.resolve({
+            data: [
+              {
+                _id: "d-apex",
+                domain: "apex-meta.example.test",
+                createdAt: "2025-06-01T12:00:00.000Z",
+                status: "pending_verification",
+              },
+            ],
+          });
+        }
+        if (String(url).includes("/api/domains/myDomains")) {
+          return Promise.resolve({
+            data: {
+              domains: [
+                {
+                  domain: "apex-meta.example.test",
+                  status: "pending_verification",
+                },
+                {
+                  domain: "www.apex-meta.example.test",
+                  status: "active",
+                },
+              ],
+            },
+          });
+        }
+        if (url === "/api/vouchers/my") {
+          return Promise.resolve({ data: [] });
+        }
+        return Promise.resolve({ data: {} });
+      });
+
+      renderDomainTab();
+      await waitFor(() => {
+        expect(screen.getByTestId("domain-stored-status")).toHaveTextContent("Pending");
+      });
     });
 
     it("shows Active status from stored domain metadata", async () => {

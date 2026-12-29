@@ -723,7 +723,8 @@ function DomainManagementPanel({ apiUrl, user }) {
       setDomainDnsHints(hints);
 
       const userDomains = myDomainsRes?.data?.domains;
-      const metaByName = {};
+      const metaByExactName = {};
+      const metaByNormalizedKey = {};
       if (Array.isArray(userDomains)) {
         for (const entry of userDomains) {
           if (!entry?.domain) continue;
@@ -735,19 +736,20 @@ function DomainManagementPanel({ apiUrl, user }) {
             instructions: entry.instructions,
             apexGuidance: entry.apexGuidance,
           };
-          metaByName[entry.domain] = meta;
+          metaByExactName[entry.domain] = meta;
           if (recoveryOn) {
-            metaByName[normalizeDomainHintKey(entry.domain)] = meta;
+            metaByNormalizedKey[normalizeDomainHintKey(entry.domain)] = meta;
           }
         }
       }
 
       const metaForName = (name) => {
         if (!name) return {};
+        if (metaByExactName[name]) return metaByExactName[name];
         if (recoveryOn) {
-          return metaByName[name] || metaByName[normalizeDomainHintKey(name)] || {};
+          return metaByNormalizedKey[normalizeDomainHintKey(name)] || {};
         }
-        return metaByName[name] || {};
+        return {};
       };
 
       const merged = (Array.isArray(domainsData) ? domainsData : []).map((row) => {
@@ -1090,33 +1092,38 @@ function DomainManagementPanel({ apiUrl, user }) {
             <div className="text-center py-12">
               <div className="text-gray-500 dark:text-neutral-400">Loading domains...</div>
             </div>
-          ) : recoveryOn && domainsLoadError ? (
-            <DomainsLoadErrorPanel onRetry={loadDomains} />
-          ) : !Array.isArray(domains) || domains.length === 0 ? (
-            recoveryOn && !domainsLoadSucceeded ? null : (
-            <div className="text-center py-12 border border-gray-200 dark:border-neutral-600 rounded-lg dark:bg-neutral-800/30">
-              <PanelsTopLeft className="w-12 h-12 text-gray-400 dark:text-neutral-500 mx-auto mb-4" />
-              <h4 className="text-lg font-medium text-gray-900 dark:text-neutral-100 mb-2">No domains added yet</h4>
-              <p className="text-gray-600 dark:text-neutral-400">Add your first custom domain to get started.</p>
-            </div>
-            )
           ) : (
-            <div className="space-y-3">
-              {domains.map((domain) => (
-                <DomainCard
-                  key={domain._id || domain.id || Math.random()}
-                  domain={domain}
-                  portfolios={portfolioOptions}
-                  onRemove={handleRemoveDomain}
-                  onVerify={handleVerifyDomain}
-                  verifyStatus={domainVerifyById[domain._id]}
-                  dnsHints={domainDnsHints}
-                  attachUiOn={attachUiOn}
-                  recoveryOn={recoveryOn}
-                  isVerifying={Boolean(verifyingDomainIds[domain._id])}
-                />
-              ))}
-            </div>
+            <>
+              {recoveryOn && domainsLoadError ? (
+                <DomainsLoadErrorPanel onRetry={loadDomains} />
+              ) : null}
+              {!Array.isArray(domains) || domains.length === 0 ? (
+                recoveryOn && (domainsLoadError || !domainsLoadSucceeded) ? null : (
+                  <div className="text-center py-12 border border-gray-200 dark:border-neutral-600 rounded-lg dark:bg-neutral-800/30">
+                    <PanelsTopLeft className="w-12 h-12 text-gray-400 dark:text-neutral-500 mx-auto mb-4" />
+                    <h4 className="text-lg font-medium text-gray-900 dark:text-neutral-100 mb-2">No domains added yet</h4>
+                    <p className="text-gray-600 dark:text-neutral-400">Add your first custom domain to get started.</p>
+                  </div>
+                )
+              ) : (
+                <div className="space-y-3">
+                  {domains.map((domain) => (
+                    <DomainCard
+                      key={domain._id || domain.id || Math.random()}
+                      domain={domain}
+                      portfolios={portfolioOptions}
+                      onRemove={handleRemoveDomain}
+                      onVerify={handleVerifyDomain}
+                      verifyStatus={domainVerifyById[domain._id]}
+                      dnsHints={domainDnsHints}
+                      attachUiOn={attachUiOn}
+                      recoveryOn={recoveryOn}
+                      isVerifying={Boolean(verifyingDomainIds[domain._id])}
+                    />
+                  ))}
+                </div>
+              )}
+            </>
           )}
         </div>
 
@@ -1360,7 +1367,11 @@ function DomainCard({
                   ? `Verify ${domain.domain}`
                   : undefined
             }
-            className="px-3 py-1 text-sm border border-blue-300 dark:border-blue-700 text-blue-600 dark:text-blue-400 rounded hover:bg-blue-50 dark:hover:bg-blue-950/40 transition disabled:opacity-60 disabled:cursor-not-allowed"
+            className={
+              recoveryOn
+                ? "px-3 py-1 text-sm border border-blue-300 dark:border-blue-700 text-blue-600 dark:text-blue-400 rounded hover:bg-blue-50 dark:hover:bg-blue-950/40 transition disabled:opacity-60 disabled:cursor-not-allowed"
+                : "px-3 py-1 text-sm border border-blue-300 dark:border-blue-700 text-blue-600 dark:text-blue-400 rounded hover:bg-blue-50 dark:hover:bg-blue-950/40 transition"
+            }
           >
             {recoveryOn && isVerifying ? "Verifying..." : "Verify"}
           </button>
