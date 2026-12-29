@@ -13,6 +13,7 @@ import {
   formatDiffValue,
   isDiffEmpty,
 } from "./versionDiffDisplay";
+import { withVersionRevertUnsavedWarning } from "./editorUnsavedChangesMessages";
 
 function formatWhen(iso) {
   if (!iso) return "—";
@@ -26,7 +27,12 @@ function formatWhen(iso) {
   }
 }
 
-export function PortfolioVersionHistoryPanel({ portfolioId, draftsEnabled, onDraftRestored }) {
+export function PortfolioVersionHistoryPanel({
+  portfolioId,
+  draftsEnabled,
+  onDraftRestored,
+  hasUnsavedChanges = false,
+}) {
   const versionHistoryA11y = isLegacyFormsVersionHistoryA11yEnabled();
   const versionDiffOn = isVersionDiffEnabled();
   const versionRecoveryOn = isVersionHistoryRecoveryEnabled();
@@ -161,9 +167,11 @@ export function PortfolioVersionHistoryPanel({ portfolioId, draftsEnabled, onDra
   };
 
   const handleRevert = async (versionNumber) => {
-    const message =
+    const message = withVersionRevertUnsavedWarning(
       `Restore version ${versionNumber} into your working draft? ` +
-      "The live site will not change until you publish.";
+        "The live site will not change until you publish.",
+      hasUnsavedChanges
+    );
     if (!window.confirm(message)) return;
     if (versionRecoveryOn && revertInFlightRef.current) return;
     if (versionRecoveryOn) revertInFlightRef.current = true;
@@ -194,9 +202,11 @@ export function PortfolioVersionHistoryPanel({ portfolioId, draftsEnabled, onDra
 
   const handleRecoverPreviousDraft = async () => {
     if (pendingRecoveryVersion == null) return;
-    const message =
+    const message = withVersionRevertUnsavedWarning(
       `Recover your previous working draft from version ${pendingRecoveryVersion}? ` +
-      "This will replace your current draft.";
+        "This will replace your current draft.",
+      hasUnsavedChanges
+    );
     if (!window.confirm(message)) return;
     if (versionRecoveryOn && revertInFlightRef.current) return;
     if (versionRecoveryOn) revertInFlightRef.current = true;

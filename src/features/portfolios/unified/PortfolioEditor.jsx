@@ -98,6 +98,8 @@ import PortfolioCodeExportButton from "./PortfolioCodeExportButton";
 import ConfirmActionModal from "@/features/developer/ConfirmActionModal";
 import { PortfolioVersionHistoryPanel } from "./PortfolioVersionHistoryPanel";
 import { isEditorPublishFlowEnabled } from "@/shared/config/editorPublishFlow";
+import { isEditorUnsavedChangesEnabled } from "@/shared/config/editorUnsavedChanges";
+import { useEditorUnsavedChanges } from "./useEditorUnsavedChanges";
 import { PortfolioSlugField } from "./PortfolioSlugField";
 import { PortfolioPublishDialog } from "./PortfolioPublishDialog";
 import {
@@ -106,9 +108,13 @@ import {
   validatePortfolioSlug,
 } from "./portfolioSlugField";
 import {
+  DRAFT_PORTFOLIO_OVERLAY_KEYS,
   draftMetaFromDetail,
   draftMetaFromMutationResponse,
+  draftContentEquals,
   mergeDraftMutationPortfolio,
+  portfolioServerSavedBaseline,
+  reconcilePortfolioAfterServerSave,
   workingPortfolioFromDraftDetail,
 } from "./portfolioDraftEditor";
 import {
@@ -121,6 +127,26 @@ import {
 
 function clonePortfolio(value) {
   return value ? JSON.parse(JSON.stringify(value)) : null;
+}
+
+function mergeServerIntoWorking(base, incoming, preserveLocalContentOnMismatch) {
+  const merged = mergeDraftMutationPortfolio(base, incoming);
+  if (!preserveLocalContentOnMismatch || !base || !incoming) return merged;
+  for (const key of DRAFT_PORTFOLIO_OVERLAY_KEYS) {
+    if (
+      incoming[key] !== undefined &&
+      JSON.stringify(base[key]) !== JSON.stringify(incoming[key])
+    ) {
+      merged[key] = base[key];
+    }
+  }
+  return merged;
+}
+
+function portfolioHasPendingEditsAfterServerSave(working, submitted, server) {
+  if (!working || !server) return false;
+  const baseline = portfolioServerSavedBaseline(submitted, server);
+  return baseline ? !draftContentEquals(working, baseline) : false;
 }
 
 const LG_QUERY = "(min-width: 1024px)";
@@ -305,6 +331,7 @@ export default function PortfolioEditor({ portfolioData: prefetched }) {
   const { user, refreshUser } = useContext(AuthContext);
 
   const [portfolio, setPortfolio] = useState(prefetched || null);
+  const portfolioRef = useRef(prefetched || null);
   const [originalPortfolio, setOriginalPortfolio] = useState(
     prefetched ? clonePortfolio(prefetched) : null
   );
@@ -336,6 +363,10 @@ export default function PortfolioEditor({ portfolioData: prefetched }) {
   const publishInFlightRef = useRef(false);
   const slugSaveInFlightRef = useRef(false);
   const slugSaveInFlightPromiseRef = useRef(null);
+  const saveGuardRef = useRef(false);
+  useEffect(() => {
+    portfolioRef.current = portfolio;
+  }, [portfolio]);
   const [publishSlugWarning, setPublishSlugWarning] = useState("");
   const [slugFieldError, setSlugFieldError] = useState("");
   const [editorDiscardEpoch, setEditorDiscardEpoch] = useState(0);
@@ -346,6 +377,7 @@ export default function PortfolioEditor({ portfolioData: prefetched }) {
   const navigatorEnabled = isEditorNavigatorEnabled();
   const componentsFlagOn = isEditorComponentsEnabled();
   const publishFlowOn = isEditorPublishFlowEnabled();
+  const editorUnsavedOn = isEditorUnsavedChangesEnabled();
   const neverPublished = (publishedBaseline?.publishedVersionNumber || 0) < 1;
 
   const applyDraftDetail = useCallback((detail) => {
@@ -638,6 +670,12 @@ export default function PortfolioEditor({ portfolioData: prefetched }) {
     const slugB = normalizePortfolioSlugInput(originalPortfolio?.slug);
     return contentDirty || slugA !== slugB;
   }, [portfolio, originalPortfolio, publishFlowOn]);
+  const { confirmNavigateAway } = useEditorUnsavedChanges({
+    enabled: editorUnsavedOn,
+    isDirty,
+    isSaving: saving,
+  });
+  const warnVersionHistoryUnsaved = editorUnsavedOn && isDirty;
   const portfolioSnapshot = useMemo(
     () => JSON.stringify(toComparablePortfolio(portfolio)),
     [portfolio]
@@ -716,25 +754,50 @@ export default function PortfolioEditor({ portfolioData: prefetched }) {
   const applyPortfolioFromServer = useCallback(
     (nextPortfolio, options = {}) => {
       const { resetBaseline = true, currentPortfolio = null, publishedRef = null } = options;
-      setPortfolio((prev) => {
-        const base = currentPortfolio ?? prev;
-        if (nextPortfolio?.draftMode) {
-          return mergeDraftMutationPortfolio(base, nextPortfolio);
-        }
-        return nextPortfolio;
-      });
+      const mergeIntoWorking = Boolean(nextPortfolio?.draftMode || editorUnsavedOn);
+      const latestPortfolio = portfolioRef.current ?? currentPortfolio;
+      let reconciledWorking = null;
+      let pendingEdits = false;
+
+      if (mergeIntoWorking && editorUnsavedOn && currentPortfolio) {
+        reconciledWorking = reconcilePortfolioAfterServerSave({
+          latest: latestPortfolio,
+          submitted: currentPortfolio,
+          server: nextPortfolio,
+        });
+        pendingEdits = portfolioHasPendingEditsAfterServerSave(
+          reconciledWorking,
+          currentPortfolio,
+          nextPortfolio
+        );
+        setPortfolio(reconciledWorking);
+        portfolioRef.current = reconciledWorking;
+      } else {
+        setPortfolio((prev) => {
+          const submitted = currentPortfolio ?? prev;
+          if (mergeIntoWorking) {
+            return mergeServerIntoWorking(submitted, nextPortfolio, editorUnsavedOn);
+          }
+          return nextPortfolio;
+        });
+      }
+
       if (resetBaseline) {
         setOriginalPortfolio((prev) => {
-          const base = currentPortfolio ?? prev;
-          if (nextPortfolio?.draftMode) {
-            return clonePortfolio(mergeDraftMutationPortfolio(base, nextPortfolio));
+          const submitted = currentPortfolio ?? prev;
+          if (mergeIntoWorking && editorUnsavedOn && submitted) {
+            return clonePortfolio(portfolioServerSavedBaseline(submitted, nextPortfolio));
+          }
+          if (mergeIntoWorking) {
+            return clonePortfolio(mergeServerIntoWorking(submitted, nextPortfolio, false));
           }
           return clonePortfolio(nextPortfolio);
         });
       }
       syncDraftMetaFromSave(nextPortfolio, publishedRef);
+      return { reconciledWorking, pendingEdits };
     },
-    [syncDraftMetaFromSave]
+    [editorUnsavedOn, syncDraftMetaFromSave]
   );
 
   const handleDraftRestored = useCallback(
@@ -770,29 +833,35 @@ export default function PortfolioEditor({ portfolioData: prefetched }) {
 
   const persistPortfolio = useCallback(async (current, options = {}) => {
     if (!current?._id) return null;
+    if (editorUnsavedOn && saveGuardRef.current && !options.saveGuardHeld) return null;
     const { showToast = true } = options;
+    const acquiredGuard = editorUnsavedOn && !saveGuardRef.current;
+    if (acquiredGuard) saveGuardRef.current = true;
+    try {
+      const response = await portfolioApi.update(current._id, {
+        title: current.title,
+        socialLinks: current.socialLinks,
+        sections: current.sections,
+        themeId: current.themeId,
+        themeTokens: current.themeTokens,
+        layoutMode: current.layoutMode,
+        pageBannerDefaults: current.pageBannerDefaults || {},
+        navBrand: mergeNavBrandDefaults(current.navBrand),
+      });
 
-    const response = await portfolioApi.update(current._id, {
-      title: current.title,
-      socialLinks: current.socialLinks,
-      sections: current.sections,
-      themeId: current.themeId,
-      themeTokens: current.themeTokens,
-      layoutMode: current.layoutMode,
-      pageBannerDefaults: current.pageBannerDefaults || {},
-      navBrand: mergeNavBrandDefaults(current.navBrand),
-    });
-
-    const nextPortfolio = response.data?.portfolio || current;
-    applyPortfolioFromServer(nextPortfolio, {
-      currentPortfolio: current,
-      publishedRef: publishedBaseline,
-    });
-    if (showToast) {
-      toast.success(draftsEnabled ? "Draft saved" : "Portfolio saved");
+      const nextPortfolio = response.data?.portfolio || current;
+      applyPortfolioFromServer(nextPortfolio, {
+        currentPortfolio: current,
+        publishedRef: publishedBaseline,
+      });
+      if (showToast) {
+        toast.success(draftsEnabled ? "Draft saved" : "Portfolio saved");
+      }
+      return nextPortfolio;
+    } finally {
+      if (acquiredGuard) saveGuardRef.current = false;
     }
-    return nextPortfolio;
-  }, [applyPortfolioFromServer, draftsEnabled, publishedBaseline]);
+  }, [applyPortfolioFromServer, draftsEnabled, editorUnsavedOn, publishedBaseline]);
 
   const saveSlugIfNeeded = useCallback(async () => {
     if (!publishFlowOn || !portfolio?._id) return portfolio;
@@ -845,19 +914,25 @@ export default function PortfolioEditor({ portfolioData: prefetched }) {
 
   const saveCurrentChangesIfNeeded = useCallback(async () => {
     if (!portfolio || !isDirty) return portfolio;
+    if (editorUnsavedOn && saveGuardRef.current) return portfolio;
     setSaving(true);
     try {
-      return await persistPortfolio(portfolio, { showToast: false });
+      const saved = await persistPortfolio(portfolio, { showToast: false });
+      if (editorUnsavedOn && saved === null) return portfolio;
+      return saved ?? portfolio;
     } catch (err) {
       toast.error(err.response?.data?.error || "Save failed before applying that change");
       throw err;
     } finally {
       setSaving(false);
     }
-  }, [isDirty, persistPortfolio, portfolio]);
+  }, [editorUnsavedOn, isDirty, persistPortfolio, portfolio]);
 
   const handleSave = async () => {
     if (!portfolio) return;
+    if (editorUnsavedOn && saveGuardRef.current) return;
+    const holdSaveGuard = editorUnsavedOn;
+    if (holdSaveGuard) saveGuardRef.current = true;
     setSaving(true);
     try {
       if (publishFlowOn) {
@@ -870,10 +945,12 @@ export default function PortfolioEditor({ portfolioData: prefetched }) {
           return;
         }
       }
-      await persistPortfolio(portfolio);
+      const saved = await persistPortfolio(portfolio, { saveGuardHeld: holdSaveGuard });
+      if (holdSaveGuard && saved === null) return;
     } catch (err) {
       toast.error(err.response?.data?.error || "Failed to save");
     } finally {
+      if (holdSaveGuard) saveGuardRef.current = false;
       setSaving(false);
     }
   };
@@ -1025,6 +1102,7 @@ export default function PortfolioEditor({ portfolioData: prefetched }) {
     publishInFlightRef.current = true;
     setPublishConfirmOpen(false);
     setPublishing(true);
+    const portfolioAtPublish = portfolio;
     try {
       if (publishFlowOn) {
         await saveSlugIfNeeded();
@@ -1033,15 +1111,28 @@ export default function PortfolioEditor({ portfolioData: prefetched }) {
       const res = await portfolioApi.publish(portfolio._id);
       const published = res.data?.portfolio;
       if (published) {
-        applyPortfolioFromServer(published);
         const nextPublished = clonePortfolio(published);
+        const { pendingEdits } =
+          applyPortfolioFromServer(published, {
+            currentPortfolio: portfolioAtPublish,
+            publishedRef: nextPublished,
+          }) ?? {};
         setPublishedBaseline(nextPublished);
+        const postPublishDraft = {
+          ...nextPublished,
+          approvalState: "approved",
+          source: "owner",
+        };
         const meta = draftMetaFromDetail({
           published: nextPublished,
-          draft: { ...nextPublished, approvalState: "approved", source: "owner" },
+          draft: postPublishDraft,
           hasDraft: true,
         });
-        setHasUnpublishedDraft(meta.hasUnpublishedDraft);
+        if (editorUnsavedOn) {
+          setHasUnpublishedDraft(pendingEdits ? true : meta.hasUnpublishedDraft);
+        } else {
+          setHasUnpublishedDraft(meta.hasUnpublishedDraft);
+        }
         setDraftApprovalState("approved");
         setDraftSource("owner");
       }
@@ -1248,6 +1339,11 @@ export default function PortfolioEditor({ portfolioData: prefetched }) {
     featureComponentsLoading;
   const aiProposalDisabled = saveDisabled || (aiUsage?.remaining ?? 1) <= 0;
 
+  const handleBack = () => {
+    if (!confirmNavigateAway()) return;
+    navigate(-1);
+  };
+
   const panelVisible = (tabId) => {
     if (tabId === "sections") return isLgUp && inspectorTab === "sections";
     return isLgUp ? inspectorTab === tabId : mobileWorkspace === tabId;
@@ -1330,7 +1426,7 @@ export default function PortfolioEditor({ portfolioData: prefetched }) {
           <div className="flex items-start gap-3 min-w-0 w-full lg:flex-1 lg:min-w-0">
             <button
               type="button"
-              onClick={() => navigate(-1)}
+              onClick={handleBack}
               className="shrink-0 mt-1 text-gray-500 hover:text-gray-700 dark:text-neutral-400 dark:hover:text-neutral-200"
               aria-label="Back"
             >
@@ -1342,6 +1438,7 @@ export default function PortfolioEditor({ portfolioData: prefetched }) {
                 value={portfolio.title || ""}
                 onChange={(e) => setPortfolio((p) => ({ ...p, title: e.target.value }))}
                 placeholder="Portfolio title"
+                {...(editorUnsavedOn ? { "aria-label": "Portfolio title" } : {})}
               />
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-gray-500 dark:text-neutral-400">
                 <span className="capitalize">{portfolio.template}</span>
@@ -1621,6 +1718,7 @@ export default function PortfolioEditor({ portfolioData: prefetched }) {
                     portfolioId={portfolio._id}
                     draftsEnabled={draftsEnabled}
                     onDraftRestored={handleDraftRestored}
+                    hasUnsavedChanges={warnVersionHistoryUnsaved}
                   />
                 </div>
               )}
@@ -1774,6 +1872,7 @@ export default function PortfolioEditor({ portfolioData: prefetched }) {
                 portfolioId={portfolio._id}
                 draftsEnabled={draftsEnabled}
                 onDraftRestored={handleDraftRestored}
+                hasUnsavedChanges={warnVersionHistoryUnsaved}
               />
             </div>
           </MobileInspectorPanel>
