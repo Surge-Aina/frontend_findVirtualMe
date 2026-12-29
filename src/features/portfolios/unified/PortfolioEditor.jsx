@@ -335,6 +335,7 @@ export default function PortfolioEditor({ portfolioData: prefetched }) {
   const [publishedBaseline, setPublishedBaseline] = useState(null);
   const publishInFlightRef = useRef(false);
   const slugSaveInFlightRef = useRef(false);
+  const slugSaveInFlightPromiseRef = useRef(null);
   const [publishSlugWarning, setPublishSlugWarning] = useState("");
   const [slugFieldError, setSlugFieldError] = useState("");
   const [editorDiscardEpoch, setEditorDiscardEpoch] = useState(0);
@@ -795,7 +796,9 @@ export default function PortfolioEditor({ portfolioData: prefetched }) {
 
   const saveSlugIfNeeded = useCallback(async () => {
     if (!publishFlowOn || !portfolio?._id) return portfolio;
-    if (slugSaveInFlightRef.current) return portfolio;
+    if (slugSaveInFlightPromiseRef.current) {
+      return slugSaveInFlightPromiseRef.current;
+    }
 
     const normalized = normalizePortfolioSlugInput(portfolio.slug);
     const baseline = normalizePortfolioSlugInput(originalPortfolio?.slug);
@@ -808,30 +811,36 @@ export default function PortfolioEditor({ portfolioData: prefetched }) {
     }
 
     const slugAtRequest = slugCheck.normalized;
-    slugSaveInFlightRef.current = true;
-    try {
-      const response = await portfolioApi.update(portfolio._id, { slug: slugAtRequest });
-      const nextPortfolio = response.data?.portfolio;
-      if (nextPortfolio) {
-        const savedSlug = nextPortfolio.slug ?? slugAtRequest;
-        setPortfolio((prev) => {
-          if (!prev) return prev;
-          if (normalizePortfolioSlugInput(prev.slug) !== slugAtRequest) return prev;
-          return { ...prev, slug: savedSlug };
-        });
-        setOriginalPortfolio((prev) => (prev ? { ...prev, slug: savedSlug } : prev));
-        setSlugFieldError("");
-        return { ...portfolio, slug: savedSlug };
+    const slugSavePromise = (async () => {
+      slugSaveInFlightRef.current = true;
+      try {
+        const response = await portfolioApi.update(portfolio._id, { slug: slugAtRequest });
+        const nextPortfolio = response.data?.portfolio;
+        if (nextPortfolio) {
+          const savedSlug = nextPortfolio.slug ?? slugAtRequest;
+          setPortfolio((prev) => {
+            if (!prev) return prev;
+            if (normalizePortfolioSlugInput(prev.slug) !== slugAtRequest) return prev;
+            return { ...prev, slug: savedSlug };
+          });
+          setOriginalPortfolio((prev) => (prev ? { ...prev, slug: savedSlug } : prev));
+          setSlugFieldError("");
+          return { ...portfolio, slug: savedSlug };
+        }
+      } catch (err) {
+        if (err.response?.status === 409) {
+          setSlugFieldError("That public address is already in use.");
+        }
+        throw err;
+      } finally {
+        slugSaveInFlightRef.current = false;
+        slugSaveInFlightPromiseRef.current = null;
       }
-    } catch (err) {
-      if (err.response?.status === 409) {
-        setSlugFieldError("That public address is already in use.");
-      }
-      throw err;
-    } finally {
-      slugSaveInFlightRef.current = false;
-    }
-    return portfolio;
+      return portfolio;
+    })();
+
+    slugSaveInFlightPromiseRef.current = slugSavePromise;
+    return slugSavePromise;
   }, [originalPortfolio?.slug, portfolio, publishFlowOn]);
 
   const saveCurrentChangesIfNeeded = useCallback(async () => {
@@ -852,14 +861,18 @@ export default function PortfolioEditor({ portfolioData: prefetched }) {
     setSaving(true);
     try {
       if (publishFlowOn) {
-        await saveSlugIfNeeded();
+        try {
+          await saveSlugIfNeeded();
+        } catch (slugErr) {
+          if (slugErr.response?.status !== 409) {
+            toast.error(slugErr.response?.data?.error || slugErr.message || "Failed to save");
+          }
+          return;
+        }
       }
       await persistPortfolio(portfolio);
     } catch (err) {
-      const isDuplicateSlug = err.response?.status === 409;
-      if (!publishFlowOn || !isDuplicateSlug) {
-        toast.error(err.response?.data?.error || "Failed to save");
-      }
+      toast.error(err.response?.data?.error || "Failed to save");
     } finally {
       setSaving(false);
     }

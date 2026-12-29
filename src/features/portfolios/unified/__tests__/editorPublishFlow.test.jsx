@@ -317,6 +317,70 @@ describe("editor publish flow flag", () => {
     expect(screen.getByDisplayValue("Local title edit")).toBeInTheDocument();
   });
 
+  it("flag on: publish waits for a pending manual slug save before going live", async () => {
+    isEditorPublishFlowEnabled.mockReturnValue(true);
+    let resolveSlugSave;
+    portfolioApi.update.mockImplementation((_id, body) => {
+      if (body.slug && Object.keys(body).length === 1) {
+        return new Promise((resolve) => {
+          resolveSlugSave = () =>
+            resolve({
+              data: { portfolio: { ...examplePortfolio, slug: body.slug } },
+            });
+        });
+      }
+      return Promise.resolve({
+        data: { portfolio: { ...examplePortfolio, title: body.title } },
+      });
+    });
+    portfolioApi.publish.mockResolvedValue({
+      data: {
+        versionNumber: 1,
+        portfolio: { ...examplePortfolio, slug: "acme-demo" },
+      },
+    });
+
+    const user = userEvent.setup();
+    renderEditor();
+    await screen.findByDisplayValue("Example Site");
+    await openPublishTab(user);
+    await user.type(screen.getByLabelText(/public address/i), "acme-demo");
+    void user.click(screen.getByRole("button", { name: /save portfolio/i }));
+
+    await waitFor(() => {
+      expect(portfolioApi.update.mock.calls.some(([, body]) => body.slug === "acme-demo")).toBe(
+        true
+      );
+    });
+
+    await user.click(screen.getByRole("button", { name: /publish draft to live site/i }));
+    const dialog = await screen.findByRole("dialog", { name: /publish draft/i });
+    await user.click(within(dialog).getByRole("button", { name: /^publish$/i }));
+
+    expect(portfolioApi.publish).not.toHaveBeenCalled();
+    resolveSlugSave();
+    await waitFor(() => {
+      expect(portfolioApi.publish).toHaveBeenCalledWith("example-portfolio-id");
+    });
+  });
+
+  it("flag on: surfaces toast on 409 during content save", async () => {
+    isEditorPublishFlowEnabled.mockReturnValue(true);
+    portfolioApi.update.mockRejectedValueOnce({
+      response: { status: 409, data: { error: "Draft version conflict" } },
+    });
+    const user = userEvent.setup();
+    renderEditor();
+    const titleInput = await screen.findByPlaceholderText("Portfolio title");
+    await user.clear(titleInput);
+    await user.type(titleInput, "Edited title");
+    await user.click(screen.getByRole("button", { name: /save portfolio/i }));
+
+    await waitFor(() => {
+      expect(toast.error).toHaveBeenCalledWith("Draft version conflict");
+    });
+  });
+
   it("flag on: ignores duplicate slug save clicks while the first save is in flight", async () => {
     isEditorPublishFlowEnabled.mockReturnValue(true);
     let resolveSlugSave;

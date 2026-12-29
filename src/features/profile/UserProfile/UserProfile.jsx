@@ -667,6 +667,7 @@ function DomainManagementPanel({ apiUrl, user }) {
   const [attachFormError, setAttachFormError] = useState("");
   const addDomainSubmitLockRef = useRef(false);
   const lastAppliedQueryPortfolioIdRef = useRef(undefined);
+  const userOverrodeQueryPortfolioRef = useRef(false);
 
   const legacyPortfolios = user?.portfolios || [];
   const portfolioOptions = attachUiOn
@@ -743,6 +744,7 @@ function DomainManagementPanel({ apiUrl, user }) {
 
     if (queryChanged) {
       lastAppliedQueryPortfolioIdRef.current = queryPortfolioId;
+      userOverrodeQueryPortfolioRef.current = false;
       if (queryPortfolioId) {
         const id = String(queryPortfolioId);
         setSelectedAttachPortfolioId(optionIds.has(id) ? id : "");
@@ -753,7 +755,10 @@ function DomainManagementPanel({ apiUrl, user }) {
     if (queryPortfolioId) {
       const id = String(queryPortfolioId);
       if (optionIds.has(id)) {
-        setSelectedAttachPortfolioId((prev) => (prev === "" ? id : prev));
+        setSelectedAttachPortfolioId((prev) => {
+          if (userOverrodeQueryPortfolioRef.current) return prev;
+          return prev === "" ? id : prev;
+        });
       }
       return;
     }
@@ -918,6 +923,13 @@ function DomainManagementPanel({ apiUrl, user }) {
     }
   };
 
+  const handleAttachPortfolioSelect = (nextPortfolioId) => {
+    if (queryPortfolioId) {
+      userOverrodeQueryPortfolioRef.current = true;
+    }
+    setSelectedAttachPortfolioId(nextPortfolioId);
+  };
+
   const addDomainField = attachUiOn ? (
     <ByodAttachAddDomainForm
       newDomain={newDomain}
@@ -927,7 +939,7 @@ function DomainManagementPanel({ apiUrl, user }) {
       attachFormError={attachFormError}
       setAttachFormError={setAttachFormError}
       selectedAttachPortfolioId={selectedAttachPortfolioId}
-      setSelectedAttachPortfolioId={setSelectedAttachPortfolioId}
+      onSelectAttachPortfolio={handleAttachPortfolioSelect}
       portfolioOptions={portfolioOptions}
       loadingAttachPortfolios={loadingAttachPortfolios}
       attachPortfolioLoadError={attachPortfolioLoadError}
@@ -1035,7 +1047,7 @@ function ByodAttachAddDomainForm({
   attachFormError,
   setAttachFormError,
   selectedAttachPortfolioId,
-  setSelectedAttachPortfolioId,
+  onSelectAttachPortfolio,
   portfolioOptions,
   loadingAttachPortfolios,
   attachPortfolioLoadError,
@@ -1102,7 +1114,7 @@ function ByodAttachAddDomainForm({
           id={portfolioSelectId}
           className="w-full sm:max-w-md px-3 py-2 text-sm border border-gray-300 dark:border-neutral-600 rounded-lg bg-white dark:bg-neutral-800 dark:text-neutral-200"
           value={selectedAttachPortfolioId}
-          onChange={(e) => setSelectedAttachPortfolioId(e.target.value)}
+          onChange={(e) => onSelectAttachPortfolio(e.target.value)}
           disabled={loadingAttachPortfolios}
         >
           <option value="">Select portfolio (optional)</option>
