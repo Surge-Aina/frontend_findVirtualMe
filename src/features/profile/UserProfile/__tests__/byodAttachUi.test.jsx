@@ -190,6 +190,57 @@ describe("BYOD attach UI (UserProfile)", () => {
     expect(axiosAuth.post).not.toHaveBeenCalled();
   });
 
+  it("keeps the user portfolio choice after ?portfolioId= was applied initially", async () => {
+    isByodAttachUiEnabled.mockReturnValue(true);
+    const user = userEvent.setup();
+    portfolioApi.getMine.mockResolvedValue({
+      data: {
+        portfolios: [
+          {
+            _id: "60c72b2f9b1d8b001f123456",
+            template: "handyman",
+            title: "Query Target",
+          },
+        ],
+      },
+    });
+
+    renderDomainTab(
+      "/profile?tab=Domain%20Management&portfolioId=60c72b2f9b1d8b001f123456"
+    );
+
+    const portfolioSelect = await screen.findByLabelText("Portfolio");
+    await waitFor(() => {
+      expect(portfolioSelect).toHaveValue("60c72b2f9b1d8b001f123456");
+    });
+
+    await user.selectOptions(portfolioSelect, "507f1f77bcf86cd799439099");
+    expect(portfolioSelect).toHaveValue("507f1f77bcf86cd799439099");
+
+    await waitFor(() => {
+      expect(portfolioSelect).toHaveValue("507f1f77bcf86cd799439099");
+    });
+  });
+
+  it("preselects from ?portfolioId= on each new visit with a different query", async () => {
+    isByodAttachUiEnabled.mockReturnValue(true);
+
+    const first = renderDomainTab(
+      "/profile?tab=Domain%20Management&portfolioId=60c72b2f9b1d8b001f123456"
+    );
+    await waitFor(() => {
+      expect(screen.getByLabelText("Portfolio")).toHaveValue("60c72b2f9b1d8b001f123456");
+    });
+    first.unmount();
+
+    renderDomainTab(
+      "/profile?tab=Domain%20Management&portfolioId=507f1f77bcf86cd799439099"
+    );
+    await waitFor(() => {
+      expect(screen.getByLabelText("Portfolio")).toHaveValue("507f1f77bcf86cd799439099");
+    });
+  });
+
   it("ignores ?portfolioId= when that portfolio is not in the loaded list", async () => {
     isByodAttachUiEnabled.mockReturnValue(true);
     renderDomainTab("/profile?tab=Domain%20Management&portfolioId=not-in-list");

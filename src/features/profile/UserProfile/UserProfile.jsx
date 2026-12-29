@@ -666,6 +666,7 @@ function DomainManagementPanel({ apiUrl, user }) {
   const [domainFieldError, setDomainFieldError] = useState("");
   const [attachFormError, setAttachFormError] = useState("");
   const addDomainSubmitLockRef = useRef(false);
+  const lastAppliedQueryPortfolioIdRef = useRef(undefined);
 
   const legacyPortfolios = user?.portfolios || [];
   const portfolioOptions = attachUiOn
@@ -728,6 +729,8 @@ function DomainManagementPanel({ apiUrl, user }) {
     loadDomains();
   }, []);
 
+  const queryPortfolioId = searchParams.get("portfolioId");
+
   useEffect(() => {
     if (!attachUiOn) {
       return;
@@ -736,16 +739,29 @@ function DomainManagementPanel({ apiUrl, user }) {
     const optionIds = new Set(
       portfolioOptions.map((p) => (p.portfolioId ? String(p.portfolioId) : "")).filter(Boolean),
     );
-    const preselectId = searchParams.get("portfolioId");
-    if (preselectId) {
-      const id = String(preselectId);
-      setSelectedAttachPortfolioId(optionIds.has(id) ? id : "");
+    const queryChanged = queryPortfolioId !== lastAppliedQueryPortfolioIdRef.current;
+
+    if (queryChanged) {
+      lastAppliedQueryPortfolioIdRef.current = queryPortfolioId;
+      if (queryPortfolioId) {
+        const id = String(queryPortfolioId);
+        setSelectedAttachPortfolioId(optionIds.has(id) ? id : "");
+      }
       return;
     }
-    if (portfolioOptions.length === 1 && portfolioOptions[0].portfolioId) {
-      setSelectedAttachPortfolioId(String(portfolioOptions[0].portfolioId));
+
+    if (queryPortfolioId) {
+      const id = String(queryPortfolioId);
+      if (optionIds.has(id)) {
+        setSelectedAttachPortfolioId((prev) => (prev === "" ? id : prev));
+      }
+      return;
     }
-  }, [attachUiOn, searchParams, portfolioOptions]);
+
+    if (portfolioOptions.length === 1 && portfolioOptions[0].portfolioId) {
+      setSelectedAttachPortfolioId((prev) => prev || String(portfolioOptions[0].portfolioId));
+    }
+  }, [attachUiOn, queryPortfolioId, portfolioOptions]);
 
   useEffect(() => {
     if (!attachUiOn) {
