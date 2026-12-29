@@ -182,8 +182,9 @@ describe("MCP connect onboarding", () => {
       expect(await screen.findByRole("dialog", { name: "Copy your API key" })).toBeInTheDocument();
     });
 
-    it("restores focus to the create key control after copy and close", async () => {
+    it("falls back to the name field when closing during a list reload after create", async () => {
       const user = userEvent.setup();
+      let resolveList;
       axiosAuth.post.mockResolvedValue({
         data: {
           data: { ...activeKey, id: "key_new", name: "MCP connector" },
@@ -192,16 +193,92 @@ describe("MCP connect onboarding", () => {
       });
       renderApiKeys("/developer?mcp=1");
       await screen.findByText("Partner reader");
-      const createButton = screen.getByRole("button", { name: "Create key" });
-      createButton.focus();
-      expect(document.activeElement).toBe(createButton);
-      await user.click(createButton);
-      const dialog = await screen.findByRole("dialog", { name: "Copy your API key" });
-      expect(dialog).toBeInTheDocument();
+      axiosAuth.get.mockImplementation(
+        () =>
+          new Promise((resolve) => {
+            resolveList = () => resolve({ data: { data: [activeKey] } });
+          })
+      );
+      const nameInput = screen.getByLabelText("Name");
+      await user.click(screen.getByRole("button", { name: "Create key" }));
+      expect(await screen.findByRole("dialog", { name: "Copy your API key" })).toBeInTheDocument();
       await user.click(screen.getByRole("button", { name: "Copy" }));
       await user.click(screen.getByRole("button", { name: "I have stored this" }));
       await waitFor(() => expect(screen.queryByRole("dialog", { name: "Copy your API key" })).not.toBeInTheDocument());
-      expect(document.activeElement).toBe(createButton);
+      expect(document.activeElement).toBe(nameInput);
+
+      resolveList();
+      const createButton = await screen.findByRole("button", { name: "Create key" });
+      await waitFor(() => expect(document.activeElement).toBe(createButton));
+    });
+
+    it("restores focus to the rotate control after copy and close when the list reloads", async () => {
+      const user = userEvent.setup();
+      let resolveList;
+      axiosAuth.post.mockImplementation((url) => {
+        if (String(url).includes("/rotate")) {
+          return Promise.resolve({ data: { data: activeKey, secret: EXAMPLE_SECRET } });
+        }
+        return Promise.reject(new Error(`Unexpected POST ${url}`));
+      });
+      renderApiKeys();
+      await screen.findByText("Partner reader");
+      axiosAuth.get.mockImplementation(
+        () =>
+          new Promise((resolve) => {
+            resolveList = () => resolve({ data: { data: [activeKey] } });
+          })
+      );
+      const rotateButton = screen.getByRole("button", { name: "Rotate API key Partner reader (…ab12)" });
+      rotateButton.focus();
+      await user.click(rotateButton);
+      await user.click(screen.getByRole("button", { name: "Rotate key" }));
+      expect(await screen.findByRole("dialog", { name: "Copy your new API key" })).toBeInTheDocument();
+      await user.click(screen.getByRole("button", { name: "Copy" }));
+      await user.click(screen.getByRole("button", { name: "I have stored this" }));
+      await waitFor(() =>
+        expect(screen.queryByRole("dialog", { name: "Copy your new API key" })).not.toBeInTheDocument()
+      );
+
+      resolveList();
+      const rotateAfterReload = await screen.findByRole("button", {
+        name: "Rotate API key Partner reader (…ab12)",
+      });
+      await waitFor(() => expect(document.activeElement).toBe(rotateAfterReload));
+    });
+
+    it("restores focus after closing a rotated key dialog without copying", async () => {
+      const user = userEvent.setup();
+      let resolveList;
+      axiosAuth.post.mockImplementation((url) => {
+        if (String(url).includes("/rotate")) {
+          return Promise.resolve({ data: { data: activeKey, secret: EXAMPLE_SECRET } });
+        }
+        return Promise.reject(new Error(`Unexpected POST ${url}`));
+      });
+      renderApiKeys();
+      await screen.findByText("Partner reader");
+      axiosAuth.get.mockImplementation(
+        () =>
+          new Promise((resolve) => {
+            resolveList = () => resolve({ data: { data: [activeKey] } });
+          })
+      );
+      await user.click(screen.getByRole("button", { name: "Rotate API key Partner reader (…ab12)" }));
+      await user.click(screen.getByRole("button", { name: "Rotate key" }));
+      expect(await screen.findByRole("dialog", { name: "Copy your new API key" })).toBeInTheDocument();
+      const storedButton = screen.getByRole("button", { name: "I have stored this" });
+      await user.click(storedButton);
+      await user.click(storedButton);
+      await waitFor(() =>
+        expect(screen.queryByRole("dialog", { name: "Copy your new API key" })).not.toBeInTheDocument()
+      );
+
+      resolveList();
+      const rotateAfterReload = await screen.findByRole("button", {
+        name: "Rotate API key Partner reader (…ab12)",
+      });
+      await waitFor(() => expect(document.activeElement).toBe(rotateAfterReload));
     });
 
     it("allows closing the secret modal without copy after a warning", async () => {

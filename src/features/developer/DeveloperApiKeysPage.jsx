@@ -56,6 +56,22 @@ function keyAccessibleRef(key) {
   return name;
 }
 
+function isFocusableElement(element) {
+  return (
+    element instanceof HTMLElement &&
+    element.isConnected &&
+    !element.disabled &&
+    !element.hasAttribute("disabled") &&
+    element.getAttribute("aria-hidden") !== "true"
+  );
+}
+
+function findRotateFocusButton(keyId) {
+  if (!keyId) return null;
+  const button = document.querySelector(`button[data-return-focus-key-id="${keyId}"]`);
+  return isFocusableElement(button) ? button : null;
+}
+
 export default function DeveloperApiKeysPage() {
   const { token } = useContext(AuthContext);
   const navigate = useNavigate();
@@ -71,11 +87,62 @@ export default function DeveloperApiKeysPage() {
   const [confirm, setConfirm] = useState(null);
   const createInFlightRef = useRef(false);
   const returnFocusRef = useRef(null);
+  const returnFocusKeyIdRef = useRef("");
+  const pendingFocusRestoreRef = useRef(false);
+  const nameInputRef = useRef(null);
+  const createButtonRef = useRef(null);
 
   const captureReturnFocus = () => {
     const active = document.activeElement;
     returnFocusRef.current = active instanceof HTMLElement ? active : null;
   };
+
+  const pickConnectOnboardingFocusTarget = useCallback(() => {
+    const saved = returnFocusRef.current;
+    if (isFocusableElement(saved)) {
+      const savedRotateKey = saved.getAttribute?.("data-return-focus-key-id");
+      const waitingForList =
+        loading && savedRotateKey && savedRotateKey === returnFocusKeyIdRef.current;
+      if (!waitingForList) return saved;
+    }
+
+    const rotateTarget = findRotateFocusButton(returnFocusKeyIdRef.current);
+    if (rotateTarget) return rotateTarget;
+
+    if (isFocusableElement(createButtonRef.current)) return createButtonRef.current;
+    if (isFocusableElement(nameInputRef.current)) return nameInputRef.current;
+
+    return null;
+  }, [loading]);
+
+  const resolveConnectOnboardingRestoreFocus = useCallback(() => {
+    if (!connectOnboarding) return null;
+
+    const keyId = returnFocusKeyIdRef.current;
+    const rotateReady = keyId ? findRotateFocusButton(keyId) : null;
+    const target = pickConnectOnboardingFocusTarget();
+
+    if (keyId && !rotateReady && (loading || creating)) {
+      pendingFocusRestoreRef.current = true;
+      if (target) return target;
+      return null;
+    }
+
+    if (target) return target;
+    pendingFocusRestoreRef.current = true;
+    return null;
+  }, [connectOnboarding, loading, creating, pickConnectOnboardingFocusTarget]);
+
+  useEffect(() => {
+    if (!connectOnboarding || revealed || loading || creating) return;
+    if (!pendingFocusRestoreRef.current) return;
+
+    const target = pickConnectOnboardingFocusTarget();
+    if (!target) return;
+
+    pendingFocusRestoreRef.current = false;
+    target.focus();
+  }, [connectOnboarding, revealed, loading, creating, keys, pickConnectOnboardingFocusTarget]);
 
   useEffect(() => {
     if (!token) navigate("/");
@@ -135,6 +202,8 @@ export default function DeveloperApiKeysPage() {
         toast.error("The server did not return a new key.");
         return;
       }
+      const createdKey = result?.data && typeof result.data === "object" ? result.data : result;
+      returnFocusKeyIdRef.current = createdKey?.id || "";
       setRevealed({
         title: "Copy your API key",
         secret: result.secret,
@@ -181,13 +250,18 @@ export default function DeveloperApiKeysPage() {
           if (!result?.secret) {
             throw new Error("The server did not return a new key.");
           }
+          returnFocusKeyIdRef.current = key.id;
           setRevealed({
             title: "Copy your new API key",
             secret: result.secret,
             note: connectOnboarding ? MCP_CONNECT_SECRET_NEXT_HINT : result.note || "",
             connectOnboarding,
           });
-          await loadKeys();
+          if (connectOnboarding) {
+            void loadKeys();
+          } else {
+            await loadKeys();
+          }
         } catch (err) {
           if (err?.message && !err?.response) throw err;
           logApiFailure("api_keys_rotate_failed", err);
@@ -264,6 +338,7 @@ export default function DeveloperApiKeysPage() {
               Name
             </label>
             <input
+              ref={nameInputRef}
               id="api-key-name"
               name="name"
               maxLength={80}
@@ -307,6 +382,7 @@ export default function DeveloperApiKeysPage() {
           ) : null}
           <div className="flex justify-end">
             <button
+              ref={createButtonRef}
               type="submit"
               disabled={creating}
               className="px-5 py-2 rounded-lg bg-blue-600 text-white hover:bg-blue-700 transition disabled:bg-gray-400 disabled:cursor-not-allowed"
@@ -358,6 +434,7 @@ export default function DeveloperApiKeysPage() {
                       <div className="flex gap-2">
                         <button
                           type="button"
+                          data-return-focus-key-id={connectOnboarding ? key.id : undefined}
                           onClick={() => {
                             captureReturnFocus();
                             askRotate(key);
@@ -399,6 +476,7 @@ export default function DeveloperApiKeysPage() {
           nextStepHref={revealed.connectOnboarding ? "/developers/connect-ai" : ""}
           nextStepLabel={revealed.connectOnboarding ? MCP_CONNECT_SECRET_NEXT_LABEL : ""}
           restoreFocusRef={revealed.connectOnboarding ? returnFocusRef : undefined}
+          resolveRestoreFocus={revealed.connectOnboarding ? resolveConnectOnboardingRestoreFocus : undefined}
           onClose={() => setRevealed(null)}
         />
       ) : null}
