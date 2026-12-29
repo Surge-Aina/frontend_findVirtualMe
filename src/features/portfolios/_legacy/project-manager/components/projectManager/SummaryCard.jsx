@@ -19,6 +19,10 @@ import {
   logPortfolioAction,
 } from "@/shared/utils/portfolioEditLogger";
 import { openResumeLink } from "@/shared/utils/safeWindowOpen";
+import {
+  legacyPortfolioLinkShows,
+  resolveLegacyPortfolioLink,
+} from "@/features/portfolios/shared/sanitizeLegacyPortfolioLink";
 
 // helper: ensure links are real URLs
 const normalizeUrl = (url) => {
@@ -547,39 +551,60 @@ const SummaryCard = ({ portfolio }) => {
               </div>
             ) : (
               <div className="flex gap-4">
-                {socialLinks.github && (
-                  <a
-                    href={socialLinks.github}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-blue-400 hover:text-blue-300 transition-colors text-2xl"
-                    aria-label="GitHub"
-                  >
-                    <FaGithub />
-                  </a>
-                )}
-                {socialLinks.linkedin && (
-                  <a
-                    href={socialLinks.linkedin}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-blue-400 hover:text-blue-300 transition-colors text-2xl"
-                    aria-label="LinkedIn"
-                  >
-                    <FaLinkedin />
-                  </a>
-                )}
-                {socialLinks.website && (
-                  <a
-                    href={socialLinks.website}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-blue-400 hover:text-blue-300 transition-colors text-2xl"
-                    aria-label="Portfolio"
-                  >
-                    <FaGlobe />
-                  </a>
-                )}
+                {(() => {
+                  const githubLink = resolveLegacyPortfolioLink(
+                    socialLinks.github,
+                    "noopener noreferrer"
+                  );
+                  if (!legacyPortfolioLinkShows(socialLinks.github, githubLink)) return null;
+                  return (
+                    <a
+                      href={githubLink.href}
+                      target="_blank"
+                      rel={githubLink.rel}
+                      className="text-blue-400 hover:text-blue-300 transition-colors text-2xl"
+                      aria-label="GitHub"
+                    >
+                      <FaGithub />
+                    </a>
+                  );
+                })()}
+                {(() => {
+                  const linkedinLink = resolveLegacyPortfolioLink(
+                    socialLinks.linkedin,
+                    "noopener noreferrer"
+                  );
+                  if (!legacyPortfolioLinkShows(socialLinks.linkedin, linkedinLink)) return null;
+                  return (
+                    <a
+                      href={linkedinLink.href}
+                      target="_blank"
+                      rel={linkedinLink.rel}
+                      className="text-blue-400 hover:text-blue-300 transition-colors text-2xl"
+                      aria-label="LinkedIn"
+                    >
+                      <FaLinkedin />
+                    </a>
+                  );
+                })()}
+                {(() => {
+                  const websiteLink = resolveLegacyPortfolioLink(
+                    socialLinks.website,
+                    "noopener noreferrer"
+                  );
+                  if (!legacyPortfolioLinkShows(socialLinks.website, websiteLink)) return null;
+                  return (
+                    <a
+                      href={websiteLink.href}
+                      target="_blank"
+                      rel={websiteLink.rel}
+                      className="text-blue-400 hover:text-blue-300 transition-colors text-2xl"
+                      aria-label="Portfolio"
+                    >
+                      <FaGlobe />
+                    </a>
+                  );
+                })()}
                 {!socialLinks.github &&
                   !socialLinks.linkedin &&
                   !socialLinks.website && (

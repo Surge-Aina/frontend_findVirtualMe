@@ -2,6 +2,10 @@ import React, { useState } from 'react';
 import { usePortfolio } from '../../context/PortfolioContext';
 import { Mail, Phone, MapPin, Linkedin, Github, Send, CheckCircle } from 'lucide-react';
 import { logApiError } from "@/shared/api/safeLog";
+import {
+  legacyPortfolioLinkBranch,
+  resolveLegacyPortfolioLink,
+} from '@/features/portfolios/shared/sanitizeLegacyPortfolioLink';
 
 const ContactPage = () => {
   const { portfolio } = usePortfolio();
@@ -126,6 +130,21 @@ const handleSubmit = async (e) => {
     }));
   };
 
+  const contactEmailLink = resolveLegacyPortfolioLink(
+    `mailto:${contactInfo.email || "ghadigaonkargargi@gmail.com"}`
+  );
+  const contactPhoneLink = resolveLegacyPortfolioLink(
+    `tel:${contactInfo.phone || "+15307155928"}`
+  );
+  const linkedinContactLink = resolveLegacyPortfolioLink(
+    contactInfo.linkedin,
+    "noopener noreferrer"
+  );
+  const githubContactLink = resolveLegacyPortfolioLink(
+    contactInfo.github,
+    "noopener noreferrer"
+  );
+
   return (
     <div className="space-y-8 animate-fade-in">
       <div className="text-center animate-slide-up">
@@ -147,12 +166,18 @@ const handleSubmit = async (e) => {
               </div>
               <div>
                 <p className="text-sm font-medium text-gray-500">Email</p>
-                <a 
-                  href={`mailto:${contactInfo.email || 'ghadigaonkargargi@gmail.com'}`}
-                  className="text-primary-600 hover:text-primary-700 transition-colors duration-200"
-                >
-                  {contactInfo.email || 'ghadigaonkargargi@gmail.com'}
-                </a>
+                {contactEmailLink.render ? (
+                  <a
+                    href={contactEmailLink.href}
+                    className="text-primary-600 hover:text-primary-700 transition-colors duration-200"
+                  >
+                    {contactInfo.email || 'ghadigaonkargargi@gmail.com'}
+                  </a>
+                ) : (
+                  <span className="text-primary-600">
+                    {contactInfo.email || 'ghadigaonkargargi@gmail.com'}
+                  </span>
+                )}
               </div>
             </div>
             
@@ -162,12 +187,18 @@ const handleSubmit = async (e) => {
               </div>
               <div>
                 <p className="text-sm font-medium text-gray-500">Phone</p>
-                <a 
-                  href={`tel:${contactInfo.phone || '+15307155928'}`}
-                  className="text-gray-900 hover:text-primary-600 transition-colors duration-200"
-                >
-                  {contactInfo.phone || '+1 (530) 715-5928'}
-                </a>
+                {contactPhoneLink.render ? (
+                  <a
+                    href={contactPhoneLink.href}
+                    className="text-gray-900 hover:text-primary-600 transition-colors duration-200"
+                  >
+                    {contactInfo.phone || '+1 (530) 715-5928'}
+                  </a>
+                ) : (
+                  <span className="text-gray-900">
+                    {contactInfo.phone || '+1 (530) 715-5928'}
+                  </span>
+                )}
               </div>
             </div>
             
@@ -187,26 +218,26 @@ const handleSubmit = async (e) => {
           <div className="mt-8 pt-6 border-t border-gray-200">
             <p className="text-sm font-medium text-gray-500 mb-4">Connect with me</p>
             <div className="flex space-x-3">
-              {contactInfo.linkedin && (
+              {legacyPortfolioLinkBranch(contactInfo.linkedin, linkedinContactLink, (href, rel) => (
                 <a 
-                  href={contactInfo.linkedin} 
+                  href={href} 
                   target="_blank" 
-                  rel="noopener noreferrer"
+                  rel={rel}
                   className="w-10 h-10 bg-primary-100 rounded-full flex items-center justify-center hover:bg-primary-200 transition-colors duration-200"
                 >
                   <Linkedin className="h-5 w-5 text-primary-600" />
                 </a>
-              )}
-              {contactInfo.github && (
+              ))}
+              {legacyPortfolioLinkBranch(contactInfo.github, githubContactLink, (href, rel) => (
                 <a 
-                  href={contactInfo.github} 
+                  href={href} 
                   target="_blank" 
-                  rel="noopener noreferrer"
+                  rel={rel}
                   className="w-10 h-10 bg-gray-100 rounded-full flex items-center justify-center hover:bg-gray-200 transition-colors duration-200"
                 >
                   <Github className="h-5 w-5 text-gray-600" />
                 </a>
-              )}
+              ))}
             </div>
           </div>
         </div>

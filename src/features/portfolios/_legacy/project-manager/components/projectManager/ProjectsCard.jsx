@@ -5,6 +5,10 @@ import { toast } from "react-toastify";
 import axiosAuth, { authFailureMessage } from "@/shared/api/axiosAuth";
 import { logApiError } from "@/shared/api/safeLog";
 import { AuthContext } from "@/shared/context/AuthContext";
+import {
+  legacyPortfolioLinkShows,
+  resolveLegacyPortfolioLink,
+} from "@/features/portfolios/shared/sanitizeLegacyPortfolioLink";
 
 const ProjectsCard = ({ portfolio }) => {
   const { user } = useContext(AuthContext);
@@ -232,19 +236,27 @@ const ProjectsCard = ({ portfolio }) => {
                     <p className="text-slate-200 leading-relaxed drop-shadow-sm">{proj.description}</p>
                   </div>
 
-                  {proj.link && (
-                    <div className="mt-4 pt-4 border-t border-white/20">
-                      <a
-                        href={proj.link}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition-colors shadow-lg border border-blue-500"
-                      >
-                        <FaExternalLinkAlt className="w-3 h-3" />
-                        <span className="text-white">View Project</span>
-                      </a>
-                    </div>
-                  )}
+                  {proj.link &&
+                    (() => {
+                      const projectLink = resolveLegacyPortfolioLink(
+                        proj.link,
+                        "noopener noreferrer"
+                      );
+                      if (!legacyPortfolioLinkShows(proj.link, projectLink)) return null;
+                      return (
+                        <div className="mt-4 pt-4 border-t border-white/20">
+                          <a
+                            href={projectLink.href}
+                            target="_blank"
+                            rel={projectLink.rel}
+                            className="inline-flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition-colors shadow-lg border border-blue-500"
+                          >
+                            <FaExternalLinkAlt className="w-3 h-3" />
+                            <span className="text-white">View Project</span>
+                          </a>
+                        </div>
+                      );
+                    })()}
                 </div>
               </>
             )}
