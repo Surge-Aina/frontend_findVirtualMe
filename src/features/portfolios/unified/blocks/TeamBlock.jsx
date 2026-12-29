@@ -1,3 +1,4 @@
+import { publicLazyImageAttrs } from "@/shared/config/portfolioPublicPerfA11y";
 import { isComponentTeamEnabled } from "../componentTeamFlag";
 import { sanitizeHttpOrSameSitePath } from "./featureUrlUtils";
 
@@ -59,7 +60,12 @@ export default function TeamBlock({ template, ...data }) {
               <div key={index} className={cardClass}>
                 <div className="mb-4 flex items-center gap-4">
                   {imageUrl ? (
-                    <img src={imageUrl} alt={item.name || "Team member"} className="h-16 w-16 rounded-2xl object-cover" />
+                    <img
+                      src={imageUrl}
+                      alt={item.name || "Team member"}
+                      className="h-16 w-16 rounded-2xl object-cover"
+                      {...publicLazyImageAttrs()}
+                    />
                   ) : (
                     <div
                       className={isAgent ? "flex h-16 w-16 items-center justify-center rounded-2xl bg-white/10 text-lg font-semibold text-[color:var(--agent-text)]" : "flex h-16 w-16 items-center justify-center rounded-2xl bg-gray-200 text-lg font-semibold text-gray-700"}

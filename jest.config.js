@@ -25,6 +25,8 @@ export default {
     ],
   },
   moduleNameMapper: {
+    "^@portfolio-monaco-editor-adapter$":
+      "<rootDir>/src/features/portfolios/unified/MonacoEditorAdapter.sync.jsx",
     "^@/(.*)$": "<rootDir>/src/$1",
     "\\.(css|scss|sass|less)$": "identity-obj-proxy",
     "\\.(jpg|jpeg|png|gif|webp|svg)$": "<rootDir>/src/__mocks__/fileMock.js",

@@ -1,25 +1,14 @@
 import { useEffect } from "react";
+import { applyPortfolioSeoMetadata } from "@/shared/config/portfolioPublicPerfA11y";
+import { usePortfolioView } from "../context/PortfolioViewContext";
 
 export default function SeoBlock({ template: _, ...data }) {
+  const deferMetadata = usePortfolioView()?.deferSeoMetadata;
+
   useEffect(() => {
-    if (data.siteTitle) {
-      document.title = data.siteTitle;
-    }
-
-    const setMeta = (name, content) => {
-      if (!content) return;
-      let el = document.querySelector(`meta[name="${name}"]`);
-      if (!el) {
-        el = document.createElement("meta");
-        el.setAttribute("name", name);
-        document.head.appendChild(el);
-      }
-      el.setAttribute("content", content);
-    };
-
-    setMeta("description", data.metaDescription);
-    setMeta("keywords", data.keywords);
-  }, [data.siteTitle, data.metaDescription, data.keywords]);
+    if (deferMetadata) return;
+    applyPortfolioSeoMetadata(data);
+  }, [deferMetadata, data.siteTitle, data.metaDescription, data.keywords]);
 
   return null;
 }

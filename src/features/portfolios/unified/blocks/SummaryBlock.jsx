@@ -1,4 +1,5 @@
 import { FaEnvelope, FaPhone, FaMapMarkerAlt, FaFileAlt } from "react-icons/fa";
+import { publicLazyImageAttrs } from "@/shared/config/portfolioPublicPerfA11y";
 import { usePortfolioView } from "../context/PortfolioViewContext";
 import { isSanitizeSummaryLinksEnabled } from "../sanitizeSummaryLinksFlag";
 import { isMeaningfulContactValue } from "./contactDisplay";
@@ -93,6 +94,7 @@ export default function SummaryBlock({ template, ...data }) {
                     src={data.profileImage}
                     alt=""
                     className="w-24 h-24 rounded-md object-cover border-2 border-[var(--ds-accent)]/60 shadow-[0_0_20px_var(--ds-accent-glow)]"
+                    {...publicLazyImageAttrs()}
                   />
                 </div>
               )}
@@ -211,6 +213,7 @@ export default function SummaryBlock({ template, ...data }) {
                   alt={data.name}
                   className="w-28 h-28 rounded-[1.25rem] object-cover border-4 shadow-lg"
                   style={{ borderColor: "var(--agent-accent)" }}
+                  {...publicLazyImageAttrs()}
                 />
               )}
               <div className="flex-1 text-center md:text-left">
@@ -316,6 +319,7 @@ export default function SummaryBlock({ template, ...data }) {
                 className={`w-28 h-28 rounded-full object-cover border-4 shadow-lg ${
                   template === "dataScientist" ? "border-emerald-500" : "border-blue-500"
                 }`}
+                {...publicLazyImageAttrs()}
               />
             )}
             <div className="flex-1 text-center md:text-left">

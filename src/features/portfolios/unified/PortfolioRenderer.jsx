@@ -13,6 +13,11 @@ import "./portfolio-themes/dataScientist.css";
 import "./portfolio-themes/agent.css";
 import { resolveAgentTheme } from "./portfolio-themes/agentThemeResolver";
 import { resolvePublicSiteName } from "./portfolioSiteName";
+import {
+  applyPortfolioSeoMetadata,
+  isPortfolioPublicPerfA11yEnabled,
+  portfolioPublicSectionDomId,
+} from "@/shared/config/portfolioPublicPerfA11y";
 
 const SINGLE_SECTION_VIEW_TEMPLATES = new Set(["healthcare", "projectManager", "dataScientist"]);
 
@@ -68,12 +73,16 @@ function renderSections(sections, template, options = {}) {
     }
   }
 
+  const perfA11y = isPortfolioPublicPerfA11yEnabled();
+  const seenSectionTypes = perfA11y ? new Set() : null;
+
   return list.map((section) => {
     const Component = BLOCK_COMPONENTS[section.type];
     if (!Component) return null;
     const key = section._id || `section-${section.order}-${section.type}`;
     const data = section.data || {};
     const showBanner = data.pageBanner?.enabled === true;
+    const sectionDomId = portfolioPublicSectionDomId(section, seenSectionTypes, perfA11y);
     const inner = (
       <Component template={template} {...data} sectionId={section._id} />
     );
@@ -81,7 +90,7 @@ function renderSections(sections, template, options = {}) {
     return (
       <div
         key={key}
-        id={section.type}
+        id={sectionDomId}
         className={`${scrollClass} min-h-[min(85vh,22rem)] sm:min-h-[min(80vh,24rem)]`}
       >
         {showBanner ? (
@@ -137,6 +146,7 @@ function PortfolioViewInner({ portfolio }) {
 
   const sections = useMemo(() => portfolio.sections || [], [portfolio.sections]);
   const visibleSections = useMemo(() => filterVisibleSections(sections), [sections]);
+  const perfA11y = isPortfolioPublicPerfA11yEnabled();
   const summarySection = visibleSections.find((s) => s.type === "summary");
   const publicSiteName = resolvePublicSiteName(portfolio);
   const singleSectionView = isAgent
@@ -152,10 +162,20 @@ function PortfolioViewInner({ portfolio }) {
     [singleSectionView, visibleSections, location.hash, portfolio.template]
   );
 
+  const seoData = useMemo(() => {
+    if (!perfA11y) return null;
+    return visibleSections.find((s) => s.type === "seo")?.data ?? null;
+  }, [perfA11y, visibleSections]);
+
   useEffect(() => {
     if (!singleSectionView || !activeSectionType) return;
     window.scrollTo({ top: 0, behavior: "auto" });
   }, [singleSectionView, activeSectionType]);
+
+  useEffect(() => {
+    if (!perfA11y) return undefined;
+    return applyPortfolioSeoMetadata(seoData, { fallbackTitle: publicSiteName });
+  }, [perfA11y, seoData, publicSiteName]);
 
   return (
     <PortfolioViewProvider portfolio={portfolio}>
@@ -195,10 +215,17 @@ function PortfolioViewInner({ portfolio }) {
 export default function PortfolioRenderer({ portfolioData: prefetched }) {
   const { id } = useParams();
   const { setPortfolioId, setPortfolioType, setPortfolioOwner } = usePortfolio();
+  const perfA11y = isPortfolioPublicPerfA11yEnabled();
 
   const [portfolio, setPortfolio] = useState(prefetched || null);
   const [loading, setLoading] = useState(!prefetched);
   const [error, setError] = useState(null);
+  const [retryToken, setRetryToken] = useState(0);
+
+  const retryLoad = () => {
+    setError(null);
+    setRetryToken((n) => n + 1);
+  };
 
   useEffect(() => {
     if (prefetched) {
@@ -215,6 +242,7 @@ export default function PortfolioRenderer({ portfolioData: prefetched }) {
       .then((res) => {
         if (cancelled) return;
         setPortfolio(res.data);
+        setError(null);
       })
       .catch((err) => {
         if (cancelled) return;
@@ -227,7 +255,7 @@ export default function PortfolioRenderer({ portfolioData: prefetched }) {
     return () => {
       cancelled = true;
     };
-  }, [id, prefetched]);
+  }, [id, prefetched, retryToken]);
 
   useEffect(() => {
     if (!portfolio) return;
@@ -244,6 +272,19 @@ export default function PortfolioRenderer({ portfolioData: prefetched }) {
   }, [portfolio, setPortfolioId, setPortfolioType, setPortfolioOwner]);
 
   if (loading) {
+    if (perfA11y) {
+      return (
+        <div
+          className="flex items-center justify-center min-h-screen"
+          role="status"
+          aria-live="polite"
+          aria-busy="true"
+        >
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600" />
+          <span className="sr-only">Loading portfolio</span>
+        </div>
+      );
+    }
     return (
       <div className="flex items-center justify-center min-h-screen">
         <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600" />
@@ -252,6 +293,23 @@ export default function PortfolioRenderer({ portfolioData: prefetched }) {
   }
 
   if (error) {
+    if (perfA11y) {
+      return (
+        <div className="flex items-center justify-center min-h-screen px-4">
+          <div className="text-center max-w-md" role="alert">
+            <h2 className="text-2xl font-bold text-gray-900 mb-2">Portfolio Not Found</h2>
+            <p className="text-gray-600 mb-4">{error}</p>
+            <button
+              type="button"
+              className="inline-flex items-center justify-center rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700"
+              onClick={retryLoad}
+            >
+              Try again
+            </button>
+          </div>
+        </div>
+      );
+    }
     return (
       <div className="flex items-center justify-center min-h-screen">
         <div className="text-center">

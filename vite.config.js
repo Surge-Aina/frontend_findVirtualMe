@@ -5,11 +5,19 @@ import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const portfolioPublicPerfA11y =
+  process.env.VITE_PORTFOLIO_PUBLIC_PERF_A11Y_ENABLED === "true";
 
 export default defineConfig({
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "src"),
+      "@portfolio-monaco-editor-adapter": path.resolve(
+        __dirname,
+        portfolioPublicPerfA11y
+          ? "src/features/portfolios/unified/MonacoEditorAdapter.lazy.jsx"
+          : "src/features/portfolios/unified/MonacoEditorAdapter.sync.jsx"
+      ),
     },
   },
 
