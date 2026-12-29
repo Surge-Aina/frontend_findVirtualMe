@@ -15,6 +15,6 @@ describe("mcpConnectOnboarding flag", () => {
 
   it("exposes read-only and editing preset scope lists", () => {
     expect(MCP_CONNECT_READ_ONLY_SCOPES).toEqual(["sites:read", "profile:read"]);
-    expect(MCP_CONNECT_EDITING_PRESET_SCOPES).toEqual(["sites:read", "profile:read", "sites:write"]);
+    expect(MCP_CONNECT_EDITING_PRESET_SCOPES).toEqual(["sites:read", "sites:write"]);
   });
 });

@@ -144,13 +144,17 @@ describe("MCP connect onboarding", () => {
       expect(screen.getByRole("checkbox", { name: /Edit sites/i })).not.toBeChecked();
     });
 
-    it("applies editing preset including sites:write from the preset button", async () => {
+    it("applies editing preset with sites:read and sites:write only from the preset button", async () => {
       const user = userEvent.setup();
       renderApiKeys();
       await screen.findByText("Partner reader");
       await user.click(screen.getByRole("button", { name: "Use AI editing preset (edit + publish)" }));
       expect(screen.getByLabelText("Name")).toHaveValue("MCP connector");
+      expect(
+        screen.getByRole("checkbox", { name: /List and read this account's websites/i })
+      ).toBeChecked();
       expect(screen.getByRole("checkbox", { name: /Edit sites/i })).toBeChecked();
+      expect(screen.getByRole("checkbox", { name: /Business profile/i })).not.toBeChecked();
       expect(screen.getByText(/Adds sites:write so your partner can edit site drafts/i)).toBeInTheDocument();
     });
 
@@ -176,6 +180,28 @@ describe("MCP connect onboarding", () => {
       expect(axiosAuth.post).toHaveBeenCalledTimes(1);
       resolvePost();
       expect(await screen.findByRole("dialog", { name: "Copy your API key" })).toBeInTheDocument();
+    });
+
+    it("restores focus to the create key control after copy and close", async () => {
+      const user = userEvent.setup();
+      axiosAuth.post.mockResolvedValue({
+        data: {
+          data: { ...activeKey, id: "key_new", name: "MCP connector" },
+          secret: EXAMPLE_SECRET,
+        },
+      });
+      renderApiKeys("/developer?mcp=1");
+      await screen.findByText("Partner reader");
+      const createButton = screen.getByRole("button", { name: "Create key" });
+      createButton.focus();
+      expect(document.activeElement).toBe(createButton);
+      await user.click(createButton);
+      const dialog = await screen.findByRole("dialog", { name: "Copy your API key" });
+      expect(dialog).toBeInTheDocument();
+      await user.click(screen.getByRole("button", { name: "Copy" }));
+      await user.click(screen.getByRole("button", { name: "I have stored this" }));
+      await waitFor(() => expect(screen.queryByRole("dialog", { name: "Copy your API key" })).not.toBeInTheDocument());
+      expect(document.activeElement).toBe(createButton);
     });
 
     it("allows closing the secret modal without copy after a warning", async () => {

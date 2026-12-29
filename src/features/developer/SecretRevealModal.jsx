@@ -86,6 +86,7 @@ function ConnectOnboardingSecretRevealModal({
   onClose,
   nextStepHref = "",
   nextStepLabel = "",
+  restoreFocusRef,
 }) {
   const [copied, setCopied] = useState(false);
   const [copyFailed, setCopyFailed] = useState(false);
@@ -110,6 +111,7 @@ function ConnectOnboardingSecretRevealModal({
     isOpen: true,
     onClose: handleClose,
     dialogRef,
+    restoreFocusRef,
   });
 
   const handleCopy = async () => {
@@ -205,6 +207,7 @@ export default function SecretRevealModal({
   requireCopyBeforeDismiss: _requireCopyBeforeDismiss = false,
   nextStepHref = "",
   nextStepLabel = "",
+  restoreFocusRef,
 }) {
   if (!connectOnboardingA11y) {
     return (
@@ -221,6 +224,7 @@ export default function SecretRevealModal({
       onClose={onClose}
       nextStepHref={nextStepHref}
       nextStepLabel={nextStepLabel}
+      restoreFocusRef={restoreFocusRef}
     />
   );
 }

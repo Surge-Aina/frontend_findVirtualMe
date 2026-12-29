@@ -7,7 +7,7 @@ export function isMcpConnectOnboardingEnabled(env = import.meta.env) {
 export const MCP_CONNECT_READ_ONLY_SCOPES = ["sites:read", "profile:read"];
 
 /** Scopes applied by the AI editing preset (includes draft edits and publish). */
-export const MCP_CONNECT_EDITING_PRESET_SCOPES = ["sites:read", "profile:read", "sites:write"];
+export const MCP_CONNECT_EDITING_PRESET_SCOPES = ["sites:read", "sites:write"];
 
 /** @deprecated Use MCP_CONNECT_EDITING_PRESET_SCOPES */
 export const MCP_CONNECT_RECOMMENDED_SCOPES = MCP_CONNECT_EDITING_PRESET_SCOPES;

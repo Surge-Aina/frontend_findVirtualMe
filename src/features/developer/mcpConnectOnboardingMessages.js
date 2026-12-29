@@ -9,10 +9,10 @@ export const MCP_CONNECT_SECRET_NEXT_HINT =
   "After you store the key, add the MCP server URL in your assistant and sign in with OAuth or paste this bearer token.";
 
 export const MCP_CONNECT_API_KEYS_LEDE =
-  "Create keys for assistants that read your sites and save edits as drafts until you publish. Keys use your FindVirtualMe login.";
+  "Create keys to connect your own AI assistant or a partner's — they read your sites and save edits as drafts until you publish. Keys use your FindVirtualMe login.";
 
 export const MCP_CONNECT_SECRET_WARNING =
-  "This secret is shown once. Copy it now and store it somewhere safe. FindVirtualMe cannot show it again. Anyone with this key can use the scopes you selected, including sites:read and sites:write.";
+  "This secret is shown once. Copy it now and store it somewhere safe. FindVirtualMe cannot show it again. Anyone with this key — including you when connecting your own AI assistant, or a partner — can use the scopes you selected, including sites:read and sites:write.";
 
 export const MCP_CONNECT_EMPTY_KEYS_MESSAGE =
   "No API keys yet. Create one with sites:read (and sites:write if your partner will edit) so your assistant can work with your sites.";

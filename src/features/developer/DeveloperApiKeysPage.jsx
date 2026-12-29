@@ -70,6 +70,12 @@ export default function DeveloperApiKeysPage() {
   const [revealed, setRevealed] = useState(null);
   const [confirm, setConfirm] = useState(null);
   const createInFlightRef = useRef(false);
+  const returnFocusRef = useRef(null);
+
+  const captureReturnFocus = () => {
+    const active = document.activeElement;
+    returnFocusRef.current = active instanceof HTMLElement ? active : null;
+  };
 
   useEffect(() => {
     if (!token) navigate("/");
@@ -119,6 +125,7 @@ export default function DeveloperApiKeysPage() {
       setFormError("Select at least one scope.");
       return;
     }
+    captureReturnFocus();
     createInFlightRef.current = true;
     setCreating(true);
     setFormError("");
@@ -351,7 +358,10 @@ export default function DeveloperApiKeysPage() {
                       <div className="flex gap-2">
                         <button
                           type="button"
-                          onClick={() => askRotate(key)}
+                          onClick={() => {
+                            captureReturnFocus();
+                            askRotate(key);
+                          }}
                           className="px-4 py-2 rounded-lg border border-gray-300 text-gray-700 hover:bg-gray-100 transition"
                           aria-label={
                             connectOnboarding ? `Rotate API key ${keyAccessibleRef(key)}` : undefined
@@ -388,6 +398,7 @@ export default function DeveloperApiKeysPage() {
           connectOnboardingA11y={Boolean(revealed.connectOnboarding)}
           nextStepHref={revealed.connectOnboarding ? "/developers/connect-ai" : ""}
           nextStepLabel={revealed.connectOnboarding ? MCP_CONNECT_SECRET_NEXT_LABEL : ""}
+          restoreFocusRef={revealed.connectOnboarding ? returnFocusRef : undefined}
           onClose={() => setRevealed(null)}
         />
       ) : null}
