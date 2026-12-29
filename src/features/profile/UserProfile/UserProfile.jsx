@@ -13,13 +13,23 @@ import {
   Webhook,
   Blocks,
 } from "lucide-react";
-import React, { useState, useEffect, useContext } from "react";
+import React, { useState, useEffect, useContext, useRef } from "react";
 import { toast } from "react-toastify";
 import ManageBillingComponent from "./ManageBillingComponent";
 import { AuthContext } from "@/shared/context/AuthContext";
 import axiosAuth from "@/shared/api/axiosAuth";
 import { logApiError } from "@/shared/api/safeLog";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { portfolioApi } from "@/shared/api/portfolioApi";
+import { isByodAttachUiEnabled } from "@/shared/config/byodAttachUi";
+import {
+  attachmentErrorMessage,
+  byodCustomDomainErrorMessage,
+  mergeAttachPortfolioOptions,
+  normalizeByodHostnameInput,
+  portfolioAttachOptionLabel,
+  validateByodHostname,
+} from "@/features/profile/domains/byodAttach";
 import DomainLookup from "./DomainLookup";
 import { DomainVerifyStatus, interpretDomainVerifyResult } from "@/features/profile/domains/customDomainUi";
 import {
@@ -55,13 +65,6 @@ export default function UserProfile() {
   const [portfolioVisible, setPortfolioVisible] = useState(true);
   const { user, setUser, token } = useContext(AuthContext);
   const navigate = useNavigate();
-  const [domains, setDomains] = useState([]);
-  const [loadingDomains, setLoadingDomains] = useState(false);
-  const [newDomain, setNewDomain] = useState("");
-  const [addingDomain, setAddingDomain] = useState(false);
-  const [domainSetup, setDomainSetup] = useState(null);
-  const [domainDnsHints, setDomainDnsHints] = useState(() => readDomainDnsHints());
-  const [domainVerifyById, setDomainVerifyById] = useState({});
   const [searchParams, setSearchParams] = useSearchParams();
   const [passwordForm, setPasswordForm] = useState({
     currentPassword: "",
@@ -110,13 +113,6 @@ export default function UserProfile() {
     setEditData(user);
     setLoading(false);
   }, [user, token]);
-
-  // load domains when the tab is selected
-  useEffect(() => {
-    if (currentTab === "Domain Management") {
-      loadDomains();
-    }
-  }, [currentTab]);
 
   const passwordRegex = /^(?=.*[A-Z])(?=.*[a-z])(?=.*\d)(?=.*[@$!%*?&]).{8,}$/;
 
@@ -169,158 +165,6 @@ export default function UserProfile() {
     special: /[@$!%*?&]/.test(password),
   });
   const passwordChecks = getPasswordChecks(passwordForm.newPassword);
-
-  // domain management functions
-  const loadDomains = async () => {
-    setLoadingDomains(true);
-    try {
-      // const response = await axiosAuth.get(`${apiUrl}/api/domains/myDomains`);
-      // // always set an array, even if the response structure is different
-      // const domainsData = response.data?.domains || response.data || [];
-      const [routerRes, myDomainsRes] = await Promise.all([
-        axiosAuth.get(`/api/domains/router`),
-        axiosAuth.get(`${apiUrl}/api/domains/myDomains`).catch(() => null),
-      ]);
-      const domainsData = routerRes.data;
-      const hints = readDomainDnsHints();
-      setDomainDnsHints(hints);
-
-      const userDomains = myDomainsRes?.data?.domains;
-      const metaByName = {};
-      if (Array.isArray(userDomains)) {
-        for (const entry of userDomains) {
-          if (!entry?.domain) continue;
-          metaByName[entry.domain] = {
-            status: entry.status,
-            provider: entry.provider ?? entry.hostingProvider,
-            dnsConfigured: entry.dnsConfigured,
-            records: entry.records,
-            instructions: entry.instructions,
-            apexGuidance: entry.apexGuidance,
-          };
-        }
-      }
-
-      const merged = (Array.isArray(domainsData) ? domainsData : []).map((row) => {
-        const name = row.domain;
-        const meta = metaByName[name] || {};
-        const hint = hints[name];
-        return {
-          ...row,
-          status: meta.status ?? row.status,
-          provider: row.provider ?? meta.provider ?? hint?.provider,
-          records: row.records ?? meta.records ?? hint?.records,
-          instructions: row.instructions ?? meta.instructions ?? hint?.instructions,
-          apexGuidance: row.apexGuidance ?? meta.apexGuidance ?? hint?.apexGuidance,
-        };
-      });
-      setDomains(merged);
-    } catch (error) {
-      logApiError(error, "Failed to load domains");
-      if (error.response?.status !== 404) {
-        toast.error("Failed to load domains");
-      }
-      setDomains([]);
-    } finally {
-      setLoadingDomains(false);
-    }
-  };
-
-  const handleAddDomain = async () => {
-    if (!newDomain.trim()) return;
-
-    setAddingDomain(true);
-    try {
-      const response = await axiosAuth.post(`${apiUrl}/api/domains/custom`, {
-        domain: newDomain.trim(),
-      });
-      const data = response.data || {};
-
-      const setup = {
-        domain: data.domain || newDomain.trim(),
-        records: data.records || [],
-        apexGuidance: data.apexGuidance || null,
-        instructions: data.instructions || null,
-        provider: data.provider,
-      };
-      setDomainSetup(setup);
-      persistDomainDnsHint(setup.domain, setup);
-      setDomainDnsHints(readDomainDnsHints());
-
-      await loadDomains();
-      setNewDomain("");
-      toast.success("Domain added successfully!");
-    } catch (error) {
-      logApiError(error, "Failed to add domain");
-      toast.error(error.response?.data?.message || "Failed to add domain");
-    } finally {
-      setAddingDomain(false);
-    }
-  };
-
-  const handleRemoveDomain = async (domainId) => {
-    if (!window.confirm("Are you sure you want to remove this domain?")) return;
-
-    try {
-      //delete from users domain array
-      await axiosAuth.delete(`${apiUrl}/api/domains/${domainId}`);
-      await axiosAuth.delete(`/api/domains/router/${domainId}`);
-
-      setDomains((prev) => prev.filter((domain) => domain._id !== domainId));
-      toast.success("Domain removed successfully!");
-    } catch (error) {
-      logApiError(error, "Failed to remove domain");
-      toast.error("Failed to remove domain");
-    }
-  };
-
-  const handleVerifyDomain = async (domainId) => {
-    try {
-      // Find the domain to get its domain name
-      const domain = domains.find((d) => d._id === domainId);
-      if (!domain) {
-        toast.error("Domain not found");
-        return;
-      }
-
-      const response = await axiosAuth.post(`${apiUrl}/api/domains/verify/${domain.domain}`);
-      const interpreted = interpretDomainVerifyResult(response.status, response.data);
-
-      if (interpreted.kind === "cloudflare") {
-        setDomainVerifyById((prev) => ({
-          ...prev,
-          [domainId]: { status: interpreted.status, reason: interpreted.reason },
-        }));
-      }
-
-      if (interpreted.toast === "success") {
-        await loadDomains();
-        toast.success("Domain verification completed!");
-      } else if (interpreted.toast === "info") {
-        toast.info(interpreted.message);
-      } else if (interpreted.kind === "vercel") {
-        toast.error(interpreted.message);
-      } else {
-        toast.error(interpreted.message);
-      }
-    } catch (error) {
-      logApiError(error, "Failed to verify domain");
-      const status = error.response?.status;
-      const data = error.response?.data;
-      const interpreted = interpretDomainVerifyResult(status, data);
-
-      if (interpreted.kind === "cloudflare") {
-        setDomainVerifyById((prev) => ({
-          ...prev,
-          [domainId]: { status: interpreted.status, reason: interpreted.reason },
-        }));
-        toast.error(interpreted.message);
-        return;
-      }
-
-      toast.error(data?.message || "Failed to verify domain");
-    }
-  };
 
   // Handle input changes in edit mode
   const handleChange = (e) => {
@@ -623,93 +467,7 @@ export default function UserProfile() {
       {/* Billing */}
       {currentTab === "Billing" && <ManageBillingComponent />}
       {/* Domain Management */}
-      {currentTab === "Domain Management" && (
-        <main className="flex flex-col justify-center items-start py-12 px-4 md:px-12 bg-gray-50 dark:bg-neutral-950 w-full min-w-0">
-          {/* Domain lookup */}
-          <section className="w-full min-w-0">
-            <DomainLookup />
-          </section>
-
-          <section className="w-full max-w-4xl min-w-0 bg-white dark:bg-neutral-900 rounded-2xl shadow border border-gray-200 dark:border-neutral-700 p-4 sm:p-8">
-            <div className="mb-8">
-              <h2 className="text-xl font-semibold text-gray-900 dark:text-neutral-100 mb-2">Domain Management</h2>
-              <p className="text-gray-600 dark:text-neutral-400">Connect custom domains to your portfolios and manage DNS settings.</p>
-            </div>
-
-            {/* =============== removed for now -- possible addition later on -carlosG==============*/}
-            {/* Add New Domain */}
-            <div className="border border-gray-200 dark:border-neutral-600 rounded-lg p-6 mb-6 dark:bg-neutral-800/30">
-              <h3 className="text-lg font-medium text-gray-900 dark:text-neutral-100 mb-4">Add New Domain</h3>
-              <div className="flex flex-col sm:flex-row gap-3">
-                <input
-                  type="text"
-                  placeholder="Enter your domain (e.g., myportfolio.com)"
-                  value={newDomain}
-                  onChange={(e) => setNewDomain(e.target.value)}
-                  className="flex-1 min-w-0 rounded-lg border border-gray-300 dark:border-neutral-600 dark:bg-neutral-800 px-4 py-2 text-gray-900 dark:text-neutral-100 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                  onKeyDown={(e) => e.key === "Enter" && handleAddDomain()}
-                />
-                <button
-                  onClick={handleAddDomain}
-                  disabled={!newDomain.trim() || addingDomain}
-                  className="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:bg-gray-400 disabled:cursor-not-allowed transition shrink-0"
-                >
-                  {addingDomain ? "Adding..." : "Add Domain"}
-                </button>
-              </div>
-              <p className="text-sm text-gray-500 dark:text-neutral-500 mt-2">
-                Make sure you own this domain and can configure its DNS settings.
-              </p>
-              {domainSetup &&
-              (hasDnsSetupPanelContent(domainSetup) ||
-                shouldShowVercelStaticInstructions(domainSetup.provider)) ? (
-                <CustomDomainDnsGuidance setup={domainSetup} titlePrefix="DNS records" />
-              ) : null}
-            </div>
-
-            {/* Existing Domains */}
-            <div className="space-y-4">
-              <h3 className="text-lg font-medium text-gray-900 dark:text-neutral-100">Your Domains</h3>
-
-              {loadingDomains ? (
-                <div className="text-center py-12">
-                  <div className="text-gray-500 dark:text-neutral-400">Loading domains...</div>
-                </div>
-              ) : !Array.isArray(domains) || domains.length === 0 ? (
-                <div className="text-center py-12 border border-gray-200 dark:border-neutral-600 rounded-lg dark:bg-neutral-800/30">
-                  <PanelsTopLeft className="w-12 h-12 text-gray-400 dark:text-neutral-500 mx-auto mb-4" />
-                  <h4 className="text-lg font-medium text-gray-900 dark:text-neutral-100 mb-2">No domains added yet</h4>
-                  <p className="text-gray-600 dark:text-neutral-400">Add your first custom domain to get started.</p>
-                </div>
-              ) : (
-                <div className="space-y-3">
-                  {domains.map((domain) => (
-                    <DomainCard
-                      key={domain._id || domain.id || Math.random()}
-                      domain={domain}
-                      portfolios={user?.portfolios || []}
-                      onRemove={handleRemoveDomain}
-                      onVerify={handleVerifyDomain}
-                      verifyStatus={domainVerifyById[domain._id]}
-                      dnsHints={domainDnsHints}
-                    />
-                  ))}
-                </div>
-              )}
-            </div>
-
-            {listShowsVercelStaticBlock(domains, domainDnsHints) ? (
-              <div className="mt-8">
-                <VercelDnsConfigurationInstructions
-                  showApexA={domains.some(
-                    (d) => shouldShowVercelStaticInstructions(d.provider ?? domainDnsHints[d.domain]?.provider) && isApexDomain(d.domain),
-                  )}
-                />
-              </div>
-            ) : null}
-          </section>
-        </main>
-      )}
+      {currentTab === "Domain Management" && <DomainManagementPanel apiUrl={apiUrl} user={user} />}
       {/* {currentTab === "QR Customization" && (
         <main className="flex-1 flex justify-center items-start py-12 px-4 md:px-12 bg-gray-50 dark:bg-neutral-950">
           <section className="w-full max-w-4xl bg-white dark:bg-neutral-900 rounded-2xl shadow border border-gray-200 dark:border-neutral-700 p-8">
@@ -891,19 +649,547 @@ function ToggleSwitch({ enabled, onChange }) {
   );
 }
 
+function DomainManagementPanel({ apiUrl, user }) {
+  const attachUiOn = isByodAttachUiEnabled();
+  const [searchParams] = useSearchParams();
+  const [domains, setDomains] = useState([]);
+  const [loadingDomains, setLoadingDomains] = useState(false);
+  const [newDomain, setNewDomain] = useState("");
+  const [addingDomain, setAddingDomain] = useState(false);
+  const [domainSetup, setDomainSetup] = useState(null);
+  const [domainDnsHints, setDomainDnsHints] = useState(() => readDomainDnsHints());
+  const [domainVerifyById, setDomainVerifyById] = useState({});
+  const [attachPortfolios, setAttachPortfolios] = useState([]);
+  const [loadingAttachPortfolios, setLoadingAttachPortfolios] = useState(false);
+  const [attachPortfolioLoadError, setAttachPortfolioLoadError] = useState(false);
+  const [selectedAttachPortfolioId, setSelectedAttachPortfolioId] = useState("");
+  const [domainFieldError, setDomainFieldError] = useState("");
+  const [attachFormError, setAttachFormError] = useState("");
+  const addDomainSubmitLockRef = useRef(false);
+  const lastAppliedQueryPortfolioIdRef = useRef(undefined);
+
+  const legacyPortfolios = user?.portfolios || [];
+  const portfolioOptions = attachUiOn
+    ? mergeAttachPortfolioOptions(legacyPortfolios, attachPortfolios)
+    : legacyPortfolios;
+
+  const loadDomains = async () => {
+    setLoadingDomains(true);
+    try {
+      const [routerRes, myDomainsRes] = await Promise.all([
+        axiosAuth.get(`/api/domains/router`),
+        axiosAuth.get(`${apiUrl}/api/domains/myDomains`).catch(() => null),
+      ]);
+      const domainsData = routerRes.data;
+      const hints = readDomainDnsHints();
+      setDomainDnsHints(hints);
+
+      const userDomains = myDomainsRes?.data?.domains;
+      const metaByName = {};
+      if (Array.isArray(userDomains)) {
+        for (const entry of userDomains) {
+          if (!entry?.domain) continue;
+          metaByName[entry.domain] = {
+            status: entry.status,
+            provider: entry.provider ?? entry.hostingProvider,
+            dnsConfigured: entry.dnsConfigured,
+            records: entry.records,
+            instructions: entry.instructions,
+            apexGuidance: entry.apexGuidance,
+          };
+        }
+      }
+
+      const merged = (Array.isArray(domainsData) ? domainsData : []).map((row) => {
+        const name = row.domain;
+        const meta = metaByName[name] || {};
+        const hint = hints[name];
+        return {
+          ...row,
+          status: meta.status ?? row.status,
+          provider: row.provider ?? meta.provider ?? hint?.provider,
+          records: row.records ?? meta.records ?? hint?.records,
+          instructions: row.instructions ?? meta.instructions ?? hint?.instructions,
+          apexGuidance: row.apexGuidance ?? meta.apexGuidance ?? hint?.apexGuidance,
+        };
+      });
+      setDomains(merged);
+    } catch (error) {
+      logApiError(error, "Failed to load domains");
+      if (error.response?.status !== 404) {
+        toast.error("Failed to load domains");
+      }
+      setDomains([]);
+    } finally {
+      setLoadingDomains(false);
+    }
+  };
+
+  useEffect(() => {
+    loadDomains();
+  }, []);
+
+  const queryPortfolioId = searchParams.get("portfolioId");
+
+  useEffect(() => {
+    if (!attachUiOn) {
+      return;
+    }
+
+    const optionIds = new Set(
+      portfolioOptions.map((p) => (p.portfolioId ? String(p.portfolioId) : "")).filter(Boolean),
+    );
+    const queryChanged = queryPortfolioId !== lastAppliedQueryPortfolioIdRef.current;
+
+    if (queryChanged) {
+      lastAppliedQueryPortfolioIdRef.current = queryPortfolioId;
+      if (queryPortfolioId) {
+        const id = String(queryPortfolioId);
+        setSelectedAttachPortfolioId(optionIds.has(id) ? id : "");
+      }
+      return;
+    }
+
+    if (queryPortfolioId) {
+      const id = String(queryPortfolioId);
+      if (optionIds.has(id)) {
+        setSelectedAttachPortfolioId((prev) => (prev === "" ? id : prev));
+      }
+      return;
+    }
+
+    if (portfolioOptions.length === 1 && portfolioOptions[0].portfolioId) {
+      setSelectedAttachPortfolioId((prev) => prev || String(portfolioOptions[0].portfolioId));
+    }
+  }, [attachUiOn, queryPortfolioId, portfolioOptions]);
+
+  useEffect(() => {
+    if (!attachUiOn) {
+      return;
+    }
+
+    let cancelled = false;
+
+    const loadMine = async () => {
+      setLoadingAttachPortfolios(true);
+      try {
+        const res = await portfolioApi.getMine();
+        if (cancelled) return;
+        const rows = Array.isArray(res.data?.portfolios) ? res.data.portfolios : [];
+        setAttachPortfolios(rows);
+        setAttachPortfolioLoadError(false);
+      } catch (error) {
+        logApiError(error, "Failed to load portfolios for BYOD attach");
+        if (!cancelled) {
+          setAttachPortfolios([]);
+          setAttachPortfolioLoadError(true);
+        }
+      } finally {
+        if (!cancelled) {
+          setLoadingAttachPortfolios(false);
+        }
+      }
+    };
+
+    loadMine();
+    return () => {
+      cancelled = true;
+    };
+  }, [attachUiOn]);
+
+  const handleAddDomain = async () => {
+    if (!newDomain.trim()) return;
+    if (addDomainSubmitLockRef.current) return;
+
+    let domainPayload = newDomain.trim();
+    if (attachUiOn) {
+      setDomainFieldError("");
+      setAttachFormError("");
+      const validated = validateByodHostname(newDomain);
+      if (!validated.ok) {
+        setDomainFieldError(validated.error);
+        return;
+      }
+      domainPayload = validated.hostname;
+      setNewDomain(validated.hostname);
+    }
+
+    addDomainSubmitLockRef.current = true;
+    setAddingDomain(true);
+    try {
+      const body = { domain: domainPayload };
+      if (attachUiOn && selectedAttachPortfolioId) {
+        body.portfolioId = selectedAttachPortfolioId;
+      }
+
+      const response = await axiosAuth.post(`${apiUrl}/api/domains/custom`, body);
+      const data = response.data || {};
+
+      const setup = {
+        domain: data.domain || domainPayload,
+        records: data.records || [],
+        apexGuidance: data.apexGuidance || null,
+        instructions: data.instructions || null,
+        provider: data.provider,
+      };
+      setDomainSetup(setup);
+      persistDomainDnsHint(setup.domain, setup);
+      setDomainDnsHints(readDomainDnsHints());
+
+      await loadDomains();
+      setNewDomain("");
+      toast.success("Domain added successfully!");
+    } catch (error) {
+      logApiError(error, "Failed to add domain");
+      const message =
+        error.response?.data?.message ||
+        error.response?.data?.error ||
+        "Failed to add domain";
+      if (attachUiOn) {
+        setAttachFormError(byodCustomDomainErrorMessage(error));
+      } else {
+        toast.error(message);
+      }
+    } finally {
+      addDomainSubmitLockRef.current = false;
+      setAddingDomain(false);
+    }
+  };
+
+  const handleRemoveDomain = async (domainId) => {
+    if (!window.confirm("Are you sure you want to remove this domain?")) return;
+
+    try {
+      await axiosAuth.delete(`${apiUrl}/api/domains/${domainId}`);
+      await axiosAuth.delete(`/api/domains/router/${domainId}`);
+
+      setDomains((prev) => prev.filter((domain) => domain._id !== domainId));
+      toast.success("Domain removed successfully!");
+    } catch (error) {
+      logApiError(error, "Failed to remove domain");
+      toast.error("Failed to remove domain");
+    }
+  };
+
+  const handleVerifyDomain = async (domainId) => {
+    try {
+      const domain = domains.find((d) => d._id === domainId);
+      if (!domain) {
+        toast.error("Domain not found");
+        return;
+      }
+
+      const response = await axiosAuth.post(`${apiUrl}/api/domains/verify/${domain.domain}`);
+      const interpreted = interpretDomainVerifyResult(response.status, response.data);
+
+      if (interpreted.kind === "cloudflare") {
+        setDomainVerifyById((prev) => ({
+          ...prev,
+          [domainId]: { status: interpreted.status, reason: interpreted.reason },
+        }));
+      }
+
+      if (interpreted.toast === "success") {
+        await loadDomains();
+        toast.success("Domain verification completed!");
+      } else if (interpreted.toast === "info") {
+        toast.info(interpreted.message);
+      } else if (interpreted.kind === "vercel") {
+        toast.error(interpreted.message);
+      } else {
+        toast.error(interpreted.message);
+      }
+    } catch (error) {
+      logApiError(error, "Failed to verify domain");
+      const status = error.response?.status;
+      const data = error.response?.data;
+      const interpreted = interpretDomainVerifyResult(status, data);
+
+      if (interpreted.kind === "cloudflare") {
+        setDomainVerifyById((prev) => ({
+          ...prev,
+          [domainId]: { status: interpreted.status, reason: interpreted.reason },
+        }));
+        toast.error(interpreted.message);
+        return;
+      }
+
+      toast.error(data?.message || "Failed to verify domain");
+    }
+  };
+
+  const addDomainField = attachUiOn ? (
+    <ByodAttachAddDomainForm
+      newDomain={newDomain}
+      setNewDomain={setNewDomain}
+      setDomainFieldError={setDomainFieldError}
+      domainFieldError={domainFieldError}
+      attachFormError={attachFormError}
+      setAttachFormError={setAttachFormError}
+      selectedAttachPortfolioId={selectedAttachPortfolioId}
+      setSelectedAttachPortfolioId={setSelectedAttachPortfolioId}
+      portfolioOptions={portfolioOptions}
+      loadingAttachPortfolios={loadingAttachPortfolios}
+      attachPortfolioLoadError={attachPortfolioLoadError}
+      handleAddDomain={handleAddDomain}
+      addingDomain={addingDomain}
+    />
+  ) : (
+    <div className="flex flex-col sm:flex-row gap-3">
+      <input
+        type="text"
+        placeholder="Enter your domain (e.g., myportfolio.com)"
+        value={newDomain}
+        onChange={(e) => setNewDomain(e.target.value)}
+        className="flex-1 min-w-0 rounded-lg border border-gray-300 dark:border-neutral-600 dark:bg-neutral-800 px-4 py-2 text-gray-900 dark:text-neutral-100 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+        onKeyDown={(e) => e.key === "Enter" && handleAddDomain()}
+      />
+      <button
+        onClick={handleAddDomain}
+        disabled={!newDomain.trim() || addingDomain}
+        className="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:bg-gray-400 disabled:cursor-not-allowed transition shrink-0"
+      >
+        {addingDomain ? "Adding..." : "Add Domain"}
+      </button>
+    </div>
+  );
+
+  return (
+    <main className="flex flex-col justify-center items-start py-12 px-4 md:px-12 bg-gray-50 dark:bg-neutral-950 w-full min-w-0">
+      <section className="w-full min-w-0">
+        <DomainLookup />
+      </section>
+
+      <section className="w-full max-w-4xl min-w-0 bg-white dark:bg-neutral-900 rounded-2xl shadow border border-gray-200 dark:border-neutral-700 p-4 sm:p-8">
+        <div className="mb-8">
+          <h2 className="text-xl font-semibold text-gray-900 dark:text-neutral-100 mb-2">Domain Management</h2>
+          <p className="text-gray-600 dark:text-neutral-400">
+            Connect custom domains to your portfolios and manage DNS settings.
+          </p>
+        </div>
+
+        <div className="border border-gray-200 dark:border-neutral-600 rounded-lg p-6 mb-6 dark:bg-neutral-800/30">
+          <h3 className="text-lg font-medium text-gray-900 dark:text-neutral-100 mb-4">Add New Domain</h3>
+          {addDomainField}
+          <p className="text-sm text-gray-500 dark:text-neutral-500 mt-2">
+            Make sure you own this domain and can configure its DNS settings.
+          </p>
+          {domainSetup &&
+          (hasDnsSetupPanelContent(domainSetup) || shouldShowVercelStaticInstructions(domainSetup.provider)) ? (
+            <CustomDomainDnsGuidance setup={domainSetup} titlePrefix="DNS records" />
+          ) : null}
+        </div>
+
+        <div className="space-y-4">
+          <h3 className="text-lg font-medium text-gray-900 dark:text-neutral-100">Your Domains</h3>
+
+          {loadingDomains ? (
+            <div className="text-center py-12">
+              <div className="text-gray-500 dark:text-neutral-400">Loading domains...</div>
+            </div>
+          ) : !Array.isArray(domains) || domains.length === 0 ? (
+            <div className="text-center py-12 border border-gray-200 dark:border-neutral-600 rounded-lg dark:bg-neutral-800/30">
+              <PanelsTopLeft className="w-12 h-12 text-gray-400 dark:text-neutral-500 mx-auto mb-4" />
+              <h4 className="text-lg font-medium text-gray-900 dark:text-neutral-100 mb-2">No domains added yet</h4>
+              <p className="text-gray-600 dark:text-neutral-400">Add your first custom domain to get started.</p>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {domains.map((domain) => (
+                <DomainCard
+                  key={domain._id || domain.id || Math.random()}
+                  domain={domain}
+                  portfolios={portfolioOptions}
+                  onRemove={handleRemoveDomain}
+                  onVerify={handleVerifyDomain}
+                  verifyStatus={domainVerifyById[domain._id]}
+                  dnsHints={domainDnsHints}
+                  attachUiOn={attachUiOn}
+                />
+              ))}
+            </div>
+          )}
+        </div>
+
+        {listShowsVercelStaticBlock(domains, domainDnsHints) ? (
+          <div className="mt-8">
+            <VercelDnsConfigurationInstructions
+              showApexA={domains.some(
+                (d) =>
+                  shouldShowVercelStaticInstructions(d.provider ?? domainDnsHints[d.domain]?.provider) &&
+                  isApexDomain(d.domain),
+              )}
+            />
+          </div>
+        ) : null}
+      </section>
+    </main>
+  );
+}
+
+function ByodAttachAddDomainForm({
+  newDomain,
+  setNewDomain,
+  setDomainFieldError,
+  domainFieldError,
+  attachFormError,
+  setAttachFormError,
+  selectedAttachPortfolioId,
+  setSelectedAttachPortfolioId,
+  portfolioOptions,
+  loadingAttachPortfolios,
+  attachPortfolioLoadError,
+  handleAddDomain,
+  addingDomain,
+}) {
+  const domainInputId = "byod-attach-domain-input";
+  const portfolioSelectId = "byod-attach-portfolio-select";
+
+  return (
+  <div className="space-y-3">
+    <div>
+      <label htmlFor={domainInputId} className="block text-sm font-medium text-gray-700 dark:text-neutral-300 mb-1">
+        Domain hostname
+      </label>
+      <input
+        id={domainInputId}
+        type="text"
+        placeholder="Enter your domain (e.g., myportfolio.com)"
+        value={newDomain}
+        onChange={(e) => {
+          setNewDomain(e.target.value);
+          setDomainFieldError("");
+          setAttachFormError("");
+        }}
+        aria-invalid={domainFieldError ? "true" : undefined}
+        aria-describedby={domainFieldError ? `${domainInputId}-error` : undefined}
+        className="w-full min-w-0 rounded-lg border border-gray-300 dark:border-neutral-600 dark:bg-neutral-800 px-4 py-2 text-gray-900 dark:text-neutral-100 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+        onKeyDown={(e) => e.key === "Enter" && handleAddDomain()}
+        onBlur={() => {
+          const validated = validateByodHostname(newDomain);
+          if (validated.ok) {
+            setNewDomain(validated.hostname);
+            return;
+          }
+          const normalized = normalizeByodHostnameInput(newDomain);
+          if (normalized && normalized !== newDomain) {
+            setNewDomain(normalized);
+          }
+        }}
+      />
+      {domainFieldError ? (
+        <p id={`${domainInputId}-error`} role="alert" className="mt-1 text-sm text-red-600 dark:text-red-400">
+          {domainFieldError}
+        </p>
+      ) : null}
+    </div>
+
+    {attachPortfolioLoadError ? (
+      <p role="status" className="text-sm text-amber-700 dark:text-amber-400">
+        Could not load your full portfolio list. You can still use portfolios linked to your account below.
+      </p>
+    ) : null}
+
+    {portfolioOptions.length > 0 || loadingAttachPortfolios ? (
+      <div>
+        <label
+          htmlFor={portfolioSelectId}
+          className="block text-sm font-medium text-gray-700 dark:text-neutral-300 mb-1"
+        >
+          Portfolio
+        </label>
+        <select
+          id={portfolioSelectId}
+          className="w-full sm:max-w-md px-3 py-2 text-sm border border-gray-300 dark:border-neutral-600 rounded-lg bg-white dark:bg-neutral-800 dark:text-neutral-200"
+          value={selectedAttachPortfolioId}
+          onChange={(e) => setSelectedAttachPortfolioId(e.target.value)}
+          disabled={loadingAttachPortfolios}
+        >
+          <option value="">Select portfolio (optional)</option>
+          {portfolioOptions.map((portfolio) =>
+            portfolio.portfolioId ? (
+              <option key={portfolio.portfolioId} value={portfolio.portfolioId}>
+                {portfolioAttachOptionLabel(portfolio)}
+              </option>
+            ) : null,
+          )}
+        </select>
+      </div>
+    ) : !loadingAttachPortfolios ? (
+      <p className="text-sm text-gray-600 dark:text-neutral-400">
+        <Link to="/dashboard" className="text-blue-600 dark:text-blue-400 underline font-medium">
+          Go to your dashboard
+        </Link>{" "}
+        to create a portfolio before attaching a domain.
+      </p>
+    ) : null}
+
+    {attachFormError ? (
+      <p role="alert" className="text-sm text-red-600 dark:text-red-400">
+        {attachFormError}
+      </p>
+    ) : null}
+
+    <button
+      type="button"
+      onClick={handleAddDomain}
+      disabled={!newDomain.trim() || addingDomain}
+      className="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:bg-gray-400 disabled:cursor-not-allowed transition shrink-0"
+    >
+      {addingDomain ? "Adding..." : "Add Domain"}
+    </button>
+  </div>
+  );
+}
+
 // domain card component
-function DomainCard({ domain, onRemove, onVerify, verifyStatus, dnsHints = {}, portfolios = [] }) {
+function DomainCard({
+  domain,
+  onRemove,
+  onVerify,
+  verifyStatus,
+  dnsHints = {},
+  portfolios = [],
+  attachUiOn = false,
+}) {
   const setup = guidanceForDomain(domain, dnsHints);
   const showGuidance = domainNeedsDnsGuidance(domain, dnsHints);
   const [selectedPortfolio, setSelectedPortfolio] = useState(domain.portfolioId || "");
+  const [connectError, setConnectError] = useState("");
+  const [connectPending, setConnectPending] = useState(false);
+  const [connectSuccessMessage, setConnectSuccessMessage] = useState("");
   const portfolioList = Array.isArray(portfolios) ? portfolios : [];
 
-  const onConnectProject = async (domainName, portfolioId) => {
-    // Implement the logic to connect the domain to the selected portfolio type
+  const onConnectProject = async (_domainName, portfolioId) => {
+    if (attachUiOn) {
+      if (connectPending) return;
+      setConnectError("");
+      setConnectSuccessMessage("");
+      const previous = selectedPortfolio;
+      setSelectedPortfolio(portfolioId);
+      setConnectPending(true);
+      try {
+        const res = await axiosAuth.patch(`/api/domains/router/${domain._id}`, {
+          domain: domain.domain,
+          portfolioId: portfolioId,
+        });
+        setSelectedPortfolio(res.data.portfolioId);
+        const label = portfolioList.find((p) => p.portfolioId === portfolioId);
+        const attachedName = label ? portfolioAttachOptionLabel(label) : "portfolio";
+        setConnectSuccessMessage(`Attached ${domain.domain} to ${attachedName}.`);
+      } catch (error) {
+        logApiError(error, "Failed to connect domain to portfolio");
+        setSelectedPortfolio(previous);
+        setConnectError(attachmentErrorMessage(error));
+      } finally {
+        setConnectPending(false);
+      }
+      return;
+    }
+
     const res = await axiosAuth.patch(`/api/domains/router/${domain._id}`, {
       domain: domain.domain,
       portfolioId: portfolioId,
-      //optional: notes(String)
     });
     setSelectedPortfolio(res.data.portfolioId);
   };
@@ -947,28 +1233,42 @@ function DomainCard({ domain, onRemove, onVerify, verifyStatus, dnsHints = {}, p
           <button
             type="button"
             onClick={() => onVerify(domain._id)}
+            aria-label={attachUiOn ? `Verify ${domain.domain}` : undefined}
             className="px-3 py-1 text-sm border border-blue-300 dark:border-blue-700 text-blue-600 dark:text-blue-400 rounded hover:bg-blue-50 dark:hover:bg-blue-950/40 transition"
           >
             Verify
           </button>
-          {/* Domain Portfolio */}
+          {attachUiOn && portfolioList.length === 0 ? (
+            <Link
+              to="/dashboard"
+              className="text-sm text-blue-600 dark:text-blue-400 underline font-medium whitespace-nowrap"
+            >
+              Go to dashboard
+            </Link>
+          ) : null}
           {portfolioList.length > 0 && (
             <select
               className="px-2 py-1 text-sm border border-gray-300 dark:border-neutral-600 rounded bg-white dark:bg-neutral-800 dark:text-neutral-200 hover:border-gray-400 dark:hover:border-neutral-500 transition min-w-0"
               value={selectedPortfolio}
               onChange={(e) => onConnectProject(domain.domain, e.target.value)}
+              disabled={attachUiOn ? connectPending : undefined}
+              aria-label={attachUiOn ? `Portfolio for ${domain.domain}` : undefined}
             >
               <option value="" disabled>
                 Select portfolio
               </option>
 
-              {portfolioList.map(
-                (portfolio) =>
-                  portfolio.portfolioId && (
-                    <option key={portfolio._id} value={portfolio.portfolioId}>
-                      {portfolio.portfolioType}
-                    </option>
-                  ),
+              {portfolioList.map((portfolio) =>
+                portfolio.portfolioId ? (
+                  <option
+                    key={attachUiOn ? portfolio.portfolioId || portfolio._id : portfolio._id}
+                    value={portfolio.portfolioId}
+                  >
+                    {attachUiOn
+                      ? portfolioAttachOptionLabel(portfolio)
+                      : portfolio.portfolioType}
+                  </option>
+                ) : null,
               )}
             </select>
           )}
@@ -976,13 +1276,25 @@ function DomainCard({ domain, onRemove, onVerify, verifyStatus, dnsHints = {}, p
           <div></div>
 
           <button
+            {...(attachUiOn ? { type: "button" } : {})}
             onClick={() => onRemove(domain._id)}
+            aria-label={attachUiOn ? `Remove ${domain.domain}` : undefined}
             className="px-3 py-1 text-sm text-red-600 dark:text-red-400 border border-red-300 dark:border-red-800 rounded hover:bg-red-50 dark:hover:bg-red-950/50 transition"
           >
             Remove
           </button>
         </div>
       </div>
+      {connectSuccessMessage ? (
+        <p role="status" aria-live="polite" className="mt-2 text-sm text-emerald-700 dark:text-emerald-400">
+          {connectSuccessMessage}
+        </p>
+      ) : null}
+      {connectError ? (
+        <p role="alert" className="mt-2 text-sm text-red-600 dark:text-red-400">
+          {connectError}
+        </p>
+      ) : null}
       {showGuidance ? (
         <CustomDomainDnsGuidance setup={setup} titlePrefix="DNS" includeVercelStatic={false} />
       ) : null}
