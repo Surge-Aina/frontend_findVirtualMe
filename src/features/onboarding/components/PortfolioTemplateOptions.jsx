@@ -1,4 +1,4 @@
-import React, { useContext, useState } from "react";
+import React, { useContext, useRef, useState } from "react";
 import { AuthContext } from "@/shared/context/AuthContext.jsx";
 import { logPortfolioAction } from "@/shared/utils/portfolioEditLogger";
 import { toast } from "react-toastify";
@@ -6,6 +6,7 @@ import axiosAuth from "@/shared/api/axiosAuth.js";
 import { logApiError } from "@/shared/api/safeLog";
 import { portfolioApi } from "@/shared/api/portfolioApi.js";
 import { useNavigate } from "react-router-dom";
+import { isOnboardingSignupTemplatesA11yEnabled } from "@/shared/config/onboardingSignupTemplatesA11y";
 
 function resolvePortfolioTitle(user) {
   const business = String(user?.businessName || "").trim();
@@ -16,14 +17,43 @@ function resolvePortfolioTitle(user) {
   return user?.name || "My portfolio";
 }
 
+function friendlyPortfolioCreateError(error) {
+  const code = error?.response?.data?.code;
+  if (code === "PLAN_LIMIT") {
+    return (
+      error?.response?.data?.error ||
+      error?.response?.data?.message ||
+      "You've reached your plan limit for portfolios. Upgrade your plan to create more."
+    );
+  }
+  return "Could not create portfolio. Please try again.";
+}
+
+function rawPortfolioCreateError(error, fallback = "Could not create portfolio") {
+  return (
+    error.response?.data?.error ||
+    error.response?.data?.message ||
+    error.message ||
+    fallback
+  );
+}
+
 export default function PortfolioTemplateOptions() {
   const [creatingHealthcare, setCreatingHealthcare] = useState(false);
   const [creatingHandyman, setCreatingHandyman] = useState(false);
   const [creatingDataScientist, setCreatingDataScientist] = useState(false);
   const [creatingAgentPortfolio, setCreatingAgentPortfolio] = useState(false);
+  const [creatingProjectManager, setCreatingProjectManager] = useState(false);
   const { user, refreshUser } = useContext(AuthContext);
 
   const navigate = useNavigate();
+  const a11yOn = isOnboardingSignupTemplatesA11yEnabled();
+  const clickLockRef = useRef(false);
+
+  const reportCreateError = (error, logLabel, fallback) => {
+    logApiError(error, logLabel);
+    toast.error(a11yOn ? friendlyPortfolioCreateError(error) : rawPortfolioCreateError(error, fallback));
+  };
 
   // ✅ Helper to count healthcare portfolios
   const getHealthcarePortfolioCount = () => {
@@ -32,9 +62,14 @@ export default function PortfolioTemplateOptions() {
   };
 
   const handleCardClick = async (index) => {
+    if (a11yOn && clickLockRef.current) return;
+    if (a11yOn) clickLockRef.current = true;
+
+    try {
     switch (index) {
       case 0: {
         try {
+          if (a11yOn) setCreatingProjectManager(true);
           const token = localStorage.getItem("token");
           if (!token) {
             toast.error("Please log in to create a portfolio");
@@ -72,13 +107,9 @@ export default function PortfolioTemplateOptions() {
 
           navigate(`/portfolios/view/${id}/edit`);
         } catch (error) {
-          logApiError(error, "Create portfolio failed");
-          const msg =
-            error.response?.data?.error ||
-            error.response?.data?.message ||
-            error.message ||
-            "Could not create portfolio";
-          toast.error(msg);
+          reportCreateError(error, "Create portfolio failed", "Could not create portfolio");
+        } finally {
+          if (a11yOn) setCreatingProjectManager(false);
         }
         break;
       }
@@ -134,13 +165,7 @@ export default function PortfolioTemplateOptions() {
 
           navigate(`/portfolios/view/${id}/edit`);
         } catch (error) {
-          logApiError(error, "Create handyman portfolio failed");
-          const msg =
-            error.response?.data?.error ||
-            error.response?.data?.message ||
-            error.message ||
-            "Could not create portfolio";
-          toast.error(msg);
+          reportCreateError(error, "Create handyman portfolio failed", "Could not create portfolio");
         } finally {
           setCreatingHandyman(false);
         }
@@ -199,13 +224,7 @@ export default function PortfolioTemplateOptions() {
 
           navigate(`/portfolios/view/${id}/edit`);
         } catch (error) {
-          logApiError(error, "Create data science portfolio failed");
-          const msg =
-            error.response?.data?.error ||
-            error.response?.data?.message ||
-            error.message ||
-            "Could not create portfolio";
-          toast.error(msg);
+          reportCreateError(error, "Create data science portfolio failed", "Could not create portfolio");
         } finally {
           setCreatingDataScientist(false);
         }
@@ -223,13 +242,7 @@ export default function PortfolioTemplateOptions() {
           }
           navigate("/portfolios/create/ai", { state: { source: "onboarding" } });
         } catch (error) {
-          logApiError(error, "Open AI portfolio creator failed");
-          const msg =
-            error.response?.data?.error ||
-            error.response?.data?.message ||
-            error.message ||
-            "Could not open AI portfolio creator";
-          toast.error(msg);
+          reportCreateError(error, "Open AI portfolio creator failed", "Could not open AI portfolio creator");
         } finally {
           setCreatingAgentPortfolio(false);
         }
@@ -286,7 +299,15 @@ export default function PortfolioTemplateOptions() {
             toast.error("Portfolio created but could not link to your account");
           }
 
-          await refreshUser();
+          if (a11yOn) {
+            try {
+              await refreshUser();
+            } catch (refreshErr) {
+              logApiError(refreshErr, "Refresh user after healthcare portfolio create failed");
+            }
+          } else {
+            await refreshUser();
+          }
 
           toast.success("Healthcare portfolio created successfully!");
 
@@ -307,15 +328,7 @@ export default function PortfolioTemplateOptions() {
           navigate(`/portfolios/view/${practiceId}/edit`);
           
         } catch (error) {
-          logApiError(error, "Create healthcare portfolio failed");
-
-          const errorMessage =
-            error.response?.data?.error || 
-            error.response?.data?.message || 
-            error.message ||
-            "Could not create healthcare portfolio";
-
-          toast.error(errorMessage);
+          reportCreateError(error, "Create healthcare portfolio failed", "Could not create healthcare portfolio");
 
           // If authentication error, redirect to login
           if (error.message.includes("Authentication required")) {
@@ -332,7 +345,20 @@ export default function PortfolioTemplateOptions() {
     }
 
     // ✅ Refresh user data to get updated portfolios
-    await refreshUser();
+    if (a11yOn) {
+      try {
+        await refreshUser();
+      } catch (refreshErr) {
+        logApiError(refreshErr, "Refresh user after portfolio template selection failed");
+      }
+    } else {
+      await refreshUser();
+    }
+    } finally {
+      if (a11yOn) {
+        clickLockRef.current = false;
+      }
+    }
   };
 
   const portfolioTemplates = [
@@ -369,7 +395,7 @@ export default function PortfolioTemplateOptions() {
     { bg: "bg-slate-100 border-slate-300", text: "text-slate-800" },
   ];
 
-  if (creatingHealthcare || creatingHandyman || creatingDataScientist || creatingAgentPortfolio) {
+  if (!a11yOn && (creatingHealthcare || creatingHandyman || creatingDataScientist || creatingAgentPortfolio)) {
     return (
       <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-white/90 backdrop-blur-sm">
         <div className="w-12 h-12 border-4 border-blue-500 border-t-transparent rounded-full animate-spin mb-4"></div>
@@ -395,27 +421,88 @@ export default function PortfolioTemplateOptions() {
     );
   }
 
+  if (a11yOn && (creatingHealthcare || creatingHandyman || creatingDataScientist || creatingAgentPortfolio || creatingProjectManager)) {
+    const overlayTitle = creatingProjectManager
+      ? "Creating your product manager portfolio..."
+      : creatingHandyman
+        ? "Creating your handyman portfolio..."
+        : creatingDataScientist
+          ? "Creating your data science portfolio..."
+          : creatingAgentPortfolio
+            ? "Opening AI portfolio creator..."
+            : "Creating your healthcare practice...";
+    const overlayDetail = creatingProjectManager
+      ? "Setting up your project sections..."
+      : creatingHandyman
+        ? "Setting up your services and contact sections..."
+        : creatingDataScientist
+          ? "Setting up sections, charts, and your contact block..."
+          : creatingAgentPortfolio
+            ? "Getting your prompt-based creator ready..."
+            : "Setting up your professional healthcare website...";
+
+    return (
+      <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-white/90 backdrop-blur-sm">
+        <div role="status" className="flex flex-col items-center text-center px-6">
+          <div
+            className="w-12 h-12 border-4 border-blue-500 border-t-transparent rounded-full animate-spin mb-4"
+            aria-hidden="true"
+          />
+          <h2 className="text-lg font-semibold text-slate-800 motion-safe:animate-pulse">{overlayTitle}</h2>
+          <p className="text-slate-600 text-sm mt-2">{overlayDetail}</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!a11yOn) {
+    return (
+      <div className="pt-10">
+        <h1 className="text-gray-900 text-2xl font-bold mb-6">Choose a Template</h1>
+        {portfolioTemplates.map((template, index) => {
+          const style = cards[index % cards.length];
+          return (
+            <div
+              key={index}
+              className={`mb-3 rounded-lg p-6 border ${style.bg} hover:shadow-md transition-shadow transition-transform duration-300 cursor-pointer hover:scale-105 relative`}
+              onClick={() => handleCardClick(index)}
+            >
+              <div className={`font-semibold ${style.text} mb-2`}>
+                {template.name}
+                {template.badge && (
+                  <span className="ml-2 text-xs bg-blue-500 text-white px-2 py-1 rounded-full">{template.badge}</span>
+                )}
+              </div>
+              <div className={`${style.text} text-opacity-70`}>{template.description}</div>
+            </div>
+          );
+        })}
+      </div>
+    );
+  }
+
+  const templateButtonClass =
+    "mb-3 rounded-lg p-6 border bg-slate-700 border-slate-900 text-white hover:shadow-md transition-shadow cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 focus-visible:ring-offset-2 motion-safe:hover:scale-105 motion-safe:transition-transform motion-safe:duration-300 motion-reduce:hover:scale-100 motion-reduce:transition-none w-full text-left relative";
+
   return (
     <div className="pt-10">
       <h1 className="text-gray-900 text-2xl font-bold mb-6">Choose a Template</h1>
-      {portfolioTemplates.map((template, index) => {
-        const style = cards[index % cards.length];
-        return (
-          <div
-            key={index}
-            className={`mb-3 rounded-lg p-6 border ${style.bg} hover:shadow-md transition-shadow transition-transform duration-300 cursor-pointer hover:scale-105 relative`}
-            onClick={() => handleCardClick(index)}
-          >
-            <div className={`font-semibold ${style.text} mb-2`}>
-              {template.name}
-              {template.badge && (
-                <span className="ml-2 text-xs bg-blue-500 text-white px-2 py-1 rounded-full">{template.badge}</span>
-              )}
-            </div>
-            <div className={`${style.text} text-opacity-70`}>{template.description}</div>
+      {portfolioTemplates.map((template, index) => (
+        <button
+          key={index}
+          type="button"
+          className={templateButtonClass}
+          onClick={() => handleCardClick(index)}
+        >
+          <div className="font-semibold text-white mb-2">
+            {template.name}
+            {template.badge && (
+              <span className="ml-2 text-xs bg-blue-500 text-white px-2 py-1 rounded-full">{template.badge}</span>
+            )}
           </div>
-        );
-      })}
+          <div className="text-white/80">{template.description}</div>
+        </button>
+      ))}
     </div>
   );
 }
