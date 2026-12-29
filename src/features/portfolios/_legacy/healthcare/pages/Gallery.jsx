@@ -1,4 +1,6 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
+import { isPortfolioFormsA11yEnabled } from '@/shared/config/portfolioFormsA11y'
+import { useAccessibleDialog } from '@/features/portfolios/unified/blocks/useAccessibleDialog'
 import { Link } from 'react-router-dom'
 import { useHealthcareBasePath } from "@/features/portfolios/_legacy/healthcare/hooks/useHealthcareBasePath"
 import { api } from '../lib/api'
@@ -13,6 +15,17 @@ export default function Gallery() {
   const [practiceData, setPracticeData] = useState(null)
   const [loading, setLoading] = useState(true)
   const [selectedImage, setSelectedImage] = useState(null)
+  const formsA11y = isPortfolioFormsA11yEnabled()
+  const lightboxDialogRef = useRef(null)
+
+  const closeLightbox = () => setSelectedImage(null)
+  const openLightbox = (image) => setSelectedImage(image)
+
+  useAccessibleDialog({
+    isOpen: Boolean(selectedImage) && formsA11y,
+    onClose: closeLightbox,
+    dialogRef: lightboxDialogRef,
+  })
 
   useEffect(() => {
     const fetchData = async () => {
@@ -89,11 +102,28 @@ export default function Gallery() {
                   Our Facilities
                 </h3>
                 <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-                  {facilityImages.map((image, index) => (
+                  {facilityImages.map((image, index) => {
+                    const label = image.caption?.trim()
+                      ? `Open image: ${image.caption.trim()}`
+                      : `Open image ${index + 1}`
+                    return (
                     <div
                       key={index}
                       className="bg-white rounded-xl shadow-lg overflow-hidden hover:shadow-xl transition-shadow duration-300 cursor-pointer"
-                      onClick={() => setSelectedImage(image)}
+                      {...(formsA11y
+                        ? {
+                            role: "button",
+                            tabIndex: 0,
+                            "aria-label": label,
+                            onKeyDown: (event) => {
+                              if (event.key === "Enter" || event.key === " ") {
+                                event.preventDefault()
+                                openLightbox(image)
+                              }
+                            },
+                            onClick: () => openLightbox(image),
+                          }
+                        : { onClick: () => setSelectedImage(image) })}
                     >
                       <div className="h-64 bg-gray-100 relative">
                         {image.url ? (
@@ -124,7 +154,8 @@ export default function Gallery() {
                         </div>
                       )}
                     </div>
-                  ))}
+                    )
+                  })}
                 </div>
               </div>
             )}
@@ -220,7 +251,38 @@ export default function Gallery() {
       </div>
 
       {/* Lightbox Modal */}
-      {selectedImage && (
+      {selectedImage && formsA11y ? (
+        <div
+          ref={lightboxDialogRef}
+          className="fixed inset-0 bg-black bg-opacity-80 z-50 flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label={selectedImage.caption?.trim() || "Gallery image"}
+          onClick={closeLightbox}
+        >
+          <button
+            type="button"
+            className="absolute top-4 right-4 z-[60] rounded-full bg-white/90 px-3 py-1 text-lg font-bold text-gray-900 shadow hover:bg-white"
+            aria-label="Close"
+            onClick={(event) => {
+              event.stopPropagation()
+              closeLightbox()
+            }}
+          >
+            ×
+          </button>
+          <div className="max-w-4xl max-h-full" onClick={(event) => event.stopPropagation()} role="presentation">
+            <img
+              src={selectedImage.url}
+              alt={selectedImage.caption || 'Gallery image'}
+              className="max-w-full max-h-[80vh] object-contain rounded-lg"
+            />
+            {selectedImage.caption && (
+              <p className="text-white text-center mt-4 text-lg">{selectedImage.caption}</p>
+            )}
+          </div>
+        </div>
+      ) : selectedImage ? (
         <div
           className="fixed inset-0 bg-black bg-opacity-80 z-50 flex items-center justify-center p-4"
           onClick={() => setSelectedImage(null)}
@@ -236,7 +298,7 @@ export default function Gallery() {
             )}
           </div>
         </div>
-      )}
+      ) : null}
       </section>
       
       <Footer userData={practiceData} practiceId={practiceId} />
