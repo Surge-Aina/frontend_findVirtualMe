@@ -1,5 +1,6 @@
 import {
   legacyPortfolioHref,
+  legacyPortfolioLinkBranch,
   legacyPortfolioLinkRel,
   legacyPortfolioLinkShows,
   legacyPortfolioModalLinkShows,
@@ -35,7 +36,7 @@ describe("sanitizeLegacyPortfolioLink", () => {
       }
     );
 
-    it("legacyPortfolioLinkShows matches main truthiness guards", () => {
+    it("legacyPortfolioLinkShows matches boolean guards for icon rows", () => {
       expect(legacyPortfolioLinkShows(null, resolveLegacyPortfolioLink(null))).toBe(false);
       expect(legacyPortfolioLinkShows("", resolveLegacyPortfolioLink(""))).toBe(false);
       expect(legacyPortfolioLinkShows(false, resolveLegacyPortfolioLink(false))).toBe(false);
@@ -43,6 +44,21 @@ describe("sanitizeLegacyPortfolioLink", () => {
       expect(
         legacyPortfolioLinkShows("https://a.example.test", resolveLegacyPortfolioLink("https://a.example.test"))
       ).toBe(true);
+    });
+
+    it("legacyPortfolioLinkBranch matches main value && anchor for falsy github values", () => {
+      const anchor = (href) => ({ href, tag: "a" });
+      expect(legacyPortfolioLinkBranch(0, resolveLegacyPortfolioLink(0), anchor)).toBe(0);
+      expect(legacyPortfolioLinkBranch(null, resolveLegacyPortfolioLink(null), anchor)).toBe(null);
+      expect(legacyPortfolioLinkBranch(undefined, resolveLegacyPortfolioLink(undefined), anchor)).toBe(
+        undefined
+      );
+      expect(legacyPortfolioLinkBranch("", resolveLegacyPortfolioLink(""), anchor)).toBe("");
+      expect(legacyPortfolioLinkBranch(false, resolveLegacyPortfolioLink(false), anchor)).toBe(false);
+      expect(legacyPortfolioLinkBranch("https://a.example.test", resolveLegacyPortfolioLink("https://a.example.test"), anchor)).toEqual({
+        href: "https://a.example.test",
+        tag: "a",
+      });
     });
 
     it("legacyPortfolioModalLinkShows always true for modal rows", () => {

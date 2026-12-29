@@ -72,6 +72,20 @@ export function legacyPortfolioLinkShows(href, resolved) {
   return resolved.render;
 }
 
+/**
+ * Flag off: same as `{href && children(href, rel)}` (falsy `0` renders as text `0`).
+ * Flag on: renders children only when resolved.render.
+ */
+export function legacyPortfolioLinkBranch(href, resolved, children) {
+  if (!isSanitizeLegacyPortfolioLinksEnabled()) {
+    return href && children(href, resolved.rel);
+  }
+  if (!resolved.render) {
+    return null;
+  }
+  return children(resolved.href, resolved.rel);
+}
+
 /** Matches main project modal links (always render row entries) when the flag is off. */
 export function legacyPortfolioModalLinkShows(resolved) {
   if (!isSanitizeLegacyPortfolioLinksEnabled()) {

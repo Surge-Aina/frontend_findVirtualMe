@@ -72,41 +72,91 @@ describe("legacy portfolio link DOM parity", () => {
       expect(screen.getByTitle("View LinkedIn Profile")).toBeInTheDocument();
     });
 
-    it.each(FALSY_HREFS)("ContactPage does not render github social when value is $label", ({ value }) => {
-      usePortfolio.mockReturnValue({
-        portfolio: {
-          email: "user@example.test",
-          location: "Test City",
-          socialLinks: { github: value, linkedin: "https://linkedin.com/in/user" },
-        },
-      });
-      const { container } = render(<ContactPage />);
-      const socialAnchors = container.querySelectorAll(".border-t.border-gray-200 a[href]");
-      expect(socialAnchors.length).toBe(1);
-      expect(socialAnchors[0]).toHaveAttribute("href", "https://linkedin.com/in/user");
-    });
+    function renderMainGithubLinkedinPattern(githubValue) {
+      return render(
+        <div data-testid="main-parity">
+          {githubValue && (
+            <a href={githubValue} aria-label="GitHub Profile">
+              G
+            </a>
+          )}
+          <a href="https://linkedin.com/in/user" aria-label="LinkedIn Profile">
+            L
+          </a>
+        </div>
+      );
+    }
 
-    it.each(FALSY_HREFS)("HomePage does not render github icon when value is $label", ({ value }) => {
-      jest.useFakeTimers();
-      usePortfolio.mockReturnValue({
-        loading: false,
-        error: null,
-        portfolio: {
-          summary: "About",
-          email: "user@example.test",
-          location: "Test",
-          socialLinks: { github: value, linkedin: "https://linkedin.com/in/user" },
-          education: [],
-          experience: [],
-        },
-      });
-      render(<HomePage />);
-      act(() => {
-        jest.advanceTimersByTime(2000);
-      });
-      expect(screen.queryByLabelText("GitHub Profile")).not.toBeInTheDocument();
-      jest.useRealTimers();
-    });
+    function mainGithubGuardOutcome(githubValue) {
+      const { container, unmount } = renderMainGithubLinkedinPattern(githubValue);
+      const outcome = {
+        hasGithubAnchor: !!container.querySelector('[aria-label="GitHub Profile"]'),
+        rootText: container.textContent,
+      };
+      unmount();
+      return outcome;
+    }
+
+    const HOME_CONTACT_FALSY_GITHUB = FALSY_HREFS;
+
+    it.each(HOME_CONTACT_FALSY_GITHUB)(
+      "ContactPage matches main value && <a> for github $label",
+      ({ value }) => {
+        const main = mainGithubGuardOutcome(value);
+        usePortfolio.mockReturnValue({
+          portfolio: {
+            email: "user@example.test",
+            location: "Test City",
+            socialLinks: { github: value, linkedin: "https://linkedin.com/in/user" },
+          },
+        });
+        const { container } = render(<ContactPage />);
+        const socialBlock = container.querySelector(".border-t.border-gray-200 .flex.space-x-3");
+        const socialAnchors = socialBlock?.querySelectorAll("a[href]") ?? [];
+        expect(socialAnchors.length).toBe(1);
+        expect(socialAnchors[0]).toHaveAttribute("href", "https://linkedin.com/in/user");
+        expect(main.hasGithubAnchor).toBe(false);
+        if (value === 0) {
+          expect(socialBlock?.textContent).toBe("0");
+        } else {
+          expect(socialBlock?.textContent?.trim()).toBe("");
+        }
+      }
+    );
+
+    it.each(HOME_CONTACT_FALSY_GITHUB)(
+      "HomePage matches main value && <a> for github $label",
+      ({ value }) => {
+        const main = mainGithubGuardOutcome(value);
+        jest.useFakeTimers();
+        usePortfolio.mockReturnValue({
+          loading: false,
+          error: null,
+          portfolio: {
+            summary: "About",
+            email: "user@example.test",
+            location: "Test",
+            socialLinks: { github: value, linkedin: "https://linkedin.com/in/user" },
+            education: [],
+            experience: [],
+          },
+        });
+        const { container } = render(<HomePage />);
+        act(() => {
+          jest.advanceTimersByTime(2000);
+        });
+        const socialBlock = container.querySelector(".animate-slide-up");
+        const pageHasGithub = !!socialBlock?.querySelector('[aria-label="GitHub Profile"]');
+        expect(pageHasGithub).toBe(main.hasGithubAnchor);
+        if (value === 0) {
+          expect(socialBlock?.textContent).toBe("0");
+        } else {
+          expect(socialBlock?.textContent?.trim()).toBe("");
+        }
+        expect(socialBlock?.querySelector('[aria-label="LinkedIn Profile"]')).toBeTruthy();
+        jest.useRealTimers();
+      }
+    );
 
     it.each(FALSY_HREFS)(
       "ProjectDetailsModal still renders link row for empty-ish url ($label)",

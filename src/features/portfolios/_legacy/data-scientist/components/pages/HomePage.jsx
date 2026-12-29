@@ -3,7 +3,7 @@ import { usePortfolio } from '../../context/PortfolioContext';
 import Terminal from '../common/Terminal';
 import { Github, Linkedin } from 'lucide-react';
 import {
-  legacyPortfolioLinkShows,
+  legacyPortfolioLinkBranch,
   resolveLegacyPortfolioLink,
 } from '@/features/portfolios/shared/sanitizeLegacyPortfolioLink';
 
@@ -156,11 +156,11 @@ const HomePage = () => {
               display: 'flex', 
               gap: '0.5rem' 
             }} className="animate-slide-up">
-              {legacyPortfolioLinkShows(contact.github, githubSocialLink) && (
+              {legacyPortfolioLinkBranch(contact.github, githubSocialLink, (href, rel) => (
                 <a 
-                  href={githubSocialLink.href} 
+                  href={href} 
                   target="_blank" 
-                  rel={githubSocialLink.rel}
+                  rel={rel}
                   style={{ 
                     color: 'var(--terminal-textDim)', 
                     transition: 'color 0.2s',
@@ -172,12 +172,12 @@ const HomePage = () => {
                 >
                   <Github size={20} />
                 </a>
-              )}
-              {legacyPortfolioLinkShows(contact.linkedin, linkedinSocialLink) && (
+              ))}
+              {legacyPortfolioLinkBranch(contact.linkedin, linkedinSocialLink, (href, rel) => (
                 <a 
-                  href={linkedinSocialLink.href} 
+                  href={href} 
                   target="_blank" 
-                  rel={linkedinSocialLink.rel}
+                  rel={rel}
                   style={{ 
                     color: 'var(--terminal-textDim)', 
                     transition: 'color 0.2s',
@@ -189,7 +189,7 @@ const HomePage = () => {
                 >
                   <Linkedin size={20} />
                 </a>
-              )}
+              ))}
             </div>
           )}
         </div>

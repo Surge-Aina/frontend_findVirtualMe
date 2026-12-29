@@ -3,7 +3,7 @@ import { usePortfolio } from '../../context/PortfolioContext';
 import { Mail, Phone, MapPin, Linkedin, Github, Send, CheckCircle } from 'lucide-react';
 import { logApiError } from "@/shared/api/safeLog";
 import {
-  legacyPortfolioLinkShows,
+  legacyPortfolioLinkBranch,
   resolveLegacyPortfolioLink,
 } from '@/features/portfolios/shared/sanitizeLegacyPortfolioLink';
 
@@ -218,26 +218,26 @@ const handleSubmit = async (e) => {
           <div className="mt-8 pt-6 border-t border-gray-200">
             <p className="text-sm font-medium text-gray-500 mb-4">Connect with me</p>
             <div className="flex space-x-3">
-              {legacyPortfolioLinkShows(contactInfo.linkedin, linkedinContactLink) && (
+              {legacyPortfolioLinkBranch(contactInfo.linkedin, linkedinContactLink, (href, rel) => (
                 <a 
-                  href={linkedinContactLink.href} 
+                  href={href} 
                   target="_blank" 
-                  rel={linkedinContactLink.rel}
+                  rel={rel}
                   className="w-10 h-10 bg-primary-100 rounded-full flex items-center justify-center hover:bg-primary-200 transition-colors duration-200"
                 >
                   <Linkedin className="h-5 w-5 text-primary-600" />
                 </a>
-              )}
-              {legacyPortfolioLinkShows(contactInfo.github, githubContactLink) && (
+              ))}
+              {legacyPortfolioLinkBranch(contactInfo.github, githubContactLink, (href, rel) => (
                 <a 
-                  href={githubContactLink.href} 
+                  href={href} 
                   target="_blank" 
-                  rel={githubContactLink.rel}
+                  rel={rel}
                   className="w-10 h-10 bg-gray-100 rounded-full flex items-center justify-center hover:bg-gray-200 transition-colors duration-200"
                 >
                   <Github className="h-5 w-5 text-gray-600" />
                 </a>
-              )}
+              ))}
             </div>
           </div>
         </div>
