@@ -45,7 +45,9 @@ describe("TermsOfServiceFooterLink", () => {
     const dialog = screen.getByRole("dialog");
     expect(dialog).toBeInTheDocument();
     expect(
-      within(dialog).getByRole("heading", { name: /^terms of service$/i })
+      within(dialog).getByRole("heading", {
+        name: /findvirtual\.me terms of service \(platform\)/i,
+      })
     ).toBeInTheDocument();
     expect(dialog.textContent).toContain(
       PLATFORM_TERMS_OF_SERVICE_TEXT.trim().slice(0, 60)
@@ -65,6 +67,7 @@ describe("TermsOfServiceFooterLink", () => {
   it("loads and shows portfolio-specific terms when portfolio is set", async () => {
     axios.get.mockResolvedValue({
       data: {
+        source: "custom",
         name: "Custom ToS",
         termsOfServiceText: "Portfolio-specific terms body.",
       },
@@ -95,8 +98,8 @@ describe("TermsOfServiceFooterLink", () => {
     expect(screen.getByText(/custom tos/i)).toBeInTheDocument();
   });
 
-  it("treats 404 as no portfolio terms without surfacing an error", async () => {
-    axios.get.mockRejectedValue({ response: { status: 404 } });
+  it("shows platform terms when API returns platform source", async () => {
+    axios.get.mockResolvedValue({ data: { source: "platform" } });
 
     const user = userEvent.setup();
     renderWithPortfolio(<TermsOfServiceFooterLink />, {
@@ -111,8 +114,9 @@ describe("TermsOfServiceFooterLink", () => {
     );
 
     expect(
-      screen.queryByText(/portfolio-specific terms of service could not be loaded/i)
-    ).not.toBeInTheDocument();
+      screen.getByRole("heading", { name: /findvirtual\.me terms of service \(platform\)/i })
+    ).toBeInTheDocument();
+    expect(screen.getByText(/acceptance/i)).toBeInTheDocument();
   });
 
   it("shows error when portfolio terms request fails with non-404", async () => {
@@ -134,7 +138,7 @@ describe("TermsOfServiceFooterLink", () => {
 
       await waitFor(() => {
         expect(
-          screen.getByText(/portfolio-specific terms of service could not be loaded/i)
+          screen.getByText(/could not load terms settings/i)
         ).toBeInTheDocument();
       });
     } finally {

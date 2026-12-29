@@ -29,8 +29,8 @@ export default function PlatformPrivacyPolicyEmbed({
           Vite picks up the change.
         </p>
         <p className="mt-3 text-xs text-amber-800/80">
-          If you only see generic placeholder text, the bundle had no HTML to load—usually the
-          editor buffer was not written to disk.
+          Restart <code className="text-xs font-mono">npm run dev</code> after saving that file so
+          Vite loads the bundled HTML.
         </p>
       </div>
     );

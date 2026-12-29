@@ -4,9 +4,12 @@ import { createPortal } from "react-dom";
 import { usePortfolio } from "@/shared/context/PortfolioContext";
 import { portfolioTypeToModel } from "@/shared/utils/portfolioTypeToModel";
 import {
+  PLATFORM_LEGAL_HOSTING_NOTICE,
+  PLATFORM_TERMS_MODAL_TITLE,
   PLATFORM_TERMS_OF_SERVICE_TEXT,
 } from "@/shared/legal/platformLegalContent";
 import { logApiError } from "@/shared/api/safeLog";
+import { isCustomTermsPayload } from "../portfolioLegalResponse";
 
 export default function TermsOfServiceFooterLink({
   className = "hover:text-white transition-colors",
@@ -22,6 +25,8 @@ export default function TermsOfServiceFooterLink({
     () => (portfolioType ? portfolioTypeToModel[portfolioType] : null),
     [portfolioType],
   );
+
+  const customTerms = isCustomTermsPayload(terms);
 
   useEffect(() => {
     setUserTermsError("");
@@ -39,16 +44,12 @@ export default function TermsOfServiceFooterLink({
           `${backendUrl}/api/legal/terms-of-service/public/byPortfolio`,
           { params: { portfolioId, type: modelType } },
         );
-        setTerms(res.data || null);
+        setTerms(res.data || { source: "platform" });
       } catch (err) {
-        if (err.response?.status === 404) {
-          setTerms(null);
-          return;
-        }
         logApiError(err, "Failed to load terms of service");
-        setTerms(null);
+        setTerms({ source: "platform" });
         setUserTermsError(
-          "Portfolio-specific terms of service could not be loaded.",
+          "Could not load terms settings; showing FindVirtual.me platform terms.",
         );
       } finally {
         setLoadingUserTerms(false);
@@ -78,11 +79,11 @@ export default function TermsOfServiceFooterLink({
                 id="terms-modal-title"
                 className="text-base font-semibold text-gray-900"
               >
-                Terms of Service
+                {customTerms ? "Terms of Service" : PLATFORM_TERMS_MODAL_TITLE}
               </h2>
-              <p className="text-xs text-gray-500">
-                FindVirtual.me and your portfolio.
-              </p>
+              {!customTerms && (
+                <p className="text-xs text-gray-500 mt-1">{PLATFORM_LEGAL_HOSTING_NOTICE}</p>
+              )}
             </div>
             <button
               type="button"
@@ -93,35 +94,22 @@ export default function TermsOfServiceFooterLink({
               Close
             </button>
           </div>
-          <div className="px-5 py-4 overflow-y-auto text-sm leading-relaxed text-gray-800 space-y-8">
-            <section>
-              <h3 className="text-sm font-semibold text-gray-900 mb-2">
-                FindVirtual.me
-              </h3>
-              <div className="whitespace-pre-wrap">{PLATFORM_TERMS_OF_SERVICE_TEXT}</div>
-            </section>
-
-            {terms && (
-              <section className="border-t border-gray-200 pt-6">
+          <div className="px-5 py-4 overflow-y-auto text-sm leading-relaxed text-gray-800 space-y-6">
+            {customTerms ? (
+              <section>
                 <h3 className="text-sm font-semibold text-gray-900 mb-2">
-                  Your portfolio
-                  {terms.name ? (
-                    <span className="font-normal text-gray-600">
-                      {" "}
-                      — {terms.name}
-                    </span>
-                  ) : null}
+                  {terms.name || "Terms of Service"}
                 </h3>
-                <div className="whitespace-pre-wrap">
-                  {terms.termsOfServiceText}
-                </div>
+                <div className="whitespace-pre-wrap">{terms.termsOfServiceText}</div>
+              </section>
+            ) : (
+              <section>
+                <div className="whitespace-pre-wrap">{PLATFORM_TERMS_OF_SERVICE_TEXT}</div>
               </section>
             )}
 
-            {loadingUserTerms && !terms && portfolioId && modelType && (
-              <p className="text-xs text-gray-500 border-t border-gray-200 pt-4">
-                Loading portfolio-specific terms…
-              </p>
+            {loadingUserTerms && portfolioId && modelType && (
+              <p className="text-xs text-gray-500">Loading terms…</p>
             )}
 
             {userTermsError && (
