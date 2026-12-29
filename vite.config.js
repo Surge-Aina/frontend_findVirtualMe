@@ -19,6 +19,9 @@ export default defineConfig({
     "import.meta.env.FEATURE_VERSION_HISTORY_RECOVERY_ENABLED": JSON.stringify(
       process.env.FEATURE_VERSION_HISTORY_RECOVERY_ENABLED ?? ""
     ),
+    "import.meta.env.FEATURE_MCP_CONNECT_ONBOARDING_ENABLED": JSON.stringify(
+      process.env.FEATURE_MCP_CONNECT_ONBOARDING_ENABLED ?? ""
+    ),
   },
   resolve: {
     alias: {
