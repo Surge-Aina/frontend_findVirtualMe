@@ -1,3 +1,4 @@
+import { publicLazyImageAttrs } from "@/shared/config/portfolioPublicPerfA11y";
 import { isComponentClientLogosEnabled } from "../componentClientLogosFlag";
 import { sanitizeHttpOrSameSitePath } from "./featureUrlUtils";
 
@@ -57,7 +58,12 @@ export default function ClientLogosBlock({ template, ...data }) {
               const linkHref = clientLogoLinkUrl(item.url);
               const rejectedLogo = isComponentClientLogosEnabled() && item.logoUrl && !logoSrc;
               const content = logoSrc ? (
-                <img src={logoSrc} alt={item.name || "Client logo"} className="max-h-12 w-auto max-w-full object-contain" />
+                <img
+                  src={logoSrc}
+                  alt={item.name || "Client logo"}
+                  className="max-h-12 w-auto max-w-full object-contain"
+                  {...publicLazyImageAttrs()}
+                />
               ) : rejectedLogo ? (
                 <span className={isAgent ? "text-lg font-semibold text-[color:var(--agent-muted)]" : "text-lg font-semibold text-gray-700"}>
                   {item.name || "Client"}

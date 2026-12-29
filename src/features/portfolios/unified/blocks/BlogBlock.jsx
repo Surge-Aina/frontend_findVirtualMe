@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState } from "react";
 import { sanitizeHttpOrSameSitePath } from "./featureUrlUtils";
+import { publicLazyImageAttrs } from "@/shared/config/portfolioPublicPerfA11y";
 import { isPortfolioDialogsA11yEnabled } from "@/shared/config/portfolioDialogsA11y";
 import { useAccessibleDialog } from "./useAccessibleDialog";
 
@@ -62,7 +63,12 @@ export default function BlogBlock({ template, ...data }) {
               return (
                 <article key={post.id || post.slug || i} className={cardClass}>
                   {safeImage && (
-                    <img src={safeImage} alt={post.title || ""} className="w-full h-48 object-cover" />
+                    <img
+                      src={safeImage}
+                      alt={post.title || ""}
+                      className="w-full h-48 object-cover"
+                      {...publicLazyImageAttrs()}
+                    />
                   )}
                   <div className="p-6">
                     {post.category && (

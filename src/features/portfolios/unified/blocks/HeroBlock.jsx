@@ -47,7 +47,12 @@ const healthcareVariant = (data) => {
   >
     {hasBgImage && <div className="absolute inset-0 bg-black/40" />}
     <div className="relative max-w-7xl mx-auto px-4 text-center">
-      <BlockImage src={data.logoImage} alt="" className="h-20 mx-auto mb-6 object-contain" />
+      <BlockImage
+        priority
+        src={data.logoImage}
+        alt=""
+        className="h-20 mx-auto mb-6 object-contain"
+      />
       <h1 className="text-4xl md:text-6xl font-bold mb-4">{data.practiceName}</h1>
       {data.tagline && <p className="text-xl md:text-2xl mb-4 text-blue-100">{data.tagline}</p>}
       {data.description && <p className="text-lg max-w-2xl mx-auto mb-8 text-blue-100">{data.description}</p>}
@@ -108,6 +113,7 @@ const handymanVariant = (data) => (
       {data.imageUrl && (
         <div className="flex-1 max-w-md">
           <BlockImage
+            priority
             layout="gallery"
             src={data.imageUrl}
             alt=""
@@ -123,6 +129,7 @@ const projectManagerVariant = (data) => (
   <section className="bg-slate-800 text-white py-16">
     <div className="max-w-4xl mx-auto px-4 text-center space-y-4">
       <BlockImage
+        priority
         src={data.profileImage}
         alt=""
         className="w-32 h-32 rounded-full mx-auto object-cover border-4 border-blue-500 shadow-lg"
@@ -249,6 +256,7 @@ const agentVariant = (data) => {
               <div>
                 <div className="agent-panel-alt rounded-[1.5rem] p-4 md:p-6">
                   <BlockImage
+                    priority
                     layout="gallery"
                     src={imageRaw}
                     alt=""

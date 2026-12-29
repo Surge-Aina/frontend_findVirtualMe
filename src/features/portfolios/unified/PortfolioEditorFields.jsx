@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import Editor from "@monaco-editor/react";
+import Editor from "@portfolio-monaco-editor-adapter";
 import { ImageFieldEditor } from "./ImageFieldEditor";
 import { BLOCK_LABELS } from "./portfolioEditorConfig";
 import { useTheme } from "@/shared/context/ThemeContext";
