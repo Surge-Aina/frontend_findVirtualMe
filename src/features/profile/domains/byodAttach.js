@@ -34,10 +34,20 @@ function isIpv6(host) {
   return host.includes(":") && !/^\d+$/.test(host.split(":").pop());
 }
 
+function hasExplicitPortInUrl(raw) {
+  if (!/^https?:\/\//i.test(raw)) {
+    return /:\d+$/.test(raw.split(/[/?#]/)[0].trim());
+  }
+  return /^https?:\/\/[^/]*:\d+/i.test(raw);
+}
+
 function parseHttpHttpsHostname(raw) {
+  if (hasExplicitPortInUrl(raw)) {
+    return { ok: false, error: "Invalid domain format" };
+  }
   try {
     const url = new URL(raw);
-    if (url.username || url.password || url.port) {
+    if (url.username || url.password) {
       return { ok: false, error: "Invalid domain format" };
     }
     return { ok: true, hostname: url.hostname };
@@ -63,9 +73,7 @@ export function normalizeByodHostnameInput(input) {
   }
   return raw
     .toLowerCase()
-    .replace(/^www\./, "")
     .replace(/\/.*$/, "")
-    .replace(/:\d+$/, "")
     .replace(/\.$/, "");
 }
 
@@ -102,7 +110,7 @@ export function validateByodHostname(input, env = import.meta.env) {
   if (isIpv6(host) || isIpv4(host)) {
     return { ok: false, error: "Invalid domain format" };
   }
-  if (/:(\d+)$/.test(raw.toLowerCase())) {
+  if (hasExplicitPortInUrl(raw)) {
     return { ok: false, error: "Invalid domain format" };
   }
   if (host.includes("..")) {

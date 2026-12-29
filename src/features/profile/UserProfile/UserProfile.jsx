@@ -19,13 +19,14 @@ import ManageBillingComponent from "./ManageBillingComponent";
 import { AuthContext } from "@/shared/context/AuthContext";
 import axiosAuth from "@/shared/api/axiosAuth";
 import { logApiError } from "@/shared/api/safeLog";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { portfolioApi } from "@/shared/api/portfolioApi";
 import { isByodAttachUiEnabled } from "@/shared/config/byodAttachUi";
 import {
   attachmentErrorMessage,
   byodCustomDomainErrorMessage,
   mergeAttachPortfolioOptions,
+  normalizeByodHostnameInput,
   portfolioAttachOptionLabel,
   validateByodHostname,
 } from "@/features/profile/domains/byodAttach";
@@ -794,6 +795,7 @@ function DomainManagementPanel({ apiUrl, user }) {
         return;
       }
       domainPayload = validated.hostname;
+      setNewDomain(validated.hostname);
     }
 
     addDomainSubmitLockRef.current = true;
@@ -1047,6 +1049,17 @@ function ByodAttachAddDomainForm({
         aria-describedby={domainFieldError ? `${domainInputId}-error` : undefined}
         className="w-full min-w-0 rounded-lg border border-gray-300 dark:border-neutral-600 dark:bg-neutral-800 px-4 py-2 text-gray-900 dark:text-neutral-100 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
         onKeyDown={(e) => e.key === "Enter" && handleAddDomain()}
+        onBlur={() => {
+          const validated = validateByodHostname(newDomain);
+          if (validated.ok) {
+            setNewDomain(validated.hostname);
+            return;
+          }
+          const normalized = normalizeByodHostnameInput(newDomain);
+          if (normalized && normalized !== newDomain) {
+            setNewDomain(normalized);
+          }
+        }}
       />
       {domainFieldError ? (
         <p id={`${domainInputId}-error`} role="alert" className="mt-1 text-sm text-red-600 dark:text-red-400">
@@ -1086,6 +1099,13 @@ function ByodAttachAddDomainForm({
           )}
         </select>
       </div>
+    ) : !loadingAttachPortfolios ? (
+      <p className="text-sm text-gray-600 dark:text-neutral-400">
+        <Link to="/dashboard" className="text-blue-600 dark:text-blue-400 underline font-medium">
+          Go to your dashboard
+        </Link>{" "}
+        to create a portfolio before attaching a domain.
+      </p>
     ) : null}
 
     {attachFormError ? (
@@ -1121,12 +1141,14 @@ function DomainCard({
   const [selectedPortfolio, setSelectedPortfolio] = useState(domain.portfolioId || "");
   const [connectError, setConnectError] = useState("");
   const [connectPending, setConnectPending] = useState(false);
+  const [connectSuccessMessage, setConnectSuccessMessage] = useState("");
   const portfolioList = Array.isArray(portfolios) ? portfolios : [];
 
   const onConnectProject = async (_domainName, portfolioId) => {
     if (attachUiOn) {
       if (connectPending) return;
       setConnectError("");
+      setConnectSuccessMessage("");
       const previous = selectedPortfolio;
       setSelectedPortfolio(portfolioId);
       setConnectPending(true);
@@ -1136,6 +1158,9 @@ function DomainCard({
           portfolioId: portfolioId,
         });
         setSelectedPortfolio(res.data.portfolioId);
+        const label = portfolioList.find((p) => p.portfolioId === portfolioId);
+        const attachedName = label ? portfolioAttachOptionLabel(label) : "portfolio";
+        setConnectSuccessMessage(`Attached ${domain.domain} to ${attachedName}.`);
       } catch (error) {
         logApiError(error, "Failed to connect domain to portfolio");
         setSelectedPortfolio(previous);
@@ -1197,6 +1222,14 @@ function DomainCard({
           >
             Verify
           </button>
+          {attachUiOn && portfolioList.length === 0 ? (
+            <Link
+              to="/dashboard"
+              className="text-sm text-blue-600 dark:text-blue-400 underline font-medium whitespace-nowrap"
+            >
+              Go to dashboard
+            </Link>
+          ) : null}
           {portfolioList.length > 0 && (
             <select
               className="px-2 py-1 text-sm border border-gray-300 dark:border-neutral-600 rounded bg-white dark:bg-neutral-800 dark:text-neutral-200 hover:border-gray-400 dark:hover:border-neutral-500 transition min-w-0"
@@ -1236,6 +1269,11 @@ function DomainCard({
           </button>
         </div>
       </div>
+      {connectSuccessMessage ? (
+        <p role="status" aria-live="polite" className="mt-2 text-sm text-emerald-700 dark:text-emerald-400">
+          {connectSuccessMessage}
+        </p>
+      ) : null}
       {connectError ? (
         <p role="alert" className="mt-2 text-sm text-red-600 dark:text-red-400">
           {connectError}

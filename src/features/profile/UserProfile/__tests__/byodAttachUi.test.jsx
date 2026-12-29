@@ -155,8 +155,10 @@ describe("BYOD attach UI (UserProfile)", () => {
     const domainInput = screen.getByLabelText("Domain hostname");
     await user.clear(domainInput);
     await user.type(domainInput, "https://www.portfolio.example.com/");
+    await user.tab();
+    expect(domainInput).toHaveValue("www.portfolio.example.com");
     axiosAuth.post.mockResolvedValueOnce({
-      data: { domain: "portfolio.example.com", records: [] },
+      data: { domain: "www.portfolio.example.com", records: [] },
     });
     await user.click(screen.getByRole("button", { name: "Add Domain" }));
 
@@ -164,11 +166,28 @@ describe("BYOD attach UI (UserProfile)", () => {
       expect(axiosAuth.post).toHaveBeenCalledWith(
         expect.stringContaining("/api/domains/custom"),
         expect.objectContaining({
-          domain: "portfolio.example.com",
+          domain: "www.portfolio.example.com",
           portfolioId: "60c72b2f9b1d8b001f123456",
         })
       );
     });
+  });
+
+  it("rejects hostnames with an explicit port", async () => {
+    isByodAttachUiEnabled.mockReturnValue(true);
+    const user = userEvent.setup();
+    renderDomainTab("/profile?tab=Domain%20Management");
+
+    await waitFor(() => {
+      expect(portfolioApi.getMine).toHaveBeenCalled();
+    });
+
+    const domainInput = screen.getByLabelText("Domain hostname");
+    await user.type(domainInput, "https://shop.example.test:443");
+    await user.click(screen.getByRole("button", { name: "Add Domain" }));
+
+    expect(await screen.findByText("Invalid domain format")).toBeInTheDocument();
+    expect(axiosAuth.post).not.toHaveBeenCalled();
   });
 
   it("ignores ?portfolioId= when that portfolio is not in the loaded list", async () => {
@@ -273,6 +292,64 @@ describe("BYOD attach UI (UserProfile)", () => {
     await user.click(screen.getByRole("button", { name: "Add Domain" }));
 
     expect(await screen.findByText("Domain already mapped")).toBeInTheDocument();
+  });
+
+  it("announces a successful portfolio attachment", async () => {
+    isByodAttachUiEnabled.mockReturnValue(true);
+    const user = userEvent.setup();
+
+    axiosAuth.patch.mockResolvedValueOnce({
+      data: { portfolioId: "507f1f77bcf86cd799439099" },
+    });
+
+    renderDomainTab("/profile?tab=Domain%20Management");
+
+    await waitFor(() => {
+      expect(screen.getByRole("link", { name: "demo.example.test" })).toBeInTheDocument();
+    });
+
+    await user.selectOptions(
+      screen.getByLabelText("Portfolio for demo.example.test"),
+      "507f1f77bcf86cd799439099"
+    );
+
+    expect(await screen.findByRole("status")).toHaveTextContent(/attached demo\.example\.test/i);
+  });
+
+  it("shows a dashboard link when no portfolios are available on a domain card", async () => {
+    isByodAttachUiEnabled.mockReturnValue(true);
+    const userWithoutPortfolios = {
+      ...syntheticUser,
+      portfolios: [],
+    };
+    portfolioApi.getMine.mockResolvedValueOnce({ data: { portfolios: [] } });
+
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    mockDomainApis();
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <AuthContext.Provider
+          value={{
+            user: userWithoutPortfolios,
+            setUser: jest.fn(),
+            token: "synthetic-token",
+          }}
+        >
+          <MemoryRouter initialEntries={["/profile?tab=Domain%20Management"]}>
+            <UserProfile />
+          </MemoryRouter>
+        </AuthContext.Provider>
+      </QueryClientProvider>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByRole("link", { name: "demo.example.test" })).toBeInTheDocument();
+    });
+
+    expect(screen.getByRole("link", { name: /go to dashboard/i })).toHaveAttribute("href", "/dashboard");
   });
 
   it("shows inline error when portfolio connect fails on an existing domain", async () => {

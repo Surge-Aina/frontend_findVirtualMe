@@ -17,8 +17,10 @@ describe("byodAttach hostname helpers", () => {
     expect(validateByodHostname("findvirtual.me").ok).toBe(false);
     expect(validateByodHostname("https://www.portfolio.example.com/path")).toEqual({
       ok: true,
-      hostname: "portfolio.example.com",
+      hostname: "www.portfolio.example.com",
     });
+    expect(validateByodHostname("https://shop.example.test:443/").ok).toBe(false);
+    expect(validateByodHostname("shop.example.test:443").ok).toBe(false);
   });
 });
 
