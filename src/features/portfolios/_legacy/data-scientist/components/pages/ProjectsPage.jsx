@@ -4,6 +4,7 @@ import axiosAuth, { authFailureMessage } from '@/shared/api/axiosAuth';
 import { logApiError } from '@/shared/api/safeLog';
 import { usePortfolio } from '../../context/PortfolioContext';
 import { Code, BarChart3, TrendingUp, Filter, Download, X, ExternalLink, Calendar, MapPin, RefreshCw } from 'lucide-react';
+import { resolveLegacyPortfolioLink } from '@/features/portfolios/shared/sanitizeLegacyPortfolioLink';
 
 const ProjectsPage = () => {
   const { portfolio, loading, error } = usePortfolio();
@@ -276,18 +277,25 @@ const ProjectDetailsModal = ({ project, onClose }) => {
                 <div className="terminal-prompt text-xs sm:text-sm">$ ls -la links/</div>
                 <div className="terminal-output mt-2">
                   <div className="flex flex-wrap gap-2">
-                    {project.content.links.map((link, index) => (
-                      <a
-                        key={index}
-                        href={link.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center space-x-1 text-terminal-accent hover:text-terminal-text transition-colors duration-200 text-xs sm:text-sm"
-                      >
-                        <ExternalLink className="h-3 w-3 sm:h-4 sm:w-4" />
-                        <span>{link.label || 'View Project'}</span>
-                      </a>
-                    ))}
+                    {project.content.links.map((link, index) => {
+                      const projectUrl = resolveLegacyPortfolioLink(
+                        link.url,
+                        "noopener noreferrer"
+                      );
+                      if (!projectUrl.render) return null;
+                      return (
+                        <a
+                          key={index}
+                          href={projectUrl.href}
+                          target="_blank"
+                          rel={projectUrl.rel}
+                          className="inline-flex items-center space-x-1 text-terminal-accent hover:text-terminal-text transition-colors duration-200 text-xs sm:text-sm"
+                        >
+                          <ExternalLink className="h-3 w-3 sm:h-4 sm:w-4" />
+                          <span>{link.label || 'View Project'}</span>
+                        </a>
+                      );
+                    })}
                   </div>
                 </div>
               </div>

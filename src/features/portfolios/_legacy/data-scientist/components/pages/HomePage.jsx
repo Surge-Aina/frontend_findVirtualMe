@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { usePortfolio } from '../../context/PortfolioContext';
 import Terminal from '../common/Terminal';
 import { Github, Linkedin } from 'lucide-react';
+import { resolveLegacyPortfolioLink } from '@/features/portfolios/shared/sanitizeLegacyPortfolioLink';
 
 const HomePage = () => {
   const { portfolio, loading, error } = usePortfolio();
@@ -118,6 +119,9 @@ const HomePage = () => {
   terminalLines.push({ text: '> socials', delay: 5200, color: 'help', animate: true });
   terminalLines.push({ text: '  click the social links below', delay: 5400, color: 'output', animate: false });
 
+  const githubSocialLink = resolveLegacyPortfolioLink(contact.github, "noopener noreferrer");
+  const linkedinSocialLink = resolveLegacyPortfolioLink(contact.linkedin, "noopener noreferrer");
+
   return (
     <div style={{ marginTop: '1rem' }}>
       {/* Unified Terminal Interface */}
@@ -149,11 +153,11 @@ const HomePage = () => {
               display: 'flex', 
               gap: '0.5rem' 
             }} className="animate-slide-up">
-              {contact.github && (
+              {githubSocialLink.render && (
                 <a 
-                  href={contact.github} 
+                  href={githubSocialLink.href} 
                   target="_blank" 
-                  rel="noopener noreferrer"
+                  rel={githubSocialLink.rel}
                   style={{ 
                     color: 'var(--terminal-textDim)', 
                     transition: 'color 0.2s',
@@ -166,11 +170,11 @@ const HomePage = () => {
                   <Github size={20} />
                 </a>
               )}
-              {contact.linkedin && (
+              {linkedinSocialLink.render && (
                 <a 
-                  href={contact.linkedin} 
+                  href={linkedinSocialLink.href} 
                   target="_blank" 
-                  rel="noopener noreferrer"
+                  rel={linkedinSocialLink.rel}
                   style={{ 
                     color: 'var(--terminal-textDim)', 
                     transition: 'color 0.2s',

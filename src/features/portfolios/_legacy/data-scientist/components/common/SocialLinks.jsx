@@ -1,6 +1,7 @@
 import React from 'react';
 import { usePortfolio } from '../../context/PortfolioContext';
 import { Mail, Github, Linkedin } from 'lucide-react';
+import { resolveLegacyPortfolioLink } from '@/features/portfolios/shared/sanitizeLegacyPortfolioLink';
 
 const SocialLinks = () => {
   const { portfolio, loading } = usePortfolio();
@@ -28,11 +29,17 @@ const SocialLinks = () => {
     return null;
   }
 
+  const emailLink = email
+    ? resolveLegacyPortfolioLink(`mailto:${email}`)
+    : { render: false };
+  const githubLink = resolveLegacyPortfolioLink(github, "noopener noreferrer");
+  const linkedinLink = resolveLegacyPortfolioLink(linkedin, "noopener noreferrer");
+
   return (
     <div className="flex items-center space-x-3 sm:space-x-4">
-      {email && (
+      {emailLink.render && (
         <a
-          href={`mailto:${email}`}
+          href={emailLink.href}
           className="flex items-center space-x-1 sm:space-x-2 text-terminal-textDim hover:text-terminal-accent transition-colors duration-200 font-mono text-xs sm:text-sm"
           title="Send Email"
         >
@@ -40,12 +47,12 @@ const SocialLinks = () => {
           <span className="hidden sm:inline">Email</span>
         </a>
       )}
-      
-      {github && (
+
+      {githubLink.render && (
         <a
-          href={github}
+          href={githubLink.href}
           target="_blank"
-          rel="noopener noreferrer"
+          rel={githubLink.rel}
           className="flex items-center space-x-1 sm:space-x-2 text-terminal-textDim hover:text-terminal-accent transition-colors duration-200 font-mono text-xs sm:text-sm"
           title="View GitHub Profile"
         >
@@ -53,12 +60,12 @@ const SocialLinks = () => {
           <span className="hidden sm:inline">GitHub</span>
         </a>
       )}
-      
-      {linkedin && (
+
+      {linkedinLink.render && (
         <a
-          href={linkedin}
+          href={linkedinLink.href}
           target="_blank"
-          rel="noopener noreferrer"
+          rel={linkedinLink.rel}
           className="flex items-center space-x-1 sm:space-x-2 text-terminal-textDim hover:text-terminal-accent transition-colors duration-200 font-mono text-xs sm:text-sm"
           title="View LinkedIn Profile"
         >
