@@ -1,5 +1,5 @@
 import { useNavigate } from "react-router-dom";
-import { useState, useEffect, useContext, useMemo } from "react";
+import { useState, useEffect, useContext, useMemo, useCallback, useRef } from "react";
 import { toast } from "react-toastify";
 
 import { AuthContext } from "@/shared/context/AuthContext.jsx";
@@ -7,8 +7,15 @@ import { useHandleCardClick } from "@/shared/utils/useHandleCardClick";
 import { portfolioApi } from "@/shared/api/portfolioApi.js";
 import { logApiError } from "@/shared/api/safeLog";
 import { isAccountTeamsEnabled } from "@/shared/config/accountTeams";
+import { isDashboardOnboardingA11yEnabled } from "@/shared/config/dashboardOnboardingA11y";
 import { AccountContext } from "@/shared/context/AccountContext";
 import ConfirmActionModal from "@/features/developer/ConfirmActionModal";
+import DashboardMyPortfolioCard from "@/features/dashboard/DashboardMyPortfolioCard";
+import {
+  DashboardMyPortfoliosLoadingStatus,
+  DashboardMyPortfoliosLoadError,
+  DashboardFirstRunEmptyState,
+} from "@/features/dashboard/DashboardMyPortfoliosStatus";
 
 function getPortfolioDisplayName(portfolio) {
   if (portfolio.portfolioType === "Healthcare") {
@@ -151,6 +158,13 @@ export default function Dashboard() {
   const [adminListPage, setAdminListPage] = useState(1);
   const [adminListMeta, setAdminListMeta] = useState({ total: 0, totalPages: 1 });
   const [deleteConfirmPortfolio, setDeleteConfirmPortfolio] = useState(null);
+  const dashboardOnboardingA11y = isDashboardOnboardingA11yEnabled();
+  const [myPortfoliosLoading, setMyPortfoliosLoading] = useState(false);
+  const [myPortfoliosLoadFailed, setMyPortfoliosLoadFailed] = useState(false);
+  const [myPortfoliosLoadedOnce, setMyPortfoliosLoadedOnce] = useState(false);
+  const [myPortfoliosReloadKey, setMyPortfoliosReloadKey] = useState(0);
+  const [visibilityPendingIds, setVisibilityPendingIds] = useState(() => new Set());
+  const visibilityPendingRef = useRef(new Set());
 
   const isAdmin = user?.role === "admin";
   const isSuperAdmin = user?.role === "super_admin";
@@ -185,22 +199,44 @@ export default function Dashboard() {
         return;
       }
 
+      if (dashboardOnboardingA11y) {
+        setMyPortfoliosLoading(true);
+        setMyPortfoliosLoadFailed(false);
+      }
+
       const minePromise = portfolioApi
         .getMine()
         .then((mineRes) => {
           setMyPortfolios(Array.isArray(mineRes.data?.portfolios) ? mineRes.data.portfolios : []);
+          if (dashboardOnboardingA11y) {
+            setMyPortfoliosLoadedOnce(true);
+            setMyPortfoliosLoadFailed(false);
+          }
         })
         .catch((error) => {
           logApiError(error, "Error fetching my portfolios");
-          setMyPortfolios([]);
-          toast.error("Could not load your portfolios");
+          if (dashboardOnboardingA11y) {
+            setMyPortfoliosLoadFailed(true);
+          } else {
+            setMyPortfolios([]);
+            toast.error("Could not load your portfolios");
+          }
+        })
+        .finally(() => {
+          if (dashboardOnboardingA11y) {
+            setMyPortfoliosLoading(false);
+          }
         });
 
       await Promise.all([publicPromise, minePromise]);
     };
 
     load();
-  }, [user, token]);
+  }, [user, token, myPortfoliosReloadKey, dashboardOnboardingA11y]);
+
+  const retryMyPortfolios = useCallback(() => {
+    setMyPortfoliosReloadKey((key) => key + 1);
+  }, []);
 
   useEffect(() => {
     if (!showAllPortfolios || !token) {
@@ -303,6 +339,11 @@ export default function Dashboard() {
   const adminPageRange = portfolioPageRange(adminListPage, adminListMeta.total, PAGE_SIZE);
 
   const togglePublic = async (portfolio) => {
+    if (dashboardOnboardingA11y) {
+      if (visibilityPendingRef.current.has(portfolio._id)) return;
+      visibilityPendingRef.current.add(portfolio._id);
+      setVisibilityPendingIds(new Set(visibilityPendingRef.current));
+    }
     try {
       const res = await portfolioApi.toggleVisibility(portfolio._id);
       if (!res.data?.success) {
@@ -328,6 +369,11 @@ export default function Dashboard() {
     } catch (error) {
       logApiError(error, "Toggle error");
       toast.error(error.response?.data?.error || "Error toggling visibility");
+    } finally {
+      if (dashboardOnboardingA11y) {
+        visibilityPendingRef.current.delete(portfolio._id);
+        setVisibilityPendingIds(new Set(visibilityPendingRef.current));
+      }
     }
   };
 
@@ -479,68 +525,40 @@ export default function Dashboard() {
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+              {dashboardOnboardingA11y && myPortfoliosLoading ? <DashboardMyPortfoliosLoadingStatus /> : null}
+              {dashboardOnboardingA11y && myPortfoliosLoadFailed && !myPortfoliosLoading ? (
+                <DashboardMyPortfoliosLoadError onRetry={retryMyPortfolios} />
+              ) : null}
+              {dashboardOnboardingA11y &&
+              myPortfoliosLoadedOnce &&
+              !myPortfoliosLoading &&
+              !myPortfoliosLoadFailed &&
+              myPortfolios.length === 0 ? (
+                <DashboardFirstRunEmptyState />
+              ) : null}
+
               {filteredMyPortfolios.length === 0 && myPortfolios.length > 0 && (
                 <div className="col-span-full text-center py-10 text-slate-600 dark:text-neutral-300 bg-white dark:bg-neutral-900 rounded-2xl border border-slate-200 dark:border-neutral-700 text-sm">
                   No portfolios match your search or filters.
                 </div>
               )}
 
-              {paginatedMyPortfolios.map((portfolio) => (
-                <div
-                  key={portfolio._id}
-                  className="bg-white dark:bg-neutral-900 rounded-2xl shadow-md p-6 cursor-pointer relative border border-transparent dark:border-neutral-700"
-                  onClick={() => handleCardClick(portfolio)}
-                >
-                  <div
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      togglePublic(portfolio);
-                    }}
-                    className={`absolute top-4 right-4 h-6 w-16 overflow-hidden rounded-full cursor-pointer transition-colors duration-300 ${
-                      isPortfolioPublic(portfolio) ? "bg-blue-600" : "bg-gray-300"
-                    }`}
-                  >
-                    <div
-                      className={`absolute inset-y-0 left-0 flex w-3/4 items-center justify-center rounded-full bg-gray-900 px-0.5 text-center text-[10px] font-medium leading-none text-white shadow-sm ring-1 ring-black/20 transition-transform duration-300 dark:ring-white/10 ${
-                        isPortfolioPublic(portfolio) ? "translate-x-4" : "translate-x-0"
-                      }`}
-                    >
-                      {isPortfolioPublic(portfolio) ? "public" : "private"}
-                    </div>
-                  </div>
-
-                  <div className="mt-8 mb-2 inline-flex rounded-full bg-slate-100 dark:bg-neutral-800 text-slate-700 dark:text-neutral-300 px-3 py-1 text-xs font-semibold">
-                    {getPortfolioTypeLabel(portfolio)}
-                  </div>
-                  <div className="text-slate-800 dark:text-neutral-100 font-semibold min-h-[3rem]">
-                    {getPortfolioDisplayName(portfolio)}
-                  </div>
-                  <div className="text-slate-400 dark:text-neutral-500 text-xs truncate mt-2">{portfolio._id}</div>
-
-                  <div className="mt-4 flex flex-wrap gap-2">
-                    <button
-                      type="button"
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        navigate(`/portfolios/view/${portfolio._id}/edit`);
-                      }}
-                      className="px-4 py-2 rounded bg-blue-600 text-white hover:bg-blue-700 transition-colors text-sm"
-                    >
-                      Edit
-                    </button>
-                    <button
-                      type="button"
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        setDeleteConfirmPortfolio(portfolio);
-                      }}
-                      className="px-4 py-2 rounded bg-red-600 text-white hover:bg-red-700 transition-colors text-sm"
-                    >
-                      Delete
-                    </button>
-                  </div>
-                </div>
-              ))}
+              {(!dashboardOnboardingA11y || (!myPortfoliosLoading && !myPortfoliosLoadFailed)) &&
+                paginatedMyPortfolios.map((portfolio) => (
+                  <DashboardMyPortfolioCard
+                    key={portfolio._id}
+                    portfolio={portfolio}
+                    displayName={getPortfolioDisplayName(portfolio)}
+                    typeLabel={getPortfolioTypeLabel(portfolio)}
+                    isPublic={isPortfolioPublic(portfolio)}
+                    enhancedA11y={dashboardOnboardingA11y}
+                    visibilityPending={visibilityPendingIds.has(portfolio._id)}
+                    onCardClick={handleCardClick}
+                    onToggleVisibility={togglePublic}
+                    onEdit={(item) => navigate(`/portfolios/view/${item._id}/edit`)}
+                    onDelete={setDeleteConfirmPortfolio}
+                  />
+                ))}
 
               <button
                 type="button"
