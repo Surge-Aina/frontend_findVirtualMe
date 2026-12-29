@@ -335,6 +335,7 @@ export default function PortfolioEditor({ portfolioData: prefetched }) {
   const [publishedBaseline, setPublishedBaseline] = useState(null);
   const publishInFlightRef = useRef(false);
   const [publishSlugWarning, setPublishSlugWarning] = useState("");
+  const [slugFieldError, setSlugFieldError] = useState("");
   const [editorDiscardEpoch, setEditorDiscardEpoch] = useState(0);
   const [featureComponentsReady, setFeatureComponentsReady] = useState(false);
   const [featureComponentsPayload, setFeatureComponentsPayload] = useState(null);
@@ -627,11 +628,14 @@ export default function PortfolioEditor({ portfolioData: prefetched }) {
   }, [availableBlocks, sections]);
   const readiness = useMemo(() => getReadinessReport(portfolio), [portfolio]);
   const isDirty = useMemo(() => {
-    return (
+    const contentDirty =
       JSON.stringify(toComparablePortfolio(portfolio)) !==
-      JSON.stringify(toComparablePortfolio(originalPortfolio))
-    );
-  }, [portfolio, originalPortfolio]);
+      JSON.stringify(toComparablePortfolio(originalPortfolio));
+    if (!publishFlowOn) return contentDirty;
+    const slugA = normalizePortfolioSlugInput(portfolio?.slug);
+    const slugB = normalizePortfolioSlugInput(originalPortfolio?.slug);
+    return contentDirty || slugA !== slugB;
+  }, [portfolio, originalPortfolio, publishFlowOn]);
   const portfolioSnapshot = useMemo(
     () => JSON.stringify(toComparablePortfolio(portfolio)),
     [portfolio]
@@ -766,7 +770,7 @@ export default function PortfolioEditor({ portfolioData: prefetched }) {
     if (!current?._id) return null;
     const { showToast = true } = options;
 
-    const updatePayload = {
+    const response = await portfolioApi.update(current._id, {
       title: current.title,
       socialLinks: current.socialLinks,
       sections: current.sections,
@@ -775,15 +779,7 @@ export default function PortfolioEditor({ portfolioData: prefetched }) {
       layoutMode: current.layoutMode,
       pageBannerDefaults: current.pageBannerDefaults || {},
       navBrand: mergeNavBrandDefaults(current.navBrand),
-    };
-    if (publishFlowOn) {
-      const slugCheck = validatePortfolioSlug(normalizePortfolioSlugInput(current.slug));
-      if (slugCheck.valid) {
-        updatePayload.slug = slugCheck.normalized;
-      }
-    }
-
-    const response = await portfolioApi.update(current._id, updatePayload);
+    });
 
     const nextPortfolio = response.data?.portfolio || current;
     applyPortfolioFromServer(nextPortfolio, {
@@ -794,7 +790,39 @@ export default function PortfolioEditor({ portfolioData: prefetched }) {
       toast.success(draftsEnabled ? "Draft saved" : "Portfolio saved");
     }
     return nextPortfolio;
-  }, [applyPortfolioFromServer, draftsEnabled, publishFlowOn, publishedBaseline]);
+  }, [applyPortfolioFromServer, draftsEnabled, publishedBaseline]);
+
+  const saveSlugIfNeeded = useCallback(async () => {
+    if (!publishFlowOn || !portfolio?._id) return portfolio;
+    const normalized = normalizePortfolioSlugInput(portfolio.slug);
+    const baseline = normalizePortfolioSlugInput(originalPortfolio?.slug);
+    if (normalized === baseline) return portfolio;
+
+    const slugCheck = validatePortfolioSlug(normalized);
+    if (!slugCheck.valid) {
+      setSlugFieldError(slugCheck.message);
+      throw new Error(slugCheck.message);
+    }
+
+    try {
+      const response = await portfolioApi.update(portfolio._id, { slug: slugCheck.normalized });
+      const nextPortfolio = response.data?.portfolio;
+      if (nextPortfolio) {
+        applyPortfolioFromServer(nextPortfolio, {
+          currentPortfolio: portfolio,
+          publishedRef: publishedBaseline,
+        });
+        setSlugFieldError("");
+        return nextPortfolio;
+      }
+    } catch (err) {
+      if (err.response?.status === 409) {
+        setSlugFieldError("That public address is already in use.");
+      }
+      throw err;
+    }
+    return portfolio;
+  }, [applyPortfolioFromServer, originalPortfolio?.slug, portfolio, publishFlowOn, publishedBaseline]);
 
   const saveCurrentChangesIfNeeded = useCallback(async () => {
     if (!portfolio || !isDirty) return portfolio;
@@ -813,9 +841,14 @@ export default function PortfolioEditor({ portfolioData: prefetched }) {
     if (!portfolio) return;
     setSaving(true);
     try {
+      if (publishFlowOn) {
+        await saveSlugIfNeeded();
+      }
       await persistPortfolio(portfolio);
     } catch (err) {
-      toast.error(err.response?.data?.error || "Failed to save");
+      if (err.response?.status !== 409) {
+        toast.error(err.response?.data?.error || "Failed to save");
+      }
     } finally {
       setSaving(false);
     }
@@ -943,11 +976,12 @@ export default function PortfolioEditor({ portfolioData: prefetched }) {
     if (!portfolio?._id || !draftsEnabled || publishing) return;
     if (publishFlowOn) {
       const slugCheck = validatePortfolioSlug(normalizePortfolioSlugInput(portfolio.slug));
-      setPublishSlugWarning(
-        slugCheck.valid
-          ? ""
-          : slugCheck.message || "You have not set a public address yet. You can still publish now.",
-      );
+      if (!slugCheck.valid) {
+        setSlugFieldError(slugCheck.message);
+        return;
+      }
+      setSlugFieldError("");
+      setPublishSlugWarning("");
     } else {
       setPublishSlugWarning("");
     }
@@ -961,6 +995,9 @@ export default function PortfolioEditor({ portfolioData: prefetched }) {
     setPublishConfirmOpen(false);
     setPublishing(true);
     try {
+      if (publishFlowOn) {
+        await saveSlugIfNeeded();
+      }
       await saveCurrentChangesIfNeeded();
       const res = await portfolioApi.publish(portfolio._id);
       const published = res.data?.portfolio;
@@ -985,7 +1022,9 @@ export default function PortfolioEditor({ portfolioData: prefetched }) {
         versionNumber ? `Published live as version ${versionNumber}` : "Published live"
       );
     } catch (err) {
-      toast.error(err.response?.data?.error || "Failed to publish");
+      if (err.response?.status !== 409) {
+        toast.error(err.response?.data?.error || "Failed to publish");
+      }
     } finally {
       publishInFlightRef.current = false;
       setPublishing(false);
@@ -1503,7 +1542,11 @@ export default function PortfolioEditor({ portfolioData: prefetched }) {
                   {publishFlowOn && isLgUp ? (
                     <PortfolioSlugField
                       value={portfolio.slug || ""}
-                      onChange={(slug) => setPortfolio((prev) => ({ ...prev, slug }))}
+                      onChange={(slug) => {
+                        setSlugFieldError("");
+                        setPortfolio((prev) => ({ ...prev, slug }));
+                      }}
+                      externalError={slugFieldError}
                       disabled={saveDisabled}
                     />
                   ) : null}
@@ -1655,7 +1698,11 @@ export default function PortfolioEditor({ portfolioData: prefetched }) {
               {publishFlowOn && !isLgUp ? (
                 <PortfolioSlugField
                   value={portfolio.slug || ""}
-                  onChange={(slug) => setPortfolio((prev) => ({ ...prev, slug }))}
+                  onChange={(slug) => {
+                    setSlugFieldError("");
+                    setPortfolio((prev) => ({ ...prev, slug }));
+                  }}
+                  externalError={slugFieldError}
                   disabled={saveDisabled}
                 />
               ) : null}

@@ -6,7 +6,7 @@ import {
   validatePortfolioSlug,
 } from "./portfolioSlugField";
 
-export function PortfolioSlugField({ value, onChange, disabled }) {
+export function PortfolioSlugField({ value, onChange, disabled, externalError = "" }) {
   const inputId = useId();
   const helpId = `${inputId}-help`;
   const errorId = `${inputId}-error`;
@@ -18,6 +18,7 @@ export function PortfolioSlugField({ value, onChange, disabled }) {
 
   const normalized = normalizePortfolioSlugInput(draft);
   const validation = validatePortfolioSlug(normalized);
+  const fieldError = externalError || (!validation.valid && normalized ? validation.message : "");
   const previewUrl = validation.valid ? portfolioSlugPublicUrl(validation.normalized) : null;
 
   return (
@@ -38,8 +39,8 @@ export function PortfolioSlugField({ value, onChange, disabled }) {
           autoComplete="off"
           spellCheck={false}
           disabled={disabled}
-          aria-invalid={!validation.valid && normalized ? true : undefined}
-          aria-describedby={!validation.valid && normalized ? `${helpId} ${errorId}` : helpId}
+          aria-invalid={fieldError ? true : undefined}
+          aria-describedby={fieldError ? `${helpId} ${errorId}` : helpId}
           className="w-full px-3 py-2 border border-gray-300 dark:border-neutral-600 dark:bg-neutral-800 dark:text-neutral-100 rounded-lg text-sm font-mono"
           value={draft}
           onChange={(event) => {
@@ -68,9 +69,9 @@ export function PortfolioSlugField({ value, onChange, disabled }) {
           </a>
         </p>
       ) : null}
-      {!validation.valid && normalized ? (
+      {fieldError ? (
         <p id={errorId} role="alert" className="text-xs text-red-600 dark:text-red-400">
-          {validation.message}
+          {fieldError}
         </p>
       ) : null}
     </div>

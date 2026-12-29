@@ -190,14 +190,8 @@ describe("editor publish flow flag", () => {
     });
   });
 
-  it("flag on: shows never-published copy and warns without blocking publish", async () => {
+  it("flag on: shows never-published copy and blocks publish without a valid slug", async () => {
     isEditorPublishFlowEnabled.mockReturnValue(true);
-    portfolioApi.publish.mockResolvedValue({
-      data: {
-        versionNumber: 1,
-        portfolio: { ...examplePortfolio, slug: "", title: "Example Site" },
-      },
-    });
     const user = userEvent.setup();
     renderEditor();
     await screen.findByDisplayValue("Example Site");
@@ -207,16 +201,10 @@ describe("editor publish flow flag", () => {
     ).toBeInTheDocument();
 
     await openPublishTab(user);
-    expect(screen.getByLabelText(/public address/i)).toBeInTheDocument();
-
     await user.click(screen.getByRole("button", { name: /publish draft to live site/i }));
-    const dialog = await screen.findByRole("dialog", { name: /publish draft/i });
-    expect(within(dialog).getByRole("status")).toHaveTextContent(/public address/i);
-
-    await user.click(within(dialog).getByRole("button", { name: /^publish$/i }));
-    await waitFor(() => {
-      expect(portfolioApi.publish).toHaveBeenCalledWith("example-portfolio-id");
-    });
+    expect(await screen.findByRole("alert")).toHaveTextContent(/public address/i);
+    expect(screen.queryByRole("dialog", { name: /publish draft/i })).not.toBeInTheDocument();
+    expect(portfolioApi.publish).not.toHaveBeenCalled();
   });
 
   it("flag on: preserves hyphens while typing the public address", async () => {
@@ -243,15 +231,29 @@ describe("editor publish flow flag", () => {
     await user.click(screen.getByRole("button", { name: /save portfolio/i }));
 
     await waitFor(() => {
-      expect(portfolioApi.update).toHaveBeenCalledWith(
-        "example-portfolio-id",
-        expect.objectContaining({ slug: "acme-demo" })
-      );
+      expect(portfolioApi.update).toHaveBeenCalledWith("example-portfolio-id", { slug: "acme-demo" });
     });
+  });
+
+  it("flag on: shows duplicate slug errors beside the field", async () => {
+    isEditorPublishFlowEnabled.mockReturnValue(true);
+    portfolioApi.update.mockRejectedValueOnce({
+      response: { status: 409, data: { error: "Slug taken" } },
+    });
+    const user = userEvent.setup();
+    renderEditor();
+    await screen.findByDisplayValue("Example Site");
+    await openPublishTab(user);
+    await user.type(screen.getByLabelText(/public address/i), "acme-demo");
+    await user.click(screen.getByRole("button", { name: /save portfolio/i }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(/already in use/i);
   });
 
   it("flag on: publishes after valid slug and shows post-publish links", async () => {
     isEditorPublishFlowEnabled.mockReturnValue(true);
+    portfolioApi.update.mockResolvedValue({
+      data: { portfolio: { ...examplePortfolio, slug: "acme-demo", title: "Example Site" } },
+    });
     portfolioApi.publish.mockResolvedValue({
       data: {
         versionNumber: 1,
@@ -272,6 +274,7 @@ describe("editor publish flow flag", () => {
     await user.click(within(dialog).getByRole("button", { name: /^publish$/i }));
 
     await waitFor(() => {
+      expect(portfolioApi.update).toHaveBeenCalledWith("example-portfolio-id", { slug: "acme-demo" });
       expect(portfolioApi.publish).toHaveBeenCalledWith("example-portfolio-id");
     });
     expect(await screen.findByRole("link", { name: /open public site/i })).toHaveAttribute(
