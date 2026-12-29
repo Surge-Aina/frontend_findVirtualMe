@@ -1,7 +1,6 @@
 import { isAuthReturnContinuityEnabled } from "@/shared/config/authReturnContinuity";
 import {
   clearPostLoginStorage,
-  consumePostLoginPath,
   readStoredAuthReturnPath,
   safeReturnPath,
   storePostLoginPath,
@@ -17,7 +16,9 @@ export function destinationAfterAuth(returnTo) {
   const fromQuery = safeReturnPath(returnTo);
   if (fromQuery) return fromQuery;
   if (isAuthReturnContinuityEnabled()) {
-    return consumePostLoginPath();
+    const stored = readStoredAuthReturnPath();
+    clearPostLoginStorage();
+    return stored ?? "/dashboard";
   }
   return "/dashboard";
 }

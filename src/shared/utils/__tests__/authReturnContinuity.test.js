@@ -1,5 +1,6 @@
 import { isAuthReturnContinuityEnabled } from "@/shared/config/authReturnContinuity";
 import {
+  destinationAfterAuth,
   destinationAfterSignup,
   readReturnToFromWindowSearch,
 } from "../authReturnContinuity";
@@ -8,6 +9,31 @@ import { storePostLoginPath } from "../safeReturnPath";
 jest.mock("@/shared/config/authReturnContinuity", () => ({
   isAuthReturnContinuityEnabled: jest.fn(() => false),
 }));
+
+describe("destinationAfterAuth", () => {
+  beforeEach(() => {
+    sessionStorage.clear();
+    isAuthReturnContinuityEnabled.mockReturnValue(false);
+  });
+
+  it("uses /dashboard when the flag is off and returnTo is empty", () => {
+    expect(destinationAfterAuth(null)).toBe("/dashboard");
+  });
+
+  it("uses stored path when enabled, otherwise /dashboard (not /profile)", () => {
+    isAuthReturnContinuityEnabled.mockReturnValue(true);
+    expect(destinationAfterAuth(null)).toBe("/dashboard");
+    storePostLoginPath("/invite/accept");
+    expect(destinationAfterAuth(null)).toBe("/invite/accept");
+    expect(sessionStorage.getItem("postLoginPath")).toBeNull();
+  });
+
+  it("prefers returnTo query over stored path", () => {
+    isAuthReturnContinuityEnabled.mockReturnValue(true);
+    storePostLoginPath("/stored");
+    expect(destinationAfterAuth("/dashboard")).toBe("/dashboard");
+  });
+});
 
 describe("destinationAfterSignup", () => {
   beforeEach(() => {

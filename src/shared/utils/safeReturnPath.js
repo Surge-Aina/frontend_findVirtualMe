@@ -1,11 +1,19 @@
 import { isAuthReturnContinuityEnabled } from "@/shared/config/authReturnContinuity";
 
+function containsAsciiControlChar(value) {
+  for (let index = 0; index < value.length; index += 1) {
+    const code = value.charCodeAt(index);
+    if (code <= 31 || code === 127) return true;
+  }
+  return false;
+}
+
 // Same-origin return paths only. Reject protocol-relative and backslash
 // forms that browsers treat as a different host.
 export function safeReturnPath(value) {
   if (typeof value !== "string" || !value.startsWith("/") || value.startsWith("//")) return null;
   if (/[\\\s]/.test(value)) return null;
-  if (isAuthReturnContinuityEnabled() && /[\u0000-\u001F\u007F]/.test(value)) return null;
+  if (isAuthReturnContinuityEnabled() && containsAsciiControlChar(value)) return null;
   let url;
   try {
     url = new URL(value, "https://findvirtual.me");

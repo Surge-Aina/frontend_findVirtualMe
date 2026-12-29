@@ -107,6 +107,29 @@ describe("auth return continuity", () => {
       expect(sessionStorage.getItem("postLoginPath")).toBeNull();
     });
 
+    test("password login without destination navigates to /dashboard", async () => {
+      const login = jest.fn().mockResolvedValue(undefined);
+      render(
+        <MemoryRouter initialEntries={["/login"]}>
+          <MaintenanceProvider>
+            <AuthContext.Provider value={{ login, setUserAfterLogin: jest.fn() }}>
+              <Login />
+            </AuthContext.Provider>
+          </MaintenanceProvider>
+        </MemoryRouter>
+      );
+
+      fireEvent.change(screen.getByLabelText(/email or username/i), {
+        target: { value: "owner@example.test" },
+      });
+      fireEvent.change(screen.getByLabelText(/^password$/i), {
+        target: { value: "secret12" },
+      });
+      fireEvent.click(screen.getByRole("button", { name: /sign in/i }));
+
+      await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith("/dashboard"));
+    });
+
     test("signup navigates to /dashboard when returnTo query is invalid", async () => {
       axios.post.mockResolvedValue({ data: { token: "t", email: "a@b.co" } });
 
