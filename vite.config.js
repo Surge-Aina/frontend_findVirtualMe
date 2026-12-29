@@ -16,6 +16,9 @@ export default defineConfig({
     "import.meta.env.FEATURE_DOMAIN_SITE_RETRY_ENABLED": JSON.stringify(
       process.env.FEATURE_DOMAIN_SITE_RETRY_ENABLED ?? ""
     ),
+    "import.meta.env.FEATURE_VERSION_HISTORY_RECOVERY_ENABLED": JSON.stringify(
+      process.env.FEATURE_VERSION_HISTORY_RECOVERY_ENABLED ?? ""
+    ),
   },
   resolve: {
     alias: {
