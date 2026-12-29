@@ -1821,6 +1821,7 @@ export default function PortfolioEditor({ portfolioData: prefetched }) {
                 portfolioId={portfolio._id}
                 draftsEnabled={draftsEnabled}
                 onDraftRestored={handleDraftRestored}
+                hasUnsavedChanges={warnVersionHistoryUnsaved}
               />
             </div>
           </MobileInspectorPanel>
