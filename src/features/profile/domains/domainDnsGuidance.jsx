@@ -2,6 +2,7 @@ import {
   ApexGuidancePanel,
   DnsRecordsTable,
 } from "./customDomainUi";
+import { isDomainManagementRecoveryEnabled } from "@/shared/config/domainManagementRecovery";
 
 const STORAGE_KEY = "fvm_domain_dns_setup_v1";
 
@@ -37,9 +38,25 @@ export function listShowsVercelStaticBlock(domains, hints = {}) {
   });
 }
 
+export function normalizeDomainHintKey(domain) {
+  return String(domain || "")
+    .trim()
+    .toLowerCase()
+    .replace(/^www\./, "");
+}
+
+export function lookupDomainDnsHint(hints, domain) {
+  if (!domain || !hints || typeof hints !== "object") return null;
+  if (isDomainManagementRecoveryEnabled()) {
+    const normalized = normalizeDomainHintKey(domain);
+    return hints[normalized] ?? hints[domain] ?? hints[String(domain).toLowerCase()] ?? null;
+  }
+  return hints[domain] ?? null;
+}
+
 export function guidanceForDomain(domain, hints = {}) {
   const name = domain?.domain;
-  const hint = name ? hints[name] : null;
+  const hint = name ? lookupDomainDnsHint(hints, name) : null;
   return {
     domain: name,
     provider: domain?.provider ?? domain?.hostingProvider ?? hint?.provider,
@@ -66,7 +83,18 @@ export function readDomainDnsHints() {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return {};
     const parsed = JSON.parse(raw);
-    return parsed && typeof parsed === "object" ? parsed : {};
+    if (!parsed || typeof parsed !== "object") return {};
+    if (!isDomainManagementRecoveryEnabled()) {
+      return parsed;
+    }
+    const normalized = {};
+    for (const [key, value] of Object.entries(parsed)) {
+      const slot = normalizeDomainHintKey(key);
+      if (!normalized[slot]) {
+        normalized[slot] = value;
+      }
+    }
+    return normalized;
   } catch {
     return {};
   }
@@ -84,9 +112,12 @@ export function persistDomainDnsHint(domain, payload) {
   if (!domain) return;
   try {
     const all = readDomainDnsHints();
-    all[domain] = {
+    const storageKey = isDomainManagementRecoveryEnabled()
+      ? normalizeDomainHintKey(domain)
+      : domain;
+    all[storageKey] = {
       ...payload,
-      domain,
+      domain: storageKey,
       savedAt: Date.now(),
     };
     localStorage.setItem(STORAGE_KEY, JSON.stringify(all));
@@ -140,7 +171,12 @@ export function CustomDomainDnsGuidance({ setup, titlePrefix = "DNS", includeVer
           <h4 className="text-sm font-medium text-gray-900 dark:text-neutral-100">
             {titlePrefix} for {setup.domain}
           </h4>
-          {records.length > 0 ? <DnsRecordsTable records={records} /> : null}
+          {records.length > 0 ? (
+            <DnsRecordsTable
+              records={records}
+              recoveryEnabled={isDomainManagementRecoveryEnabled()}
+            />
+          ) : null}
           {!records.length && setup.instructions?.dns ? (
             <p className="text-sm text-gray-600 dark:text-neutral-400">{setup.instructions.dns}</p>
           ) : null}

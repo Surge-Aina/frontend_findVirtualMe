@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 export function recordName(record) {
   if (!record || typeof record !== "object") return "";
@@ -15,7 +15,7 @@ export function recordType(record) {
   return record.type || "TXT";
 }
 
-function CopyButton({ value, label = "Copy" }) {
+function LegacyCopyButton({ value, label = "Copy" }) {
   const [copied, setCopied] = useState(false);
 
   const onCopy = async () => {
@@ -42,7 +42,75 @@ function CopyButton({ value, label = "Copy" }) {
   );
 }
 
-export function DnsRecordsTable({ records }) {
+function RecoveryCopyButton({
+  value,
+  label,
+  recordTypeName,
+  recordHost,
+  onAnnounce,
+  onCopyFailed,
+}) {
+  const [copied, setCopied] = useState(false);
+  const timerRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current) {
+        clearTimeout(timerRef.current);
+      }
+    };
+  }, []);
+
+  const accessibleName = `${label} for ${recordTypeName} ${recordHost}`;
+
+  const onCopy = async () => {
+    try {
+      if (!navigator.clipboard?.writeText) {
+        onCopyFailed?.("Copy is not available in this browser.");
+        return;
+      }
+      await navigator.clipboard.writeText(value);
+      setCopied(true);
+      onAnnounce?.(`${label} copied for ${recordTypeName} ${recordHost}`);
+      if (timerRef.current) {
+        clearTimeout(timerRef.current);
+      }
+      timerRef.current = setTimeout(() => setCopied(false), 1500);
+    } catch {
+      setCopied(false);
+      onCopyFailed?.(`Could not copy ${label.toLowerCase()} for ${recordTypeName} ${recordHost}.`);
+    }
+  };
+
+  return (
+    <button
+      type="button"
+      onClick={onCopy}
+      className="px-2 py-1 text-xs rounded border border-gray-300 dark:border-neutral-600 text-gray-700 dark:text-neutral-300 hover:bg-gray-50 dark:hover:bg-neutral-800"
+      aria-label={accessibleName}
+    >
+      {copied ? "Copied" : label}
+    </button>
+  );
+}
+
+function DnsCopyStatusAnnouncer({ message, error }) {
+  if (!message && !error) return null;
+  if (error) {
+    return (
+      <div role="alert" className="sr-only">
+        {error}
+      </div>
+    );
+  }
+  return (
+    <div role="status" aria-live="polite" className="sr-only">
+      {message}
+    </div>
+  );
+}
+
+function LegacyDnsRecordsTable({ records }) {
   const rows = Array.isArray(records) ? records.filter((r) => recordName(r) || recordValue(r)) : [];
   if (rows.length === 0) return null;
 
@@ -68,7 +136,7 @@ export function DnsRecordsTable({ records }) {
                 <td className="px-3 py-2 font-mono text-gray-900 dark:text-neutral-100 break-all">{name}</td>
                 <td className="px-3 py-2 font-mono text-gray-900 dark:text-neutral-100 break-all">{value}</td>
                 <td className="px-3 py-2">
-                  <CopyButton value={value} label="Copy value" />
+                  <LegacyCopyButton value={value} label="Copy value" />
                 </td>
               </tr>
             );
@@ -77,6 +145,89 @@ export function DnsRecordsTable({ records }) {
       </table>
     </div>
   );
+}
+
+function RecoveryDnsRecordsTable({ records }) {
+  const rows = Array.isArray(records) ? records.filter((r) => recordName(r) || recordValue(r)) : [];
+  const [announcement, setAnnouncement] = useState("");
+  const [copyError, setCopyError] = useState("");
+
+  if (rows.length === 0) return null;
+
+  return (
+    <div className="overflow-x-auto rounded-lg border border-gray-200 dark:border-neutral-600">
+      <DnsCopyStatusAnnouncer message={announcement} error={copyError} />
+      <table className="w-full text-sm text-left">
+        <thead className="bg-gray-50 dark:bg-neutral-800 text-gray-600 dark:text-neutral-400">
+          <tr>
+            <th scope="col" className="px-3 py-2 font-medium">
+              Type
+            </th>
+            <th scope="col" className="px-3 py-2 font-medium">
+              Name
+            </th>
+            <th scope="col" className="px-3 py-2 font-medium">
+              Value
+            </th>
+            <th scope="col" className="px-3 py-2 font-medium w-32">
+              {" "}
+            </th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-gray-200 dark:divide-neutral-700 bg-white dark:bg-neutral-900">
+          {rows.map((record, idx) => {
+            const type = recordType(record);
+            const name = recordName(record);
+            const value = recordValue(record);
+            return (
+              <tr key={`${type}-${name}-${idx}`}>
+                <td className="px-3 py-2 font-mono text-gray-900 dark:text-neutral-100">{type}</td>
+                <td className="px-3 py-2 font-mono text-gray-900 dark:text-neutral-100 break-all">{name}</td>
+                <td className="px-3 py-2 font-mono text-gray-900 dark:text-neutral-100 break-all">{value}</td>
+                <td className="px-3 py-2 flex flex-col gap-1 sm:flex-row sm:gap-2">
+                  <RecoveryCopyButton
+                    value={name}
+                    label="Copy name"
+                    recordTypeName={type}
+                    recordHost={name}
+                    onAnnounce={(msg) => {
+                      setCopyError("");
+                      setAnnouncement(msg);
+                    }}
+                    onCopyFailed={(msg) => {
+                      setAnnouncement("");
+                      setCopyError(msg);
+                    }}
+                  />
+                  <RecoveryCopyButton
+                    value={value}
+                    label="Copy value"
+                    recordTypeName={type}
+                    recordHost={name}
+                    onAnnounce={(msg) => {
+                      setCopyError("");
+                      setAnnouncement(msg);
+                    }}
+                    onCopyFailed={(msg) => {
+                      setAnnouncement("");
+                      setCopyError(msg);
+                    }}
+                  />
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+export function DnsRecordsTable({ records, recoveryEnabled = false }) {
+  if (recoveryEnabled) {
+    return <RecoveryDnsRecordsTable records={records} />;
+  }
+  return <LegacyDnsRecordsTable records={records} />;
 }
 
 export function ApexGuidancePanel({ apexGuidance }) {
@@ -102,6 +253,33 @@ const STATUS_STYLES = {
   active: "bg-green-100 text-green-900 dark:bg-green-950/50 dark:text-green-200",
   failed: "bg-red-100 text-red-900 dark:bg-red-950/50 dark:text-red-200",
 };
+
+export function formatStoredDomainStatus(status) {
+  const raw = String(status || "").trim();
+  if (!raw) return null;
+  const lower = raw.toLowerCase();
+  if (lower === "active") return "Active";
+  if (lower === "pending" || lower.includes("pending")) return "Pending";
+  if (lower.includes("fail")) return "Failed";
+  return raw.charAt(0).toUpperCase() + raw.slice(1);
+}
+
+export function DomainStoredStatusBadge({ status }) {
+  const label = formatStoredDomainStatus(status);
+  if (!label) return null;
+  const lower = String(status || "").toLowerCase();
+  const styleKey = lower.includes("fail") ? "failed" : lower === "active" ? "active" : "pending";
+  const style = STATUS_STYLES[styleKey] || STATUS_STYLES.pending;
+
+  return (
+    <span
+      className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${style}`}
+      data-testid="domain-stored-status"
+    >
+      {label}
+    </span>
+  );
+}
 
 export function DomainVerifyStatus({ status, reason }) {
   if (!status) return null;
