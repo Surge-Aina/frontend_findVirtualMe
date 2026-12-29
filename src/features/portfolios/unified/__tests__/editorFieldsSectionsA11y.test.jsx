@@ -5,6 +5,7 @@ import {
   FieldEditor,
   HeroDestinationSelect,
   JsonEditor,
+  JsonPreview,
 } from "../PortfolioEditorFields";
 import { SkillsEditor, EducationEditor, CaseStudyEditor } from "../portfolioSectionEditors";
 import { SectionsStructurePanel } from "../SectionsStructurePanel";
@@ -94,6 +95,39 @@ describe("editor fields and sections a11y", () => {
     isEditorFieldsSectionsA11yEnabled.mockReturnValue(true);
     render(<FieldEditor label="Name" value="A" onChange={jest.fn()} />);
     expect(screen.getByLabelText("Name")).toHaveValue("A");
+  });
+
+  it("flag on: HeroDestinationSelect custom URL input keeps an accessible name", () => {
+    isEditorFieldsSectionsA11yEnabled.mockReturnValue(true);
+    render(
+      <HeroDestinationSelect
+        label="CTA destination"
+        value="https://www.example.test"
+        onChange={jest.fn()}
+        defaultAnchor="#contact"
+      />
+    );
+    expect(screen.getByLabelText("CTA destination (custom)")).toBeInTheDocument();
+  });
+
+  it("flag on: JsonPreview passes Monaco ariaLabel", () => {
+    isEditorFieldsSectionsA11yEnabled.mockReturnValue(true);
+    render(<JsonPreview value='{"x":1}' />);
+    expect(monacoOptionsRef.current?.ariaLabel).toBe("JSON preview");
+    expect(screen.getByLabelText("JSON preview")).toBeInTheDocument();
+  });
+
+  it("flag on: duplicate section types get distinct move and visibility names", () => {
+    isEditorFieldsSectionsA11yEnabled.mockReturnValue(true);
+    const duplicateSections = [
+      { _id: "a", type: "services", visible: true },
+      { _id: "b", type: "services", visible: true },
+    ];
+    render(<SectionsStructurePanel {...panelDefaults} sections={duplicateSections} />);
+    expect(screen.getByRole("button", { name: /move services section 1 up/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /move services section 2 up/i })).toBeInTheDocument();
+    expect(screen.getByLabelText(/show services section 1 on portfolio when saved/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/show services section 2 on portfolio when saved/i)).toBeInTheDocument();
   });
 
   it("flag on: HeroDestinationSelect wires help text with aria-describedby", () => {

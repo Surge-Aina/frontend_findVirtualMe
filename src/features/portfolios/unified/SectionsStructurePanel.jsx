@@ -12,6 +12,19 @@ function sectionLabel(section) {
   return BLOCK_LABELS[section.type] || section.type;
 }
 
+/** Distinct accessible name when multiple sections share the same type. */
+function sectionControlBaseName(section, idx, sections) {
+  const label = sectionLabel(section);
+  const sameTypeBeforeAndIncluding = sections
+    .slice(0, idx + 1)
+    .filter((s) => s.type === section.type).length;
+  const sameTypeTotal = sections.filter((s) => s.type === section.type).length;
+  if (sameTypeTotal > 1) {
+    return `${label} section ${sameTypeBeforeAndIncluding}`;
+  }
+  return label;
+}
+
 /** Legacy sections rail (main branch) when VITE_EDITOR_NAVIGATOR_ENABLED is off. */
 export function SectionsStructurePanel({
   sections,
@@ -56,6 +69,7 @@ export function SectionsStructurePanel({
         <nav className="p-2 space-y-1">
           {sections.map((section, idx) => {
             const label = sectionLabel(section);
+            const controlName = sectionControlBaseName(section, idx, sections);
             const isActive = activeIdx === idx;
             return (
               <div
@@ -73,7 +87,7 @@ export function SectionsStructurePanel({
                     disabled={idx === 0 || saveDisabled}
                     className="text-gray-400 hover:text-gray-700 dark:hover:text-neutral-300 disabled:opacity-30"
                     {...(fieldsSectionsA11y
-                      ? { "aria-label": `Move ${label} up` }
+                      ? { "aria-label": `Move ${controlName} up` }
                       : { title: "Move up" })}
                   >
                     <FaArrowUp className="text-xs" {...iconHidden} />
@@ -84,7 +98,7 @@ export function SectionsStructurePanel({
                     disabled={idx === sections.length - 1 || saveDisabled}
                     className="text-gray-400 hover:text-gray-700 dark:hover:text-neutral-300 disabled:opacity-30"
                     {...(fieldsSectionsA11y
-                      ? { "aria-label": `Move ${label} down` }
+                      ? { "aria-label": `Move ${controlName} down` }
                       : { title: "Move down" })}
                   >
                     <FaArrowDown className="text-xs" {...iconHidden} />
@@ -106,7 +120,7 @@ export function SectionsStructurePanel({
                 <label
                   className="flex items-center px-2 shrink-0 cursor-pointer"
                   {...(fieldsSectionsA11y
-                    ? { "aria-label": `Show ${label} on portfolio when saved` }
+                    ? { "aria-label": `Show ${controlName} on portfolio when saved` }
                     : { title: "Show on portfolio when saved" })}
                   onClick={(e) => e.stopPropagation()}
                 >

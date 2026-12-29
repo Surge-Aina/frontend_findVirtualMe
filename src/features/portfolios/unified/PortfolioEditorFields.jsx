@@ -146,6 +146,7 @@ export function HeroDestinationSelect({
             ? {
                 id: customInputId,
                 "aria-describedby": selectDescribedBy,
+                "aria-label": `${label} (custom)`,
               }
             : { "aria-label": `${label} (custom)` })}
         />
@@ -241,7 +242,15 @@ export function JsonCodeSurface({
 }
 
 export function JsonPreview({ value, height = 280 }) {
-  return <JsonCodeSurface value={value} readOnly height={height} />;
+  const fieldsSectionsA11y = isEditorFieldsSectionsA11yEnabled();
+  return (
+    <JsonCodeSurface
+      value={value}
+      readOnly
+      height={height}
+      {...(fieldsSectionsA11y ? { monacoAriaLabel: "JSON preview" } : {})}
+    />
+  );
 }
 
 export function JsonEditor({ data, onChange }) {
