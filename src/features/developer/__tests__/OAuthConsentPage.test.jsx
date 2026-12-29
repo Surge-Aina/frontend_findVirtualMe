@@ -3,6 +3,7 @@ import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import axiosAuth from "@/shared/api/axiosAuth";
 import { AuthContext } from "@/shared/context/AuthContext";
+import { isAuthReturnContinuityEnabled } from "@/shared/config/authReturnContinuity";
 import { safeReturnPath } from "@/shared/utils/safeReturnPath";
 import OAuthConsentPage from "../OAuthConsentPage";
 import { authorizeRedirectTarget } from "../developerApi";
@@ -20,6 +21,10 @@ jest.mock("@/shared/api/axiosAuth", () => ({
 
 jest.mock("react-toastify", () => ({
   toast: { success: jest.fn(), error: jest.fn() },
+}));
+
+jest.mock("@/shared/config/authReturnContinuity", () => ({
+  isAuthReturnContinuityEnabled: jest.fn(() => false),
 }));
 
 const mockNavigate = jest.fn();
@@ -123,6 +128,20 @@ describe("OAuth consent", () => {
       "https://partner.example.test/callback?code=authcode_example&state=state_example"
     );
     assign.mockRestore();
+  });
+
+  test("surfaces consent errors with role alert when continuity flag is on", async () => {
+    isAuthReturnContinuityEnabled.mockReturnValue(true);
+    axiosAuth.post.mockResolvedValue({
+      data: { redirect_url: "https://evil.example/phish?code=stolen" },
+    });
+    jest.spyOn(developerApi, "followBrowserRedirect").mockImplementation(() => {});
+    renderConsent("session-token");
+    expect(await screen.findByRole("option", { name: "Example Site" })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Allow" }));
+    await waitFor(() => expect(axiosAuth.post).toHaveBeenCalled());
+    expect(await screen.findByRole("alert")).toHaveTextContent(/did not return the redirect URI/);
   });
 
   test("deny and a mismatched authorize URL stay on this site", async () => {

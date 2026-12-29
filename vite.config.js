@@ -28,6 +28,9 @@ export default defineConfig({
     "import.meta.env.FEATURE_EDITOR_UNSAVED_CHANGES_ENABLED": JSON.stringify(
       process.env.FEATURE_EDITOR_UNSAVED_CHANGES_ENABLED ?? ""
     ),
+    "import.meta.env.FEATURE_AUTH_RETURN_CONTINUITY_ENABLED": JSON.stringify(
+      process.env.FEATURE_AUTH_RETURN_CONTINUITY_ENABLED ?? ""
+    ),
   },
   resolve: {
     alias: {
