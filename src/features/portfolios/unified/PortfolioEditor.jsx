@@ -5,6 +5,7 @@ import {
   useMemo,
   useContext,
   useSyncExternalStore,
+  useRef,
   lazy,
   Suspense,
 } from "react";
@@ -96,6 +97,14 @@ import { PortfolioDraftBanner } from "./PortfolioDraftBanner";
 import PortfolioCodeExportButton from "./PortfolioCodeExportButton";
 import ConfirmActionModal from "@/features/developer/ConfirmActionModal";
 import { PortfolioVersionHistoryPanel } from "./PortfolioVersionHistoryPanel";
+import { isEditorPublishFlowEnabled } from "@/shared/config/editorPublishFlow";
+import { PortfolioSlugField } from "./PortfolioSlugField";
+import { PortfolioPublishDialog } from "./PortfolioPublishDialog";
+import {
+  normalizePortfolioSlugInput,
+  portfolioSlugPublicUrl,
+  validatePortfolioSlug,
+} from "./portfolioSlugField";
 import {
   draftMetaFromDetail,
   draftMetaFromMutationResponse,
@@ -322,7 +331,12 @@ export default function PortfolioEditor({ portfolioData: prefetched }) {
   const [hasUnpublishedDraft, setHasUnpublishedDraft] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const [publishConfirmOpen, setPublishConfirmOpen] = useState(false);
+  const [postPublishSlug, setPostPublishSlug] = useState(null);
   const [publishedBaseline, setPublishedBaseline] = useState(null);
+  const publishInFlightRef = useRef(false);
+  const slugSaveInFlightRef = useRef(false);
+  const [publishSlugWarning, setPublishSlugWarning] = useState("");
+  const [slugFieldError, setSlugFieldError] = useState("");
   const [editorDiscardEpoch, setEditorDiscardEpoch] = useState(0);
   const [featureComponentsReady, setFeatureComponentsReady] = useState(false);
   const [featureComponentsPayload, setFeatureComponentsPayload] = useState(null);
@@ -330,6 +344,8 @@ export default function PortfolioEditor({ portfolioData: prefetched }) {
   const isLgUp = useMediaQuery(LG_QUERY);
   const navigatorEnabled = isEditorNavigatorEnabled();
   const componentsFlagOn = isEditorComponentsEnabled();
+  const publishFlowOn = isEditorPublishFlowEnabled();
+  const neverPublished = (publishedBaseline?.publishedVersionNumber || 0) < 1;
 
   const applyDraftDetail = useCallback((detail) => {
     const working = workingPortfolioFromDraftDetail(detail);
@@ -613,11 +629,14 @@ export default function PortfolioEditor({ portfolioData: prefetched }) {
   }, [availableBlocks, sections]);
   const readiness = useMemo(() => getReadinessReport(portfolio), [portfolio]);
   const isDirty = useMemo(() => {
-    return (
+    const contentDirty =
       JSON.stringify(toComparablePortfolio(portfolio)) !==
-      JSON.stringify(toComparablePortfolio(originalPortfolio))
-    );
-  }, [portfolio, originalPortfolio]);
+      JSON.stringify(toComparablePortfolio(originalPortfolio));
+    if (!publishFlowOn) return contentDirty;
+    const slugA = normalizePortfolioSlugInput(portfolio?.slug);
+    const slugB = normalizePortfolioSlugInput(originalPortfolio?.slug);
+    return contentDirty || slugA !== slugB;
+  }, [portfolio, originalPortfolio, publishFlowOn]);
   const portfolioSnapshot = useMemo(
     () => JSON.stringify(toComparablePortfolio(portfolio)),
     [portfolio]
@@ -774,6 +793,47 @@ export default function PortfolioEditor({ portfolioData: prefetched }) {
     return nextPortfolio;
   }, [applyPortfolioFromServer, draftsEnabled, publishedBaseline]);
 
+  const saveSlugIfNeeded = useCallback(async () => {
+    if (!publishFlowOn || !portfolio?._id) return portfolio;
+    if (slugSaveInFlightRef.current) return portfolio;
+
+    const normalized = normalizePortfolioSlugInput(portfolio.slug);
+    const baseline = normalizePortfolioSlugInput(originalPortfolio?.slug);
+    if (normalized === baseline) return portfolio;
+
+    const slugCheck = validatePortfolioSlug(normalized);
+    if (!slugCheck.valid) {
+      setSlugFieldError(slugCheck.message);
+      throw new Error(slugCheck.message);
+    }
+
+    const slugAtRequest = slugCheck.normalized;
+    slugSaveInFlightRef.current = true;
+    try {
+      const response = await portfolioApi.update(portfolio._id, { slug: slugAtRequest });
+      const nextPortfolio = response.data?.portfolio;
+      if (nextPortfolio) {
+        const savedSlug = nextPortfolio.slug ?? slugAtRequest;
+        setPortfolio((prev) => {
+          if (!prev) return prev;
+          if (normalizePortfolioSlugInput(prev.slug) !== slugAtRequest) return prev;
+          return { ...prev, slug: savedSlug };
+        });
+        setOriginalPortfolio((prev) => (prev ? { ...prev, slug: savedSlug } : prev));
+        setSlugFieldError("");
+        return { ...portfolio, slug: savedSlug };
+      }
+    } catch (err) {
+      if (err.response?.status === 409) {
+        setSlugFieldError("That public address is already in use.");
+      }
+      throw err;
+    } finally {
+      slugSaveInFlightRef.current = false;
+    }
+    return portfolio;
+  }, [originalPortfolio?.slug, portfolio, publishFlowOn]);
+
   const saveCurrentChangesIfNeeded = useCallback(async () => {
     if (!portfolio || !isDirty) return portfolio;
     setSaving(true);
@@ -791,9 +851,15 @@ export default function PortfolioEditor({ portfolioData: prefetched }) {
     if (!portfolio) return;
     setSaving(true);
     try {
+      if (publishFlowOn) {
+        await saveSlugIfNeeded();
+      }
       await persistPortfolio(portfolio);
     } catch (err) {
-      toast.error(err.response?.data?.error || "Failed to save");
+      const isDuplicateSlug = err.response?.status === 409;
+      if (!publishFlowOn || !isDuplicateSlug) {
+        toast.error(err.response?.data?.error || "Failed to save");
+      }
     } finally {
       setSaving(false);
     }
@@ -918,15 +984,38 @@ export default function PortfolioEditor({ portfolioData: prefetched }) {
   };
 
   const handlePublish = () => {
-    if (!portfolio?._id || !draftsEnabled) return;
+    if (!portfolio?._id || !draftsEnabled || publishing) return;
+    if (publishFlowOn) {
+      const normalized = normalizePortfolioSlugInput(portfolio.slug);
+      if (!normalized) {
+        setPublishSlugWarning("Enter a public address for your site.");
+        setSlugFieldError("");
+      } else {
+        const slugCheck = validatePortfolioSlug(portfolio.slug);
+        if (!slugCheck.valid) {
+          setSlugFieldError(slugCheck.message);
+          setPublishSlugWarning("");
+          return;
+        }
+        setSlugFieldError("");
+        setPublishSlugWarning("");
+      }
+    } else {
+      setPublishSlugWarning("");
+    }
     setPublishConfirmOpen(true);
   };
 
   const runPublish = async () => {
     if (!portfolio?._id || !draftsEnabled) return;
+    if (publishInFlightRef.current) return;
+    publishInFlightRef.current = true;
     setPublishConfirmOpen(false);
     setPublishing(true);
     try {
+      if (publishFlowOn) {
+        await saveSlugIfNeeded();
+      }
       await saveCurrentChangesIfNeeded();
       const res = await portfolioApi.publish(portfolio._id);
       const published = res.data?.portfolio;
@@ -943,13 +1032,19 @@ export default function PortfolioEditor({ portfolioData: prefetched }) {
         setDraftApprovalState("approved");
         setDraftSource("owner");
       }
+      if (publishFlowOn && published?.slug) {
+        setPostPublishSlug(String(published.slug).trim().toLowerCase());
+      }
       const versionNumber = res.data?.versionNumber;
       toast.success(
         versionNumber ? `Published live as version ${versionNumber}` : "Published live"
       );
     } catch (err) {
-      toast.error(err.response?.data?.error || "Failed to publish");
+      if (err.response?.status !== 409) {
+        toast.error(err.response?.data?.error || "Failed to publish");
+      }
     } finally {
+      publishInFlightRef.current = false;
       setPublishing(false);
     }
   };
@@ -1185,7 +1280,18 @@ export default function PortfolioEditor({ portfolioData: prefetched }) {
     <PortfolioEditorContext.Provider value={{ portfolioId: portfolio._id }}>
     <div className="min-h-screen bg-gray-100 dark:bg-neutral-950">
       <div className="sticky top-0 z-40 bg-white dark:bg-neutral-900 border-b border-gray-200 dark:border-neutral-700 shadow-sm">
-        {publishConfirmOpen ? (
+        {publishConfirmOpen && publishFlowOn ? (
+          <PortfolioPublishDialog
+            title="Publish draft?"
+            body="Publish your draft to the live site? Visitors will see these changes."
+            slugWarning={publishSlugWarning}
+            confirmLabel="Publish"
+            isOpen={publishConfirmOpen}
+            onConfirm={runPublish}
+            onClose={() => setPublishConfirmOpen(false)}
+          />
+        ) : null}
+        {publishConfirmOpen && !publishFlowOn ? (
           <ConfirmActionModal
             title="Publish draft?"
             body="Publish your draft to the live site? Visitors will see these changes."
@@ -1202,6 +1308,10 @@ export default function PortfolioEditor({ portfolioData: prefetched }) {
           approvalState={draftApprovalState}
           publishing={publishing}
           onPublish={handlePublish}
+          publishFlowEnabled={publishFlowOn}
+          neverPublished={neverPublished}
+          postPublishSlug={postPublishSlug}
+          publicSlug={portfolio.slug}
         />
         <div className="max-w-7xl mx-auto px-4 py-3 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between lg:gap-4">
           <div className="flex items-start gap-3 min-w-0 w-full lg:flex-1 lg:min-w-0">
@@ -1447,6 +1557,52 @@ export default function PortfolioEditor({ portfolioData: prefetched }) {
               )}
               {inspectorTab === "publish" && (
                 <div className="w-full max-w-4xl mx-auto space-y-4">
+                  {publishFlowOn && isLgUp ? (
+                    <PortfolioSlugField
+                      value={portfolio.slug || ""}
+                      onChange={(slug) => {
+                        setSlugFieldError("");
+                        setPortfolio((prev) => ({ ...prev, slug }));
+                      }}
+                      externalError={slugFieldError}
+                      disabled={saveDisabled}
+                    />
+                  ) : null}
+                  {publishFlowOn && isLgUp && postPublishSlug ? (
+                    <hr className="border-gray-200 dark:border-neutral-700" />
+                  ) : null}
+                  {publishFlowOn && isLgUp && postPublishSlug ? (
+                    <section
+                      aria-label="Post-publish links"
+                      className="rounded-xl border border-emerald-200 dark:border-emerald-900/50 bg-emerald-50 dark:bg-emerald-950/30 p-4 space-y-2"
+                      >
+                      <p className="text-sm font-semibold text-emerald-900 dark:text-emerald-100">
+                        Your site is live
+                      </p>
+                      <div className="flex flex-wrap gap-2">
+                        <a
+                          href={portfolioSlugPublicUrl(postPublishSlug) || undefined}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center px-3 py-2 rounded-lg bg-emerald-700 text-white text-sm hover:bg-emerald-800"
+                        >
+                          Open public site
+                        </a>
+                        <Link
+                          to={`/portfolios/view/${portfolio._id}`}
+                          className="inline-flex items-center px-3 py-2 rounded-lg border border-emerald-300 dark:border-emerald-800 text-emerald-900 dark:text-emerald-100 text-sm hover:bg-emerald-100/50 dark:hover:bg-emerald-950/50"
+                        >
+                          View in app
+                        </Link>
+                        <Link
+                          to={`/profile?tab=Domain%20Management&portfolioId=${portfolio._id}`}
+                          className="inline-flex items-center px-3 py-2 rounded-lg border border-emerald-300 dark:border-emerald-800 text-emerald-900 dark:text-emerald-100 text-sm hover:bg-emerald-100/50 dark:hover:bg-emerald-950/50"
+                        >
+                          Manage custom domain
+                        </Link>
+                      </div>
+                    </section>
+                  ) : null}
                   <PortfolioPublishReadinessPanel readiness={readiness} />
                   <PortfolioVersionHistoryPanel
                     portfolioId={portfolio._id}
@@ -1557,6 +1713,49 @@ export default function PortfolioEditor({ portfolioData: prefetched }) {
 
           <MobileInspectorPanel tabId="publish" panelVisible={panelVisible}>
             <div className="space-y-4">
+              {publishFlowOn && !isLgUp ? (
+                <PortfolioSlugField
+                  value={portfolio.slug || ""}
+                  onChange={(slug) => {
+                    setSlugFieldError("");
+                    setPortfolio((prev) => ({ ...prev, slug }));
+                  }}
+                  externalError={slugFieldError}
+                  disabled={saveDisabled}
+                />
+              ) : null}
+              {publishFlowOn && !isLgUp && postPublishSlug ? (
+                <section
+                  aria-label="Post-publish links"
+                  className="rounded-xl border border-emerald-200 dark:border-emerald-900/50 bg-emerald-50 dark:bg-emerald-950/30 p-4 space-y-2"
+                >
+                  <p className="text-sm font-semibold text-emerald-900 dark:text-emerald-100">
+                    Your site is live
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    <a
+                      href={portfolioSlugPublicUrl(postPublishSlug) || undefined}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center px-3 py-2 rounded-lg bg-emerald-700 text-white text-sm hover:bg-emerald-800"
+                    >
+                      Open public site
+                    </a>
+                    <Link
+                      to={`/portfolios/view/${portfolio._id}`}
+                      className="inline-flex items-center px-3 py-2 rounded-lg border border-emerald-300 dark:border-emerald-800 text-emerald-900 dark:text-emerald-100 text-sm hover:bg-emerald-100/50 dark:hover:bg-emerald-950/50"
+                    >
+                      View in app
+                    </Link>
+                    <Link
+                      to={`/profile?tab=Domain%20Management&portfolioId=${portfolio._id}`}
+                      className="inline-flex items-center px-3 py-2 rounded-lg border border-emerald-300 dark:border-emerald-800 text-emerald-900 dark:text-emerald-100 text-sm hover:bg-emerald-100/50 dark:hover:bg-emerald-950/50"
+                    >
+                      Manage custom domain
+                    </Link>
+                  </div>
+                </section>
+              ) : null}
               <PortfolioPublishReadinessPanel readiness={readiness} />
               <PortfolioVersionHistoryPanel
                 portfolioId={portfolio._id}
