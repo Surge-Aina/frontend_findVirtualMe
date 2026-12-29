@@ -11,7 +11,7 @@ jest.mock("../versionDiffFlag", () => ({
   isVersionDiffEnabled: jest.fn(() => false),
 }));
 
-jest.mock("../versionHistoryRecoveryFlag", () => ({
+jest.mock("@/shared/config/versionHistoryRecovery", () => ({
   isVersionHistoryRecoveryEnabled: jest.fn(() => false),
 }));
 
@@ -26,7 +26,7 @@ jest.mock("@/shared/api/portfolioApi", () => ({
 }));
 
 import { portfolioApi } from "@/shared/api/portfolioApi";
-import { isVersionHistoryRecoveryEnabled } from "../versionHistoryRecoveryFlag";
+import { isVersionHistoryRecoveryEnabled } from "@/shared/config/versionHistoryRecovery";
 import { toast } from "react-toastify";
 
 const sampleVersions = [
@@ -83,7 +83,8 @@ describe("version history recovery", () => {
       await screen.findByText(/v2/i);
       await user.click(screen.getByRole("button", { name: /restore to draft/i }));
 
-      expect(await screen.findByLabelText(/draft recovery/i)).toBeInTheDocument();
+      expect(await screen.findByRole("status", { name: /draft recovery/i })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: /undo restore/i })).toBeInTheDocument();
       expect(screen.getByText(/version 3/i)).toBeInTheDocument();
       expect(toast.info).toHaveBeenCalledWith(expect.stringMatching(/version 3/i));
     });
@@ -109,14 +110,14 @@ describe("version history recovery", () => {
 
       await screen.findByText(/v2/i);
       await user.click(screen.getByRole("button", { name: /restore to draft/i }));
-      await user.click(await screen.findByRole("button", { name: /recover previous draft/i }));
+      await user.click(await screen.findByRole("button", { name: /undo restore/i }));
 
       await waitFor(() => {
         expect(portfolioApi.revertVersion).toHaveBeenLastCalledWith("pid", 3);
       });
       expect(onDraftRestored).toHaveBeenCalledTimes(2);
       expect(toast.success).toHaveBeenCalledWith(expect.stringMatching(/recovered draft from version 3/i));
-      expect(screen.queryByLabelText(/draft recovery/i)).not.toBeInTheDocument();
+      expect(screen.queryByRole("status", { name: /draft recovery/i })).not.toBeInTheDocument();
     });
 
     it("dismisses recovery without calling revert again", async () => {
@@ -133,7 +134,7 @@ describe("version history recovery", () => {
       await user.click(screen.getByRole("button", { name: /restore to draft/i }));
       await user.click(screen.getByRole("button", { name: /^dismiss$/i }));
 
-      expect(screen.queryByLabelText(/draft recovery/i)).not.toBeInTheDocument();
+      expect(screen.queryByRole("status", { name: /draft recovery/i })).not.toBeInTheDocument();
       expect(portfolioApi.revertVersion).toHaveBeenCalledTimes(1);
     });
 
@@ -147,7 +148,7 @@ describe("version history recovery", () => {
       await user.click(screen.getByRole("button", { name: /restore to draft/i }));
 
       await waitFor(() => expect(portfolioApi.revertVersion).toHaveBeenCalled());
-      expect(screen.queryByLabelText(/draft recovery/i)).not.toBeInTheDocument();
+      expect(screen.queryByRole("status", { name: /draft recovery/i })).not.toBeInTheDocument();
     });
   });
 });

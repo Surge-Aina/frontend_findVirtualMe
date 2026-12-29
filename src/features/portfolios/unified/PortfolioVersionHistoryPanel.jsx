@@ -7,7 +7,7 @@ import {
 } from "@/shared/api/portfolioApi";
 import { formatDraftSourceLabel } from "./portfolioDraftEditor";
 import { isVersionDiffEnabled } from "./versionDiffFlag";
-import { isVersionHistoryRecoveryEnabled } from "./versionHistoryRecoveryFlag";
+import { isVersionHistoryRecoveryEnabled } from "@/shared/config/versionHistoryRecovery";
 import {
   changeKindLabel,
   formatDiffValue,
@@ -43,20 +43,37 @@ export function PortfolioVersionHistoryPanel({ portfolioId, draftsEnabled, onDra
   const [diffLoading, setDiffLoading] = useState(false);
   const [diffError, setDiffError] = useState(null);
   const [pendingRecoveryVersion, setPendingRecoveryVersion] = useState(null);
+  const [listLoadFailed, setListLoadFailed] = useState(false);
+  const listRequestIdRef = useRef(0);
+  const previewRequestIdRef = useRef(0);
+  const diffRequestIdRef = useRef(0);
+  const revertInFlightRef = useRef(false);
 
   const loadVersions = useCallback(async () => {
     if (!portfolioId || !draftsEnabled) return;
+    const requestId = ++listRequestIdRef.current;
     setLoading(true);
+    if (versionRecoveryOn) {
+      setListLoadFailed(false);
+    }
     try {
       const res = await portfolioApi.listVersions(portfolioId);
+      if (versionRecoveryOn && requestId !== listRequestIdRef.current) return;
       setVersions(Array.isArray(res.data?.versions) ? res.data.versions : []);
     } catch {
-      toast.error("Could not load version history");
-      setVersions([]);
+      if (versionRecoveryOn) {
+        if (requestId !== listRequestIdRef.current) return;
+        setListLoadFailed(true);
+      } else {
+        toast.error("Could not load version history");
+        setVersions([]);
+      }
     } finally {
-      setLoading(false);
+      if (!versionRecoveryOn || requestId === listRequestIdRef.current) {
+        setLoading(false);
+      }
     }
-  }, [draftsEnabled, portfolioId]);
+  }, [draftsEnabled, portfolioId, versionRecoveryOn]);
 
   useEffect(() => {
     loadVersions();
@@ -65,13 +82,16 @@ export function PortfolioVersionHistoryPanel({ portfolioId, draftsEnabled, onDra
   const loadDiff = useCallback(
     async (versionNumber, against) => {
       if (!versionDiffOn || !portfolioId || versionNumber == null) return;
+      const requestId = ++diffRequestIdRef.current;
       setDiffLoading(true);
       setDiffError(null);
       setDiffData(null);
       try {
         const res = await portfolioApi.getVersionDiff(portfolioId, versionNumber, { against });
+        if (versionRecoveryOn && requestId !== diffRequestIdRef.current) return;
         setDiffData(res.data?.diff || null);
       } catch (err) {
+        if (versionRecoveryOn && requestId !== diffRequestIdRef.current) return;
         if (isVersionDiffDisabledError(err)) {
           setDiffError("Version diff is not enabled on the server.");
         } else {
@@ -79,10 +99,12 @@ export function PortfolioVersionHistoryPanel({ portfolioId, draftsEnabled, onDra
         }
         setDiffData(null);
       } finally {
-        setDiffLoading(false);
+        if (!versionRecoveryOn || requestId === diffRequestIdRef.current) {
+          setDiffLoading(false);
+        }
       }
     },
-    [portfolioId, versionDiffOn]
+    [portfolioId, versionDiffOn, versionRecoveryOn]
   );
 
   useEffect(() => {
@@ -109,15 +131,20 @@ export function PortfolioVersionHistoryPanel({ portfolioId, draftsEnabled, onDra
     if (versionHistoryA11y && openerButton) {
       previewOpenerRef.current = openerButton;
     }
+    const requestId = ++previewRequestIdRef.current;
     setPreviewLoading(true);
     try {
       const res = await portfolioApi.getVersion(portfolioId, versionNumber);
+      if (versionRecoveryOn && requestId !== previewRequestIdRef.current) return;
       setPreview(res.data?.version || null);
     } catch {
+      if (versionRecoveryOn && requestId !== previewRequestIdRef.current) return;
       toast.error("Could not load that version");
       setPreview(null);
     } finally {
-      setPreviewLoading(false);
+      if (!versionRecoveryOn || requestId === previewRequestIdRef.current) {
+        setPreviewLoading(false);
+      }
     }
   };
 
@@ -138,6 +165,8 @@ export function PortfolioVersionHistoryPanel({ portfolioId, draftsEnabled, onDra
       `Restore version ${versionNumber} into your working draft? ` +
       "The live site will not change until you publish.";
     if (!window.confirm(message)) return;
+    if (versionRecoveryOn && revertInFlightRef.current) return;
+    if (versionRecoveryOn) revertInFlightRef.current = true;
 
     setReverting(true);
     try {
@@ -159,6 +188,7 @@ export function PortfolioVersionHistoryPanel({ portfolioId, draftsEnabled, onDra
       toast.error(err.response?.data?.error || "Failed to restore version");
     } finally {
       setReverting(false);
+      if (versionRecoveryOn) revertInFlightRef.current = false;
     }
   };
 
@@ -207,10 +237,24 @@ export function PortfolioVersionHistoryPanel({ portfolioId, draftsEnabled, onDra
       <div>
         <h3 className="font-semibold text-gray-900 dark:text-neutral-100 text-sm">Version history</h3>
         <p className="text-xs text-gray-500 dark:text-neutral-400 mt-1">
-          Published snapshots (newest first). Preview or restore into your draft, then publish to go
-          live.
+          {versionRecoveryOn
+            ? "Saved versions (newest first), including published snapshots and saved draft changes. Preview or restore into your draft, then publish to go live."
+            : "Published snapshots (newest first). Preview or restore into your draft, then publish to go live."}
         </p>
       </div>
+
+      {versionRecoveryOn && listLoadFailed && !loading ? (
+        <div role="alert" className="rounded-lg border border-red-200 bg-red-50 dark:bg-red-950/30 p-3 space-y-2">
+          <p className="text-xs text-red-800 dark:text-red-200">Could not load version history.</p>
+          <button
+            type="button"
+            className="text-xs font-medium text-red-800 dark:text-red-200 underline"
+            onClick={() => loadVersions()}
+          >
+            Retry
+          </button>
+        </div>
+      ) : null}
 
       {versionRecoveryOn && pendingRecoveryVersion != null ? (
         <div
@@ -235,7 +279,7 @@ export function PortfolioVersionHistoryPanel({ portfolioId, draftsEnabled, onDra
               }
               onClick={handleRecoverPreviousDraft}
             >
-              Recover previous draft
+              Undo restore
             </button>
             <button
               type="button"
@@ -250,7 +294,7 @@ export function PortfolioVersionHistoryPanel({ portfolioId, draftsEnabled, onDra
 
       {loading ? (
         <p className="text-sm text-gray-500 dark:text-neutral-400">Loading versions…</p>
-      ) : versions.length === 0 ? (
+      ) : versionRecoveryOn && listLoadFailed ? null : versions.length === 0 ? (
         <p className="text-sm text-gray-500 dark:text-neutral-400">No published versions yet.</p>
       ) : (
         <ul className="space-y-2" aria-label="Published versions">
