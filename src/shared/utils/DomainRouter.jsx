@@ -13,6 +13,7 @@ import { portfolioApi } from '../api/portfolioApi.js';
 import { getBrowserHostname } from './windowHost.js';
 import { isFindVirtualPortfolioSubdomain, isPlatformHost } from './platformHosts.js';
 import { logApiError } from "@/shared/api/safeLog";
+import { isDomainSiteRetryEnabled } from "@/shared/config/domainSiteRetry.js";
 
 function WidgetOverlayWrapper() {
   return (
@@ -33,28 +34,55 @@ const ERROR_COPY = {
   network: 'Could not load this site. Please try again later.',
 };
 
-function DomainErrorScreen({ kind }) {
+function DomainErrorScreen({ kind, showRetry, onRetry }) {
+  const message = ERROR_COPY[kind] ?? ERROR_COPY.network;
+  const canRetry = showRetry && kind === "network" && typeof onRetry === "function";
+
   return (
     <div className="flex flex-col items-center justify-center min-h-screen px-6 text-center text-gray-700">
-      <p className="text-lg max-w-md">{ERROR_COPY[kind] ?? ERROR_COPY.network}</p>
+      <p className="text-lg max-w-md" role={showRetry ? "alert" : undefined}>
+        {message}
+      </p>
+      {canRetry ? (
+        <button
+          type="button"
+          className="mt-6 inline-flex items-center justify-center rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700"
+          onClick={onRetry}
+        >
+          Try again
+        </button>
+      ) : null}
     </div>
   );
 }
 
 function DomainRouter({ children }) {
+  const siteRetry = isDomainSiteRetryEnabled();
   const [domainRoute, setDomainRoute] = useState(null);
   const [portfolioData, setPortfolioData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(null);
+  const [retryToken, setRetryToken] = useState(0);
+
+  const handleRetry = () => {
+    setRetryToken((n) => n + 1);
+  };
 
   useEffect(() => {
+    let cancelled = false;
+
     const checkDomain = async () => {
+      setLoadError(null);
+      setDomainRoute(null);
+      setPortfolioData(null);
+      setLoading(true);
+
       const hostname = getBrowserHostname();
       const platformHostsEnv = import.meta.env.VITE_PLATFORM_HOSTS;
 
       // Apex, www, localhost, *.vercel.app, and VITE_PLATFORM_HOSTS skip lookup.
       if (isPlatformHost(hostname, platformHostsEnv)) {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
         return;
       }
 
@@ -71,7 +99,7 @@ function DomainRouter({ children }) {
         );
         const portfolioId = response.data?.portfolioId;
         if (!portfolioId) {
-          if (portfolioSubdomain) setLoadError('not_found');
+          if (portfolioSubdomain && !cancelled) setLoadError("not_found");
           return;
         }
 
@@ -79,30 +107,35 @@ function DomainRouter({ children }) {
           const portfolioRes = await portfolioApi.getById(portfolioId, {
             headers: portfolioDomainHeaders,
           });
+          if (cancelled) return;
           setDomainRoute(response.data);
           setPortfolioData(portfolioRes.data);
         } catch (err) {
+          if (cancelled) return;
           if (axios.isAxiosError(err) && (isAxiosStatus(err, 404) || isAxiosStatus(err, 403))) {
-            setLoadError('portfolio_unavailable');
+            setLoadError("portfolio_unavailable");
             return;
           }
           logApiError(err, "Portfolio load failed");
-          setLoadError('network');
+          setLoadError("network");
         }
       } catch (err) {
+        if (cancelled) return;
         if (axios.isAxiosError(err) && isAxiosStatus(err, 404)) {
-          
-          if (portfolioSubdomain) setLoadError('not_found');
+          if (portfolioSubdomain) setLoadError("not_found");
           return;
         }
         logApiError(err, "Domain lookup failed");
-        if (portfolioSubdomain) setLoadError('network');
+        if (portfolioSubdomain) setLoadError("network");
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     };
     checkDomain();
-  }, []);
+    return () => {
+      cancelled = true;
+    };
+  }, [retryToken]);
 
   if (loading) {
     return (
@@ -113,7 +146,9 @@ function DomainRouter({ children }) {
   }
 
   if (loadError) {
-    return <DomainErrorScreen kind={loadError} />;
+    return (
+      <DomainErrorScreen kind={loadError} showRetry={siteRetry} onRetry={handleRetry} />
+    );
   }
 
   if (domainRoute && portfolioData) {

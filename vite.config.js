@@ -9,6 +9,11 @@ const portfolioPublicPerfA11y =
   process.env.VITE_PORTFOLIO_PUBLIC_PERF_A11Y_ENABLED === "true";
 
 export default defineConfig({
+  define: {
+    "import.meta.env.FEATURE_DOMAIN_SITE_RETRY_ENABLED": JSON.stringify(
+      process.env.FEATURE_DOMAIN_SITE_RETRY_ENABLED ?? ""
+    ),
+  },
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "src"),
