@@ -87,6 +87,11 @@ export function PortfolioVersionHistoryPanel({ portfolioId, draftsEnabled, onDra
     loadDiff(diffVersion, diffAgainst);
   }, [versionDiffOn, diffVersion, diffAgainst, loadDiff]);
 
+  useLayoutEffect(() => {
+    if (!versionHistoryA11y || previewLoading || !preview) return;
+    previewHeadingRef.current?.focus();
+  }, [versionHistoryA11y, preview, previewLoading]);
+
   if (!draftsEnabled) return null;
 
   const closePreview = () => {
@@ -112,11 +117,6 @@ export function PortfolioVersionHistoryPanel({ portfolioId, draftsEnabled, onDra
       setPreviewLoading(false);
     }
   };
-
-  useLayoutEffect(() => {
-    if (!versionHistoryA11y || previewLoading || !preview) return;
-    previewHeadingRef.current?.focus();
-  }, [versionHistoryA11y, preview, previewLoading]);
 
   const openCompare = (versionNumber) => {
     setPreview(null);
@@ -222,7 +222,7 @@ export function PortfolioVersionHistoryPanel({ portfolioId, draftsEnabled, onDra
                 className="text-xs font-medium text-amber-700 dark:text-amber-400 hover:underline disabled:opacity-50"
                 aria-label={
                   versionHistoryA11y
-                    ? `Restore version ${v.versionNumber} to draft`
+                    ? `Restore to draft, version ${v.versionNumber}`
                     : undefined
                 }
                 onClick={() => handleRevert(v.versionNumber)}

@@ -58,7 +58,25 @@ describe("legacy forms and version history a11y", () => {
     );
     await screen.findByText(/v3/i);
     expect(screen.getByRole("button", { name: "Preview version 2" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Restore version 2 to draft" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Restore to draft, version 2" })).toBeInTheDocument();
+  });
+
+  it.each([
+    ["flag off", false],
+    ["flag on", true],
+  ])("%s: enabling draftsEnabled after mount keeps hooks stable", async (_label, flagOn) => {
+    isLegacyFormsVersionHistoryA11yEnabled.mockReturnValue(flagOn);
+    const { rerender } = render(
+      <PortfolioVersionHistoryPanel portfolioId="pid" draftsEnabled={false} />
+    );
+    expect(screen.queryByText(/version history/i)).not.toBeInTheDocument();
+    rerender(
+      <PortfolioVersionHistoryPanel portfolioId="pid" draftsEnabled onDraftRestored={jest.fn()} />
+    );
+    await screen.findByText(/version history/i);
+    if (flagOn) {
+      expect(screen.getByRole("button", { name: "Restore to draft, version 2" })).toBeInTheDocument();
+    }
   });
 
   it("does not call revert when confirmation is cancelled", async () => {
