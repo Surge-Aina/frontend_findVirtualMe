@@ -2,7 +2,6 @@ import React from "react";
 import { render, screen, waitFor, fireEvent } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
-import { toast } from "react-toastify";
 import Dashboard from "../Dashboard";
 import { AuthContext } from "@/shared/context/AuthContext";
 import { AccountContext } from "@/shared/context/AccountContext";

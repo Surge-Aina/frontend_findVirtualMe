@@ -72,7 +72,7 @@ function AccessibleMyPortfolioCard({
   typeLabel,
   isPublic,
   visibilityPending,
-  onCardClick,
+  onCardClick: _onCardClick,
   onToggleVisibility,
   onEdit,
   onDelete,
