@@ -154,11 +154,68 @@ describe("BYOD attach UI (UserProfile)", () => {
 
     const domainInput = screen.getByLabelText("Domain hostname");
     await user.clear(domainInput);
-    await user.type(domainInput, "https://evil.example.com/path");
+    await user.type(domainInput, "https://www.portfolio.example.com/");
+    axiosAuth.post.mockResolvedValueOnce({
+      data: { domain: "portfolio.example.com", records: [] },
+    });
     await user.click(screen.getByRole("button", { name: "Add Domain" }));
 
-    expect(await screen.findByText("Invalid domain format")).toBeInTheDocument();
-    expect(axiosAuth.post).not.toHaveBeenCalled();
+    await waitFor(() => {
+      expect(axiosAuth.post).toHaveBeenCalledWith(
+        expect.stringContaining("/api/domains/custom"),
+        expect.objectContaining({
+          domain: "portfolio.example.com",
+          portfolioId: "60c72b2f9b1d8b001f123456",
+        })
+      );
+    });
+  });
+
+  it("ignores ?portfolioId= when that portfolio is not in the loaded list", async () => {
+    isByodAttachUiEnabled.mockReturnValue(true);
+    renderDomainTab("/profile?tab=Domain%20Management&portfolioId=not-in-list");
+
+    await waitFor(() => {
+      expect(portfolioApi.getMine).toHaveBeenCalled();
+    });
+
+    const portfolioSelect = await screen.findByLabelText("Portfolio");
+    expect(portfolioSelect).toHaveValue("");
+  });
+
+  it("shows a generic message for 5xx add-domain errors", async () => {
+    isByodAttachUiEnabled.mockReturnValue(true);
+    const user = userEvent.setup();
+
+    axiosAuth.post.mockRejectedValueOnce({
+      response: { status: 502, data: { message: "Upstream provider timeout" } },
+    });
+
+    renderDomainTab("/profile?tab=Domain%20Management");
+
+    await waitFor(() => {
+      expect(portfolioApi.getMine).toHaveBeenCalled();
+    });
+
+    await user.type(screen.getByLabelText("Domain hostname"), "shop.example.test");
+    await user.click(screen.getByRole("button", { name: "Add Domain" }));
+
+    expect(
+      await screen.findByText(/could not complete that request right now/i)
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Upstream provider timeout")).not.toBeInTheDocument();
+  });
+
+  it("shows a notice when portfolio list fails to load", async () => {
+    isByodAttachUiEnabled.mockReturnValue(true);
+    portfolioApi.getMine.mockRejectedValueOnce(new Error("network"));
+
+    renderDomainTab("/profile?tab=Domain%20Management");
+
+    expect(
+      await screen.findByText(/could not load your full portfolio list/i)
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText("Portfolio")).toBeInTheDocument();
   });
 
   it("submits normalized hostname with portfolioId and shows accessible verify/remove names", async () => {
@@ -236,5 +293,6 @@ describe("BYOD attach UI (UserProfile)", () => {
     await user.selectOptions(domainPortfolioSelect, "507f1f77bcf86cd799439099");
 
     expect(await screen.findByText("You do not own this portfolio")).toBeInTheDocument();
+    expect(domainPortfolioSelect).toHaveValue("");
   });
 });

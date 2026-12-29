@@ -24,6 +24,7 @@ import { portfolioApi } from "@/shared/api/portfolioApi";
 import { isByodAttachUiEnabled } from "@/shared/config/byodAttachUi";
 import {
   attachmentErrorMessage,
+  byodCustomDomainErrorMessage,
   mergeAttachPortfolioOptions,
   portfolioAttachOptionLabel,
   validateByodHostname,
@@ -659,6 +660,7 @@ function DomainManagementPanel({ apiUrl, user }) {
   const [domainVerifyById, setDomainVerifyById] = useState({});
   const [attachPortfolios, setAttachPortfolios] = useState([]);
   const [loadingAttachPortfolios, setLoadingAttachPortfolios] = useState(false);
+  const [attachPortfolioLoadError, setAttachPortfolioLoadError] = useState(false);
   const [selectedAttachPortfolioId, setSelectedAttachPortfolioId] = useState("");
   const [domainFieldError, setDomainFieldError] = useState("");
   const [attachFormError, setAttachFormError] = useState("");
@@ -730,11 +732,19 @@ function DomainManagementPanel({ apiUrl, user }) {
       return;
     }
 
+    const optionIds = new Set(
+      portfolioOptions.map((p) => (p.portfolioId ? String(p.portfolioId) : "")).filter(Boolean),
+    );
     const preselectId = searchParams.get("portfolioId");
     if (preselectId) {
-      setSelectedAttachPortfolioId(String(preselectId));
+      const id = String(preselectId);
+      setSelectedAttachPortfolioId(optionIds.has(id) ? id : "");
+      return;
     }
-  }, [attachUiOn, searchParams]);
+    if (portfolioOptions.length === 1 && portfolioOptions[0].portfolioId) {
+      setSelectedAttachPortfolioId(String(portfolioOptions[0].portfolioId));
+    }
+  }, [attachUiOn, searchParams, portfolioOptions]);
 
   useEffect(() => {
     if (!attachUiOn) {
@@ -750,10 +760,12 @@ function DomainManagementPanel({ apiUrl, user }) {
         if (cancelled) return;
         const rows = Array.isArray(res.data?.portfolios) ? res.data.portfolios : [];
         setAttachPortfolios(rows);
+        setAttachPortfolioLoadError(false);
       } catch (error) {
         logApiError(error, "Failed to load portfolios for BYOD attach");
         if (!cancelled) {
           setAttachPortfolios([]);
+          setAttachPortfolioLoadError(true);
         }
       } finally {
         if (!cancelled) {
@@ -816,7 +828,7 @@ function DomainManagementPanel({ apiUrl, user }) {
         error.response?.data?.error ||
         "Failed to add domain";
       if (attachUiOn) {
-        setAttachFormError(message);
+        setAttachFormError(byodCustomDomainErrorMessage(error));
       } else {
         toast.error(message);
       }
@@ -900,6 +912,7 @@ function DomainManagementPanel({ apiUrl, user }) {
       setSelectedAttachPortfolioId={setSelectedAttachPortfolioId}
       portfolioOptions={portfolioOptions}
       loadingAttachPortfolios={loadingAttachPortfolios}
+      attachPortfolioLoadError={attachPortfolioLoadError}
       handleAddDomain={handleAddDomain}
       addingDomain={addingDomain}
     />
@@ -914,7 +927,6 @@ function DomainManagementPanel({ apiUrl, user }) {
         onKeyDown={(e) => e.key === "Enter" && handleAddDomain()}
       />
       <button
-        type="button"
         onClick={handleAddDomain}
         disabled={!newDomain.trim() || addingDomain}
         className="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:bg-gray-400 disabled:cursor-not-allowed transition shrink-0"
@@ -1008,6 +1020,7 @@ function ByodAttachAddDomainForm({
   setSelectedAttachPortfolioId,
   portfolioOptions,
   loadingAttachPortfolios,
+  attachPortfolioLoadError,
   handleAddDomain,
   addingDomain,
 }) {
@@ -1041,6 +1054,12 @@ function ByodAttachAddDomainForm({
         </p>
       ) : null}
     </div>
+
+    {attachPortfolioLoadError ? (
+      <p role="status" className="text-sm text-amber-700 dark:text-amber-400">
+        Could not load your full portfolio list. You can still use portfolios linked to your account below.
+      </p>
+    ) : null}
 
     {portfolioOptions.length > 0 || loadingAttachPortfolios ? (
       <div>
@@ -1101,25 +1120,37 @@ function DomainCard({
   const showGuidance = domainNeedsDnsGuidance(domain, dnsHints);
   const [selectedPortfolio, setSelectedPortfolio] = useState(domain.portfolioId || "");
   const [connectError, setConnectError] = useState("");
+  const [connectPending, setConnectPending] = useState(false);
   const portfolioList = Array.isArray(portfolios) ? portfolios : [];
 
   const onConnectProject = async (_domainName, portfolioId) => {
-    setConnectError("");
-    try {
-      const res = await axiosAuth.patch(`/api/domains/router/${domain._id}`, {
-        domain: domain.domain,
-        portfolioId: portfolioId,
-      });
-      setSelectedPortfolio(res.data.portfolioId);
-    } catch (error) {
-      logApiError(error, "Failed to connect domain to portfolio");
-      const message = attachmentErrorMessage(error);
-      if (attachUiOn) {
-        setConnectError(message);
-      } else {
-        toast.error(message);
+    if (attachUiOn) {
+      if (connectPending) return;
+      setConnectError("");
+      const previous = selectedPortfolio;
+      setSelectedPortfolio(portfolioId);
+      setConnectPending(true);
+      try {
+        const res = await axiosAuth.patch(`/api/domains/router/${domain._id}`, {
+          domain: domain.domain,
+          portfolioId: portfolioId,
+        });
+        setSelectedPortfolio(res.data.portfolioId);
+      } catch (error) {
+        logApiError(error, "Failed to connect domain to portfolio");
+        setSelectedPortfolio(previous);
+        setConnectError(attachmentErrorMessage(error));
+      } finally {
+        setConnectPending(false);
       }
+      return;
     }
+
+    const res = await axiosAuth.patch(`/api/domains/router/${domain._id}`, {
+      domain: domain.domain,
+      portfolioId: portfolioId,
+    });
+    setSelectedPortfolio(res.data.portfolioId);
   };
 
   // const selectedPortfolio = user?.portfolios?.find(p => p.portfolioId === domain.portfolioId);
@@ -1171,6 +1202,7 @@ function DomainCard({
               className="px-2 py-1 text-sm border border-gray-300 dark:border-neutral-600 rounded bg-white dark:bg-neutral-800 dark:text-neutral-200 hover:border-gray-400 dark:hover:border-neutral-500 transition min-w-0"
               value={selectedPortfolio}
               onChange={(e) => onConnectProject(domain.domain, e.target.value)}
+              disabled={attachUiOn ? connectPending : undefined}
               aria-label={attachUiOn ? `Portfolio for ${domain.domain}` : undefined}
             >
               <option value="" disabled>
@@ -1180,7 +1212,7 @@ function DomainCard({
               {portfolioList.map((portfolio) =>
                 portfolio.portfolioId ? (
                   <option
-                    key={portfolio.portfolioId || portfolio._id}
+                    key={attachUiOn ? portfolio.portfolioId || portfolio._id : portfolio._id}
                     value={portfolio.portfolioId}
                   >
                     {attachUiOn
@@ -1195,7 +1227,7 @@ function DomainCard({
           <div></div>
 
           <button
-            type="button"
+            {...(attachUiOn ? { type: "button" } : {})}
             onClick={() => onRemove(domain._id)}
             aria-label={attachUiOn ? `Remove ${domain.domain}` : undefined}
             className="px-3 py-1 text-sm text-red-600 dark:text-red-400 border border-red-300 dark:border-red-800 rounded hover:bg-red-50 dark:hover:bg-red-950/50 transition"

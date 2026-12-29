@@ -34,6 +34,18 @@ function isIpv6(host) {
   return host.includes(":") && !/^\d+$/.test(host.split(":").pop());
 }
 
+function parseHttpHttpsHostname(raw) {
+  try {
+    const url = new URL(raw);
+    if (url.username || url.password || url.port) {
+      return { ok: false, error: "Invalid domain format" };
+    }
+    return { ok: true, hostname: url.hostname };
+  } catch {
+    return { ok: false, error: "Invalid domain format" };
+  }
+}
+
 /**
  * Normalize user-entered BYOD hostname input (display / draft value).
  */
@@ -42,8 +54,12 @@ export function normalizeByodHostnameInput(input) {
   let raw = Array.isArray(input) ? input.join("") : String(input);
   raw = raw.trim();
   if (!raw) return "";
-  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(raw) || raw.includes("://")) {
-    raw = raw.replace(/^[a-z][a-z0-9+.-]*:\/\//i, "");
+  if (/^https?:\/\//i.test(raw)) {
+    const parsed = parseHttpHttpsHostname(raw);
+    if (!parsed.ok) return "";
+    raw = parsed.hostname;
+  } else if (raw.includes("://")) {
+    return "";
   }
   return raw
     .toLowerCase()
@@ -70,10 +86,15 @@ export function validateByodHostname(input, env = import.meta.env) {
   if (raw.includes("*")) {
     return { ok: false, error: "Invalid domain format" };
   }
-  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(raw) || raw.includes("://")) {
+  if (/^https?:\/\//i.test(raw)) {
+    const parsed = parseHttpHttpsHostname(raw);
+    if (!parsed.ok) {
+      return parsed;
+    }
+    raw = parsed.hostname;
+  } else if (raw.includes("://")) {
     return { ok: false, error: "Invalid domain format" };
-  }
-  if (raw.includes("/") || raw.includes("?") || raw.includes("#") || raw.includes("@")) {
+  } else if (raw.includes("/") || raw.includes("?") || raw.includes("#") || raw.includes("@")) {
     return { ok: false, error: "Invalid domain format" };
   }
 
@@ -151,13 +172,48 @@ export function mergeAttachPortfolioOptions(legacyEntries = [], minePortfolios =
   return Array.from(map.values());
 }
 
-export function attachmentErrorMessage(error) {
-  const data = error?.response?.data;
+const BYOD_GENERIC_SERVER_ERROR =
+  "We could not complete that request right now. Please try again later.";
+
+function clientErrorText(data) {
   if (typeof data?.message === "string" && data.message.trim()) {
     return data.message.trim();
   }
   if (typeof data?.error === "string" && data.error.trim()) {
     return data.error.trim();
+  }
+  return null;
+}
+
+function isClientErrorResponse(error) {
+  const status = error?.response?.status;
+  if (status >= 400 && status < 500) return true;
+  if (error?.response && status == null && clientErrorText(error.response.data)) {
+    return true;
+  }
+  return false;
+}
+
+export function byodCustomDomainErrorMessage(error) {
+  const data = error?.response?.data;
+  if (isClientErrorResponse(error)) {
+    return clientErrorText(data) || "Failed to add domain";
+  }
+  const status = error?.response?.status;
+  if (!error?.response || status >= 500) {
+    return BYOD_GENERIC_SERVER_ERROR;
+  }
+  return "Failed to add domain";
+}
+
+export function attachmentErrorMessage(error) {
+  const data = error?.response?.data;
+  if (isClientErrorResponse(error)) {
+    return clientErrorText(data) || "Failed to attach domain";
+  }
+  const status = error?.response?.status;
+  if (!error?.response || status >= 500) {
+    return BYOD_GENERIC_SERVER_ERROR;
   }
   return "Failed to attach domain";
 }
