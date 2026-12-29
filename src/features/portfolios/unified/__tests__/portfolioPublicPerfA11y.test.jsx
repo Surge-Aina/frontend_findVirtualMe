@@ -161,6 +161,58 @@ describe("portfolioPublicPerfA11y", () => {
     expect(screen.getByRole("img")).toHaveAttribute("fetchpriority", "high");
   });
 
+  it("flag on: hidden SEO section does not override document title", async () => {
+    isPortfolioPublicPerfA11yEnabled.mockReturnValue(true);
+    document.title = "Prior Title";
+    const data = {
+      _id: "p-hidden-seo",
+      template: "handyman",
+      title: "Fallback Site Name",
+      owner: "o1",
+      sections: [
+        { type: "hero", order: 0, data: {}, visible: true },
+        {
+          type: "seo",
+          order: 1,
+          data: { siteTitle: "Hidden SEO Title", metaDescription: "Hidden" },
+          visible: false,
+        },
+      ],
+    };
+    const { unmount } = renderRoute("/portfolios/view/p-hidden-seo", data);
+    await waitFor(() => {
+      expect(screen.getByTestId("hero-block")).toBeInTheDocument();
+    });
+    expect(document.title).toBe("Fallback Site Name");
+    unmount();
+    expect(document.title).toBe("Prior Title");
+  });
+
+  it("flag on: single-section view applies visible SEO metadata when another tab is active", async () => {
+    isPortfolioPublicPerfA11yEnabled.mockReturnValue(true);
+    document.title = "Before";
+    const data = {
+      _id: "p-single",
+      template: "healthcare",
+      title: "Clinic Name",
+      owner: "o1",
+      sections: [
+        { type: "hero", order: 0, data: {}, visible: true },
+        {
+          type: "seo",
+          order: 1,
+          data: { siteTitle: "Visible SEO Title", metaDescription: "X" },
+          visible: true,
+        },
+      ],
+    };
+    renderRoute("/portfolios/view/p-single#hero", data);
+    await waitFor(() => {
+      expect(screen.getByTestId("hero-block")).toBeInTheDocument();
+    });
+    expect(document.title).toBe("Visible SEO Title");
+  });
+
   it("flag on: SeoBlock defers metadata until renderer applies it", async () => {
     isPortfolioPublicPerfA11yEnabled.mockReturnValue(true);
     const portfolio = {
