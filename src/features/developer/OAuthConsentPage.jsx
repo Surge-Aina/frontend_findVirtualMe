@@ -1,8 +1,10 @@
 import { useContext, useEffect, useMemo, useState } from "react";
-import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { AuthContext } from "@/shared/context/AuthContext";
 import FvMark from "@/shared/components/FvMark";
-import { safeReturnPath } from "@/shared/utils/safeReturnPath";
+import { isAuthReturnContinuityEnabled } from "@/shared/config/authReturnContinuity";
+import { loginHref, signupHref } from "@/shared/utils/authReturnContinuity";
+import { storePostLoginPath } from "@/shared/utils/safeReturnPath";
 import {
   apiErrorMessage,
   authorizeOAuthInstall,
@@ -14,15 +16,6 @@ import {
   logApiFailure,
   scopeLabel,
 } from "./developerApi";
-
-function rememberReturn(path) {
-  const safe = safeReturnPath(path);
-  if (!safe) return;
-  sessionStorage.setItem(
-    "postLoginPath",
-    JSON.stringify({ path: safe, exp: Date.now() + 10 * 60 * 1000 })
-  );
-}
 
 function parseScopes(params) {
   const raw = params.get("scope") || params.get("scopes") || "";
@@ -71,11 +64,13 @@ export default function OAuthConsentPage() {
   const redirects = registeredRedirects?.length ? registeredRedirects : queryRedirects;
   const redirectUri = redirects.includes(redirectChoice) ? redirectChoice : redirects[0] || "";
   const appName = catalogName || "This app";
+  const consentReturnPath = `${location.pathname}${location.search}`;
+  const authLinksOn = isAuthReturnContinuityEnabled();
 
   useEffect(() => {
     if (token) return;
-    rememberReturn(`${location.pathname}${location.search}`);
-  }, [token, location.pathname, location.search]);
+    storePostLoginPath(consentReturnPath);
+  }, [token, consentReturnPath]);
 
   useEffect(() => {
     if (!token) return;
@@ -147,9 +142,27 @@ export default function OAuthConsentPage() {
             <h1 className="text-2xl font-semibold text-slate-800">Sign in required</h1>
           </div>
           <p className="text-sm text-slate-600">
-            Sign in with the header button before reviewing this request. Allow stays unavailable until you are signed
-            in, and you return to this screen afterward.
+            {authLinksOn
+              ? "Sign in or create an account to review this request. You return here after authentication."
+              : "Sign in with the header button before reviewing this request. Allow stays unavailable until you are signed in, and you return to this screen afterward."}
           </p>
+          {authLinksOn ? (
+            <p className="mt-4 text-sm text-slate-700">
+              <Link
+                to={loginHref(consentReturnPath)}
+                className="text-blue-600 font-medium hover:underline"
+              >
+                Sign in
+              </Link>
+              {" · "}
+              <Link
+                to={signupHref(consentReturnPath)}
+                className="text-blue-600 font-medium hover:underline"
+              >
+                Sign up
+              </Link>
+            </p>
+          ) : null}
           {clientId ? (
             <p className="mt-4 text-sm text-slate-700 break-all">
               Client <span className="font-mono">{clientId}</span>
@@ -223,7 +236,14 @@ export default function OAuthConsentPage() {
         ) : redirectUri ? (
           <p className="mt-4 text-xs text-slate-500 break-all">Returns to {redirectUri}</p>
         ) : null}
-        {error ? <p className="mt-4 text-sm text-red-500">{error}</p> : null}
+        {error ? (
+          <p
+            className="mt-4 text-sm text-red-500"
+            {...(isAuthReturnContinuityEnabled() ? { role: "alert" } : {})}
+          >
+            {error}
+          </p>
+        ) : null}
         <div className="mt-6 flex justify-end gap-3">
           <button
             type="button"

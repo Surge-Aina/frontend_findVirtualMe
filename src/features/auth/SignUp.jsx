@@ -8,6 +8,10 @@ import MaintenanceNotice from "@/shared/components/MaintenanceNotice";
 import { useMaintenance } from "@/shared/maintenance/MaintenanceProvider";
 import { isOnboardingSignupTemplatesA11yEnabled } from "@/shared/config/onboardingSignupTemplatesA11y";
 import { friendlySignupError } from "@/features/auth/signupErrors";
+import {
+  destinationAfterSignup,
+  readReturnToFromWindowSearch,
+} from "@/shared/utils/authReturnContinuity";
 
 export default function SignUp({ embedded = false, onClose }) {
   const apiUrl = import.meta.env.VITE_BACKEND_API;
@@ -62,7 +66,12 @@ export default function SignUp({ embedded = false, onClose }) {
       setSuccess(true);
       toast.success("Sign up successful!");
       if (onClose) onClose();
-      navigate("/dashboard");
+      navigate(
+        destinationAfterSignup({
+          returnTo: embedded ? null : readReturnToFromWindowSearch(),
+          embedded,
+        })
+      );
     } catch (err) {
       logApiError(err, "Sign up failed");
       if (a11yOn) {

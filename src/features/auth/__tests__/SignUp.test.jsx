@@ -3,7 +3,7 @@ import SignUp from "@/features/auth/SignUp";
 import { AuthContext } from "@/shared/context/AuthContext";
 import axios from "axios";
 import { toast } from "react-toastify";
-import { useNavigate } from "react-router-dom";
+import { MemoryRouter, useNavigate } from "react-router-dom";
 import { MaintenanceProvider } from "@/shared/maintenance/MaintenanceProvider";
 
 jest.mock("axios");
@@ -13,20 +13,26 @@ jest.mock("react-toastify", () => ({
     success: jest.fn(),
   },
 }));
-jest.mock("react-router-dom", () => ({
-  useNavigate: jest.fn(),
-}));
+jest.mock("react-router-dom", () => {
+  const actual = jest.requireActual("react-router-dom");
+  return {
+    ...actual,
+    useNavigate: jest.fn(),
+  };
+});
 
 describe("SignUp Component", () => {
   let mockContextLogin, mockNavigate;
 
-  const renderWithContext = () =>
+  const renderWithContext = (entry = "/signup") =>
     render(
-      <MaintenanceProvider>
+      <MemoryRouter initialEntries={[entry]}>
+        <MaintenanceProvider>
         <AuthContext.Provider value={{ contextLogin: mockContextLogin }}>
           <SignUp />
         </AuthContext.Provider>
       </MaintenanceProvider>
+      </MemoryRouter>
     );
 
   beforeEach(() => {

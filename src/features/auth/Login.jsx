@@ -4,7 +4,7 @@ import { AuthContext } from "@/shared/context/AuthContext.jsx";
 import MaintenanceNotice from "@/shared/components/MaintenanceNotice";
 import { useMaintenance } from "@/shared/maintenance/MaintenanceProvider";
 import PhoneLoginSection from "@/features/auth/phoneLogin/PhoneLoginSection";
-import { safeReturnPath } from "@/shared/utils/safeReturnPath";
+import { destinationAfterAuth, signupHref } from "@/shared/utils/authReturnContinuity";
 
 export default function Login() {
   const { login } = useContext(AuthContext);
@@ -34,7 +34,7 @@ export default function Login() {
     setSubmitting(true);
     try {
       await login(form.identifier.trim(), form.password);
-      navigate(safeReturnPath(returnTo) || "/dashboard");
+      navigate(destinationAfterAuth(returnTo));
     } catch {
       setError("Sign-in failed. Check your email or username and password.");
     } finally {
@@ -101,7 +101,7 @@ export default function Login() {
       <PhoneLoginSection />
       <p className="mt-6 text-center text-sm text-slate-600 dark:text-neutral-400">
         Need an account?{" "}
-        <Link to="/signup" className="text-blue-600 dark:text-blue-400 font-medium hover:underline">
+        <Link to={signupHref(returnTo)} className="text-blue-600 dark:text-blue-400 font-medium hover:underline">
           Sign up
         </Link>
       </p>

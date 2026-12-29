@@ -25,6 +25,9 @@ export default defineConfig({
     "import.meta.env.FEATURE_DOMAIN_MANAGEMENT_RECOVERY_ENABLED": JSON.stringify(
       process.env.FEATURE_DOMAIN_MANAGEMENT_RECOVERY_ENABLED ?? ""
     ),
+    "import.meta.env.FEATURE_AUTH_RETURN_CONTINUITY_ENABLED": JSON.stringify(
+      process.env.FEATURE_AUTH_RETURN_CONTINUITY_ENABLED ?? ""
+    ),
   },
   resolve: {
     alias: {

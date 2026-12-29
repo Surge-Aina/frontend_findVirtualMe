@@ -1,8 +1,11 @@
+import { isAuthReturnContinuityEnabled } from "@/shared/config/authReturnContinuity";
+
 // Same-origin return paths only. Reject protocol-relative and backslash
 // forms that browsers treat as a different host.
 export function safeReturnPath(value) {
   if (typeof value !== "string" || !value.startsWith("/") || value.startsWith("//")) return null;
   if (/[\\\s]/.test(value)) return null;
+  if (isAuthReturnContinuityEnabled() && /[\u0000-\u001F\u007F]/.test(value)) return null;
   let url;
   try {
     url = new URL(value, "https://findvirtual.me");
@@ -22,16 +25,46 @@ export function safeReturnPath(value) {
   return `${url.pathname}${url.search}${url.hash}`;
 }
 
-export function consumePostLoginPath() {
+const POST_LOGIN_STORAGE_KEY = "postLoginPath";
+const POST_LOGIN_TTL_MS = 10 * 60 * 1000;
+
+export function clearPostLoginStorage() {
   try {
-    const raw = sessionStorage.getItem("postLoginPath");
-    sessionStorage.removeItem("postLoginPath");
-    if (!raw) return "/profile";
-    const parsed = JSON.parse(raw);
-    if (parsed?.exp && Date.now() > parsed.exp) return "/profile";
-    return safeReturnPath(parsed?.path) || "/profile";
+    sessionStorage.removeItem(POST_LOGIN_STORAGE_KEY);
   } catch {
-    sessionStorage.removeItem("postLoginPath");
-    return "/profile";
+    /* sessionStorage may be unavailable */
   }
+}
+
+export function storePostLoginPath(path) {
+  const safe = safeReturnPath(path);
+  if (!safe) return;
+  sessionStorage.setItem(
+    POST_LOGIN_STORAGE_KEY,
+    JSON.stringify({ path: safe, exp: Date.now() + POST_LOGIN_TTL_MS })
+  );
+}
+
+/** Stored safe return path, or null when missing, expired, or invalid. */
+export function readStoredAuthReturnPath() {
+  try {
+    const raw = sessionStorage.getItem(POST_LOGIN_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (parsed?.exp && Date.now() > parsed.exp) return null;
+    return safeReturnPath(parsed?.path);
+  } catch {
+    return null;
+  }
+}
+
+/** Read stored post-login destination without clearing session storage. */
+export function readPostLoginPath() {
+  return readStoredAuthReturnPath() || "/profile";
+}
+
+export function consumePostLoginPath() {
+  const destination = readStoredAuthReturnPath();
+  clearPostLoginStorage();
+  return destination || "/profile";
 }
