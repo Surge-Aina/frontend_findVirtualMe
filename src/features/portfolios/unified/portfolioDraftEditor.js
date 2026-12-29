@@ -63,6 +63,74 @@ export function draftContentEquals(a, b) {
   );
 }
 
+function sectionDraftComparable(section) {
+  if (!section) return null;
+  return extractDraftComparable({ sections: [section] }).sections[0];
+}
+
+/** Reapply in-flight local edits (latest vs submitted) on top of the server mutation result. */
+export function reconcilePortfolioAfterServerSave({ latest, submitted, server }) {
+  if (!server) return latest ?? submitted ?? null;
+  if (!latest || !submitted) {
+    return mergeDraftMutationPortfolio(latest ?? submitted, server);
+  }
+
+  const result = mergeDraftMutationPortfolio(submitted, server);
+
+  for (const key of DRAFT_PORTFOLIO_OVERLAY_KEYS) {
+    if (key === "sections") continue;
+    if (JSON.stringify(latest[key]) !== JSON.stringify(submitted[key])) {
+      result[key] = latest[key];
+    }
+  }
+
+  const submittedById = new Map(
+    (submitted.sections || []).filter((s) => s?._id).map((s) => [s._id, s])
+  );
+  const latestById = new Map(
+    (latest.sections || []).filter((s) => s?._id).map((s) => [s._id, s])
+  );
+  const serverById = new Map(
+    (server.sections || []).filter((s) => s?._id).map((s) => [s._id, s])
+  );
+
+  const orderedIds = (server.sections || []).map((s) => s._id).filter(Boolean);
+  const mergedSections = orderedIds.map((id) => {
+    const serverSection = serverById.get(id);
+    const latestSection = latestById.get(id);
+    const submittedSection = submittedById.get(id);
+    if (!latestSection || !submittedSection) return serverSection;
+    if (
+      JSON.stringify(sectionDraftComparable(latestSection)) !==
+      JSON.stringify(sectionDraftComparable(submittedSection))
+    ) {
+      return { ...serverSection, ...latestSection, data: latestSection.data };
+    }
+    return serverSection;
+  });
+
+  for (const [id, latestSection] of latestById) {
+    if (serverById.has(id)) continue;
+    const submittedSection = submittedById.get(id);
+    if (
+      !submittedSection ||
+      JSON.stringify(sectionDraftComparable(latestSection)) !==
+        JSON.stringify(sectionDraftComparable(submittedSection))
+    ) {
+      mergedSections.push(latestSection);
+    }
+  }
+
+  result.sections = mergedSections;
+
+  return result;
+}
+
+export function portfolioServerSavedBaseline(submitted, server) {
+  if (!server) return submitted ?? null;
+  return mergeDraftMutationPortfolio(submitted, server);
+}
+
 export function workingPortfolioFromDraftDetail({ published, draft, hasDraft }) {
   if (!published) return null;
   if (!hasDraft || !draft) {

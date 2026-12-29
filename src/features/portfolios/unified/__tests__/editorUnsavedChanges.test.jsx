@@ -208,16 +208,24 @@ describe("editor unsaved changes (W14-7)", () => {
     removeBeforeUnload.mockClear();
   });
 
-  it("title field has an accessible name", async () => {
+  it("flag on: title field has an accessible name", async () => {
+    isEditorUnsavedChangesEnabled.mockReturnValue(true);
     renderEditor();
     await screen.findByLabelText("Portfolio title");
+  });
+
+  it("flag off: title field has no aria-label (main parity)", async () => {
+    isEditorUnsavedChangesEnabled.mockReturnValue(false);
+    renderEditor();
+    const titleInput = await screen.findByPlaceholderText("Portfolio title");
+    expect(titleInput).not.toHaveAttribute("aria-label");
   });
 
   it("flag off: does not register beforeunload when dirty", async () => {
     isEditorUnsavedChangesEnabled.mockReturnValue(false);
     const user = userEvent.setup();
     renderEditor();
-    const titleInput = await screen.findByLabelText("Portfolio title");
+    const titleInput = await screen.findByPlaceholderText("Portfolio title");
     await user.clear(titleInput);
     await user.type(titleInput, "Dirty title");
     expect(
@@ -246,7 +254,7 @@ describe("editor unsaved changes (W14-7)", () => {
     });
   });
 
-  it("flag on: back and preview ask before leaving when dirty", async () => {
+  it("flag on: back and preview ask once before leaving when dirty", async () => {
     isEditorUnsavedChangesEnabled.mockReturnValue(true);
     const user = userEvent.setup();
     renderEditor();
@@ -257,8 +265,10 @@ describe("editor unsaved changes (W14-7)", () => {
     await user.click(screen.getByRole("button", { name: /^back$/i }));
     expect(window.confirm).toHaveBeenCalledWith(EDITOR_LEAVE_CONFIRM_MESSAGE);
 
+    window.confirm.mockClear();
     window.confirm.mockReturnValueOnce(false);
     await user.click(screen.getByRole("link", { name: /preview portfolio/i }));
+    expect(window.confirm).toHaveBeenCalledTimes(1);
     expect(window.confirm).toHaveBeenCalledWith(EDITOR_LEAVE_CONFIRM_MESSAGE);
   });
 
@@ -291,22 +301,40 @@ describe("editor unsaved changes (W14-7)", () => {
     expect(screen.getByDisplayValue("Local title B")).toBeInTheDocument();
   });
 
-  it("flag on: publish keeps in-progress local edits when server returns a snapshot", async () => {
+  it("flag on: publish keeps edits made during publish and marks draft not live", async () => {
     isEditorUnsavedChangesEnabled.mockReturnValue(true);
+    let resolvePublish;
+    portfolioApi.publish.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolvePublish = () =>
+            resolve({
+              data: {
+                versionNumber: 2,
+                portfolio: { ...examplePortfolio, title: "Published live on server" },
+              },
+            });
+        })
+    );
     const user = userEvent.setup();
     renderEditor();
     const titleInput = await screen.findByLabelText("Portfolio title");
     await user.clear(titleInput);
-    await user.type(titleInput, "Still editing");
+    await user.type(titleInput, "Before publish");
 
     await user.click(screen.getByRole("button", { name: /publish draft to live site/i }));
     const dialog = await screen.findByRole("dialog", { name: /publish draft/i });
     await user.click(within(dialog).getByRole("button", { name: /^publish$/i }));
 
+    await user.clear(titleInput);
+    await user.type(titleInput, "Still editing after publish");
+    resolvePublish?.();
+
     await waitFor(() => {
       expect(portfolioApi.publish).toHaveBeenCalled();
     });
-    expect(screen.getByDisplayValue("Still editing")).toBeInTheDocument();
+    expect(screen.getByDisplayValue("Still editing after publish")).toBeInTheDocument();
+    expect(screen.getByText("Draft not live")).toBeInTheDocument();
   });
 
   it("version history restore warns when editor has unsaved changes", async () => {
@@ -340,5 +368,55 @@ describe("editor unsaved changes (W14-7)", () => {
 
     await user.click(screen.getByRole("link", { name: /^leave$/i }));
     expect(window.confirm).toHaveBeenCalledWith(EDITOR_LEAVE_CONFIRM_MESSAGE);
+  });
+
+  it("useEditorUnsavedChanges ignores external and same-page hash links", async () => {
+    window.confirm = jest.fn(() => false);
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter>
+        <HookProbe enabled isDirty isSaving={false} />
+        <a href="https://example.test/elsewhere">External</a>
+        <a href="#section-two">Hash</a>
+      </MemoryRouter>
+    );
+
+    await user.click(screen.getByRole("link", { name: /^external$/i }));
+    await user.click(screen.getByRole("link", { name: /^hash$/i }));
+    expect(window.confirm).not.toHaveBeenCalled();
+  });
+
+  it("flag on: merges server save without clobbering edits made during save", async () => {
+    isEditorUnsavedChangesEnabled.mockReturnValue(true);
+    let resolveUpdate;
+    portfolioApi.update.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveUpdate = () =>
+            resolve({
+              data: {
+                portfolio: {
+                  ...examplePortfolio,
+                  title: "Server saved title",
+                  draftMode: true,
+                },
+              },
+            });
+        })
+    );
+    const user = userEvent.setup();
+    renderEditor();
+    const titleInput = await screen.findByLabelText("Portfolio title");
+    await user.clear(titleInput);
+    await user.type(titleInput, "Submit title");
+    await user.click(screen.getByRole("button", { name: /save portfolio/i }));
+
+    await user.clear(titleInput);
+    await user.type(titleInput, "Typed during save");
+    resolveUpdate?.();
+
+    await waitFor(() => {
+      expect(screen.getByDisplayValue("Typed during save")).toBeInTheDocument();
+    });
   });
 });
