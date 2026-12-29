@@ -15,6 +15,7 @@ export function legacyPortfolioHref(href) {
   if (href === undefined || href === null) return null;
   const raw = String(href).trim();
   if (!raw) return null;
+  if (raw === "/") return "/";
 
   if (/^mailto:/i.test(raw) || /^tel:/i.test(raw) || raw.startsWith("#")) {
     return sanitizeHeroCtaHref(raw);
@@ -46,11 +47,11 @@ export function legacyPortfolioLinkRel(href, existingRel) {
  * @returns {{ render: boolean, href?: string, rel?: string }}
  */
 export function resolveLegacyPortfolioLink(href, existingRel) {
-  if (href === undefined || href === null || href === "") {
-    return { render: false };
-  }
   if (!isSanitizeLegacyPortfolioLinksEnabled()) {
     return { render: true, href, rel: existingRel };
+  }
+  if (href === undefined || href === null || href === "") {
+    return { render: false };
   }
   const safe = legacyPortfolioHref(href);
   if (!safe) {
@@ -61,4 +62,20 @@ export function resolveLegacyPortfolioLink(href, existingRel) {
     href: safe,
     rel: legacyPortfolioLinkRel(href, existingRel),
   };
+}
+
+/** Matches main `value && <a>` guards when the flag is off. */
+export function legacyPortfolioLinkShows(href, resolved) {
+  if (!isSanitizeLegacyPortfolioLinksEnabled()) {
+    return Boolean(href);
+  }
+  return resolved.render;
+}
+
+/** Matches main project modal links (always render row entries) when the flag is off. */
+export function legacyPortfolioModalLinkShows(resolved) {
+  if (!isSanitizeLegacyPortfolioLinksEnabled()) {
+    return true;
+  }
+  return resolved.render;
 }

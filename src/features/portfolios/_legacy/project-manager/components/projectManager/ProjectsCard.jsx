@@ -5,7 +5,10 @@ import { toast } from "react-toastify";
 import axiosAuth, { authFailureMessage } from "@/shared/api/axiosAuth";
 import { logApiError } from "@/shared/api/safeLog";
 import { AuthContext } from "@/shared/context/AuthContext";
-import { resolveLegacyPortfolioLink } from "@/features/portfolios/shared/sanitizeLegacyPortfolioLink";
+import {
+  legacyPortfolioLinkShows,
+  resolveLegacyPortfolioLink,
+} from "@/features/portfolios/shared/sanitizeLegacyPortfolioLink";
 
 const ProjectsCard = ({ portfolio }) => {
   const { user } = useContext(AuthContext);
@@ -239,7 +242,7 @@ const ProjectsCard = ({ portfolio }) => {
                         proj.link,
                         "noopener noreferrer"
                       );
-                      if (!projectLink.render) return null;
+                      if (!legacyPortfolioLinkShows(proj.link, projectLink)) return null;
                       return (
                         <div className="mt-4 pt-4 border-t border-white/20">
                           <a

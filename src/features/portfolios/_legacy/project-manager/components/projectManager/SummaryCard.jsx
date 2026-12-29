@@ -19,7 +19,10 @@ import {
   logPortfolioAction,
 } from "@/shared/utils/portfolioEditLogger";
 import { openResumeLink } from "@/shared/utils/safeWindowOpen";
-import { resolveLegacyPortfolioLink } from "@/features/portfolios/shared/sanitizeLegacyPortfolioLink";
+import {
+  legacyPortfolioLinkShows,
+  resolveLegacyPortfolioLink,
+} from "@/features/portfolios/shared/sanitizeLegacyPortfolioLink";
 
 // helper: ensure links are real URLs
 const normalizeUrl = (url) => {
@@ -553,7 +556,7 @@ const SummaryCard = ({ portfolio }) => {
                     socialLinks.github,
                     "noopener noreferrer"
                   );
-                  if (!githubLink.render) return null;
+                  if (!legacyPortfolioLinkShows(socialLinks.github, githubLink)) return null;
                   return (
                     <a
                       href={githubLink.href}
@@ -571,7 +574,7 @@ const SummaryCard = ({ portfolio }) => {
                     socialLinks.linkedin,
                     "noopener noreferrer"
                   );
-                  if (!linkedinLink.render) return null;
+                  if (!legacyPortfolioLinkShows(socialLinks.linkedin, linkedinLink)) return null;
                   return (
                     <a
                       href={linkedinLink.href}
@@ -589,7 +592,7 @@ const SummaryCard = ({ portfolio }) => {
                     socialLinks.website,
                     "noopener noreferrer"
                   );
-                  if (!websiteLink.render) return null;
+                  if (!legacyPortfolioLinkShows(socialLinks.website, websiteLink)) return null;
                   return (
                     <a
                       href={websiteLink.href}

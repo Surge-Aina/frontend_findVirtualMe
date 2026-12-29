@@ -2,7 +2,10 @@ import React, { useState } from 'react';
 import { usePortfolio } from '../../context/PortfolioContext';
 import { Mail, Phone, MapPin, Linkedin, Github, Send, CheckCircle } from 'lucide-react';
 import { logApiError } from "@/shared/api/safeLog";
-import { resolveLegacyPortfolioLink } from '@/features/portfolios/shared/sanitizeLegacyPortfolioLink';
+import {
+  legacyPortfolioLinkShows,
+  resolveLegacyPortfolioLink,
+} from '@/features/portfolios/shared/sanitizeLegacyPortfolioLink';
 
 const ContactPage = () => {
   const { portfolio } = usePortfolio();
@@ -215,7 +218,7 @@ const handleSubmit = async (e) => {
           <div className="mt-8 pt-6 border-t border-gray-200">
             <p className="text-sm font-medium text-gray-500 mb-4">Connect with me</p>
             <div className="flex space-x-3">
-              {linkedinContactLink.render && (
+              {legacyPortfolioLinkShows(contactInfo.linkedin, linkedinContactLink) && (
                 <a 
                   href={linkedinContactLink.href} 
                   target="_blank" 
@@ -225,7 +228,7 @@ const handleSubmit = async (e) => {
                   <Linkedin className="h-5 w-5 text-primary-600" />
                 </a>
               )}
-              {githubContactLink.render && (
+              {legacyPortfolioLinkShows(contactInfo.github, githubContactLink) && (
                 <a 
                   href={githubContactLink.href} 
                   target="_blank" 

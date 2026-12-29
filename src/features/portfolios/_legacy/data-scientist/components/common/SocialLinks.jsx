@@ -1,7 +1,10 @@
 import React from 'react';
 import { usePortfolio } from '../../context/PortfolioContext';
 import { Mail, Github, Linkedin } from 'lucide-react';
-import { resolveLegacyPortfolioLink } from '@/features/portfolios/shared/sanitizeLegacyPortfolioLink';
+import {
+  legacyPortfolioLinkShows,
+  resolveLegacyPortfolioLink,
+} from '@/features/portfolios/shared/sanitizeLegacyPortfolioLink';
 
 const SocialLinks = () => {
   const { portfolio, loading } = usePortfolio();
@@ -48,7 +51,7 @@ const SocialLinks = () => {
         </a>
       )}
 
-      {githubLink.render && (
+      {legacyPortfolioLinkShows(github, githubLink) && (
         <a
           href={githubLink.href}
           target="_blank"
@@ -61,7 +64,7 @@ const SocialLinks = () => {
         </a>
       )}
 
-      {linkedinLink.render && (
+      {legacyPortfolioLinkShows(linkedin, linkedinLink) && (
         <a
           href={linkedinLink.href}
           target="_blank"

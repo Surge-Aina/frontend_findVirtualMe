@@ -4,7 +4,10 @@ import axiosAuth, { authFailureMessage } from '@/shared/api/axiosAuth';
 import { logApiError } from '@/shared/api/safeLog';
 import { usePortfolio } from '../../context/PortfolioContext';
 import { Code, BarChart3, TrendingUp, Filter, Download, X, ExternalLink, Calendar, MapPin, RefreshCw } from 'lucide-react';
-import { resolveLegacyPortfolioLink } from '@/features/portfolios/shared/sanitizeLegacyPortfolioLink';
+import {
+  legacyPortfolioModalLinkShows,
+  resolveLegacyPortfolioLink,
+} from '@/features/portfolios/shared/sanitizeLegacyPortfolioLink';
 
 const ProjectsPage = () => {
   const { portfolio, loading, error } = usePortfolio();
@@ -282,7 +285,7 @@ const ProjectDetailsModal = ({ project, onClose }) => {
                         link.url,
                         "noopener noreferrer"
                       );
-                      if (!projectUrl.render) return null;
+                      if (!legacyPortfolioModalLinkShows(projectUrl)) return null;
                       return (
                         <a
                           key={index}
@@ -957,4 +960,5 @@ const InteractiveDashboard = ({ onClose }) => {
   );
 };
 
+export { ProjectDetailsModal };
 export default ProjectsPage;

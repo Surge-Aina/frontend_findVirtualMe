@@ -2,7 +2,10 @@ import React, { useEffect, useState } from 'react';
 import { usePortfolio } from '../../context/PortfolioContext';
 import Terminal from '../common/Terminal';
 import { Github, Linkedin } from 'lucide-react';
-import { resolveLegacyPortfolioLink } from '@/features/portfolios/shared/sanitizeLegacyPortfolioLink';
+import {
+  legacyPortfolioLinkShows,
+  resolveLegacyPortfolioLink,
+} from '@/features/portfolios/shared/sanitizeLegacyPortfolioLink';
 
 const HomePage = () => {
   const { portfolio, loading, error } = usePortfolio();
@@ -153,7 +156,7 @@ const HomePage = () => {
               display: 'flex', 
               gap: '0.5rem' 
             }} className="animate-slide-up">
-              {githubSocialLink.render && (
+              {legacyPortfolioLinkShows(contact.github, githubSocialLink) && (
                 <a 
                   href={githubSocialLink.href} 
                   target="_blank" 
@@ -170,7 +173,7 @@ const HomePage = () => {
                   <Github size={20} />
                 </a>
               )}
-              {linkedinSocialLink.render && (
+              {legacyPortfolioLinkShows(contact.linkedin, linkedinSocialLink) && (
                 <a 
                   href={linkedinSocialLink.href} 
                   target="_blank" 
