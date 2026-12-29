@@ -1,5 +1,7 @@
-import { useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { sanitizeHttpOrSameSitePath } from "./featureUrlUtils";
+import { isPortfolioDialogsA11yEnabled } from "@/shared/config/portfolioDialogsA11y";
+import { useAccessibleDialog } from "./useAccessibleDialog";
 
 function safePostMedia(post) {
   return {
@@ -13,6 +15,15 @@ export default function BlogBlock({ template, ...data }) {
   const readMoreText = data.readMoreText || "Read More";
 
   const [openPost, setOpenPost] = useState(null);
+  const dialogsA11y = isPortfolioDialogsA11yEnabled();
+  const blogDialogRef = useRef(null);
+  const closePost = useCallback(() => setOpenPost(null), []);
+
+  useAccessibleDialog({
+    isOpen: Boolean(openPost) && dialogsA11y,
+    onClose: closePost,
+    dialogRef: blogDialogRef,
+  });
 
   if (posts.length === 0) return null;
 
@@ -117,6 +128,7 @@ export default function BlogBlock({ template, ...data }) {
           onClick={() => setOpenPost(null)}
         >
           <div
+            ref={dialogsA11y ? blogDialogRef : null}
             className="bg-white rounded-xl max-w-2xl w-full max-h-[85vh] overflow-y-auto shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >

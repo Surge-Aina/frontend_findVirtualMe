@@ -1,5 +1,7 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { BlockImage } from "../BlockImage";
+import { isPortfolioDialogsA11yEnabled } from "@/shared/config/portfolioDialogsA11y";
+import { useAccessibleDialog } from "./useAccessibleDialog";
 
 function trimStr(s) {
   return typeof s === "string" ? s.trim() : "";
@@ -29,6 +31,17 @@ export function galleryItemSingleImageUrl(item) {
 
 function HealthcareGallery({ facilityImages = [], beforeAfterCases = [] }) {
   const [lightbox, setLightbox] = useState(null);
+  const dialogsA11y = isPortfolioDialogsA11yEnabled();
+  const lightboxDialogRef = useRef(null);
+
+  const closeLightbox = () => setLightbox(null);
+  const openLightbox = (img) => setLightbox(img);
+
+  useAccessibleDialog({
+    isOpen: Boolean(lightbox) && dialogsA11y,
+    onClose: closeLightbox,
+    dialogRef: lightboxDialogRef,
+  });
 
   return (
     <section className="py-16 bg-gray-50">
@@ -39,16 +52,34 @@ function HealthcareGallery({ facilityImages = [], beforeAfterCases = [] }) {
           <>
             <h3 className="text-2xl font-semibold text-gray-800 mb-6">Our Facility</h3>
             <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 mb-16">
-              {facilityImages.map((img, i) => (
+              {facilityImages.map((img, i) => {
+                const label = img.caption?.trim()
+                  ? `Open image: ${img.caption.trim()}`
+                  : `Open image ${i + 1}`;
+                return (
                 <div
                   key={i}
                   className="bg-white rounded-xl shadow-lg overflow-hidden cursor-pointer hover:shadow-xl transition-shadow"
-                  onClick={() => setLightbox(img)}
+                  {...(dialogsA11y
+                    ? {
+                        role: "button",
+                        tabIndex: 0,
+                        "aria-label": label,
+                        onKeyDown: (event) => {
+                          if (event.key === "Enter" || event.key === " ") {
+                            event.preventDefault();
+                            openLightbox(img);
+                          }
+                        },
+                        onClick: () => openLightbox(img),
+                      }
+                    : { onClick: () => setLightbox(img) })}
                 >
                   <BlockImage layout="gallery" src={img.url} alt={img.caption || ""} className="w-full h-64 object-cover" />
                   {img.caption && <p className="p-4 text-gray-700 font-medium">{img.caption}</p>}
                 </div>
-              ))}
+              );
+              })}
             </div>
           </>
         )}
@@ -82,7 +113,36 @@ function HealthcareGallery({ facilityImages = [], beforeAfterCases = [] }) {
         )}
       </div>
 
-      {lightbox && (
+      {lightbox && dialogsA11y ? (
+        <div
+          ref={lightboxDialogRef}
+          className="fixed inset-0 bg-black/80 z-50 flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label={lightbox.caption?.trim() || "Image preview"}
+          onClick={closeLightbox}
+        >
+          <button
+            type="button"
+            className="absolute top-4 right-4 z-[60] rounded-full bg-white/90 px-3 py-1 text-lg font-bold text-gray-900 shadow hover:bg-white"
+            aria-label="Close"
+            onClick={(event) => {
+              event.stopPropagation();
+              closeLightbox();
+            }}
+          >
+            ×
+          </button>
+          <div onClick={(event) => event.stopPropagation()} role="presentation">
+            <BlockImage
+              layout="gallery"
+              src={lightbox.url}
+              alt={lightbox.caption || ""}
+              className="max-h-[80vh] max-w-full object-contain rounded-lg"
+            />
+          </div>
+        </div>
+      ) : lightbox ? (
         <div className="fixed inset-0 bg-black/80 z-50 flex items-center justify-center p-4" onClick={() => setLightbox(null)}>
           <BlockImage
             layout="gallery"
@@ -91,7 +151,7 @@ function HealthcareGallery({ facilityImages = [], beforeAfterCases = [] }) {
             className="max-h-[80vh] max-w-full object-contain rounded-lg"
           />
         </div>
-      )}
+      ) : null}
     </section>
   );
 }
