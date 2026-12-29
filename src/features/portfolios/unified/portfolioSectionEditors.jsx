@@ -1,3 +1,4 @@
+import { useId } from "react";
 import {
   FieldEditor,
   editorInputCompactClass,
@@ -6,6 +7,7 @@ import {
   editorSubheadingClass,
   editorLabelClass,
 } from "./PortfolioEditorFields";
+import { isEditorFieldsSectionsA11yEnabled } from "@/shared/config/editorFieldsSectionsA11y";
 import { ImageFieldEditor } from "./ImageFieldEditor";
 import { isComponentVideoEnabled } from "./componentVideoFlag";
 import { parseCanonicalVideoEmbedUrl } from "./blocks/VideoEmbedBlock";
@@ -119,6 +121,8 @@ export function SummarySectionEditor({ data, onChange }) {
 }
 
 export function SkillsEditor({ data, onChange }) {
+  const fieldsSectionsA11y = isEditorFieldsSectionsA11yEnabled();
+  const skillFieldBase = useId();
   const items = Array.isArray(data.items) ? [...data.items] : [];
   const setItems = (next) => onChange({ ...data, items: next });
 
@@ -133,11 +137,17 @@ export function SkillsEditor({ data, onChange }) {
       <p className={editorMutedClass}>Add one skill per row. These appear as tags or chips on your portfolio.</p>
       {items.map((skill, i) => (
         <div key={i} className="flex gap-2 items-center">
+          {fieldsSectionsA11y ? (
+            <label htmlFor={`${skillFieldBase}-${i}`} className="sr-only">
+              Skill {i + 1}
+            </label>
+          ) : null}
           <input
             className={`flex-1 ${editorInputCompactClass}`}
             value={typeof skill === "string" ? skill : ""}
             onChange={(e) => updateAt(i, e.target.value)}
             placeholder="e.g. React, Project management"
+            {...(fieldsSectionsA11y ? { id: `${skillFieldBase}-${i}` } : {})}
           />
           <button
             type="button"
@@ -192,6 +202,9 @@ export function ExperienceEditor({ data, onChange }) {
 }
 
 export function EducationEditor({ data, onChange }) {
+  const fieldsSectionsA11y = isEditorFieldsSectionsA11yEnabled();
+  const degreesFieldBase = useId();
+  const awardsFieldBase = useId();
   const items = Array.isArray(data.items) ? data.items : [];
   const setItems = (next) => onChange({ ...data, items: next });
 
@@ -214,22 +227,34 @@ export function EducationEditor({ data, onChange }) {
             <FieldEditor label="End date" value={edu.endDate} onChange={(v) => patch(i, { endDate: v })} />
           </div>
           <div>
-            <label className={editorLabelClass}>Degrees (one per line)</label>
+            <label
+              className={editorLabelClass}
+              {...(fieldsSectionsA11y ? { htmlFor: `${degreesFieldBase}-${i}` } : {})}
+            >
+              Degrees (one per line)
+            </label>
             <textarea
               rows={2}
               className={editorInputCompactClass}
               value={listToLines(edu.degrees)}
               onChange={(e) => patch(i, { degrees: linesToList(e.target.value) })}
               placeholder="B.S. Computer Science"
+              {...(fieldsSectionsA11y ? { id: `${degreesFieldBase}-${i}` } : {})}
             />
           </div>
           <div>
-            <label className={editorLabelClass}>Awards (one per line)</label>
+            <label
+              className={editorLabelClass}
+              {...(fieldsSectionsA11y ? { htmlFor: `${awardsFieldBase}-${i}` } : {})}
+            >
+              Awards (one per line)
+            </label>
             <textarea
               rows={2}
               className={editorInputCompactClass}
               value={listToLines(edu.awards)}
               onChange={(e) => patch(i, { awards: linesToList(e.target.value) })}
+              {...(fieldsSectionsA11y ? { id: `${awardsFieldBase}-${i}` } : {})}
             />
           </div>
           <FieldEditor label="Description" value={edu.description} onChange={(v) => patch(i, { description: v })} type="textarea" rows={3} />
@@ -270,6 +295,8 @@ export function ProjectsEditor({ data, onChange }) {
 }
 
 function HealthcareServiceItemEditor({ item, onChange, onRemove }) {
+  const fieldsSectionsA11y = isEditorFieldsSectionsA11yEnabled();
+  const featuresFieldId = useId();
   const patch = (k, v) => onChange({ ...item, [k]: v });
   const featuresText = listToLines(item.features);
 
@@ -283,12 +310,18 @@ function HealthcareServiceItemEditor({ item, onChange, onRemove }) {
         <FieldEditor label="Duration" value={item.duration} onChange={(v) => patch("duration", v)} />
       </div>
       <div>
-        <label className={editorLabelClass}>Features (one per line)</label>
+        <label
+          className={editorLabelClass}
+          {...(fieldsSectionsA11y ? { htmlFor: featuresFieldId } : {})}
+        >
+          Features (one per line)
+        </label>
         <textarea
           rows={3}
           className={editorInputCompactClass}
           value={featuresText}
           onChange={(e) => patch("features", linesToList(e.target.value))}
+          {...(fieldsSectionsA11y ? { id: featuresFieldId } : {})}
         />
       </div>
     </CardShell>
@@ -296,6 +329,8 @@ function HealthcareServiceItemEditor({ item, onChange, onRemove }) {
 }
 
 function HandymanServiceItemEditor({ item, onChange, onRemove }) {
+  const fieldsSectionsA11y = isEditorFieldsSectionsA11yEnabled();
+  const bulletsFieldId = useId();
   const patch = (k, v) => onChange({ ...item, [k]: v });
 
   return (
@@ -304,12 +339,18 @@ function HandymanServiceItemEditor({ item, onChange, onRemove }) {
       <FieldEditor label="Description" value={item.description} onChange={(v) => patch("description", v)} type="textarea" rows={3} />
       <FieldEditor label="Price" value={item.price != null ? String(item.price) : ""} onChange={(v) => patch("price", v === "" ? undefined : Number(v) || v)} />
       <div>
-        <label className={editorLabelClass}>Bullet points (one per line)</label>
+        <label
+          className={editorLabelClass}
+          {...(fieldsSectionsA11y ? { htmlFor: bulletsFieldId } : {})}
+        >
+          Bullet points (one per line)
+        </label>
         <textarea
           rows={5}
           className={`${editorInputCompactClass} resize-y min-h-[6rem]`}
           value={listToLines(item.bullets)}
           onChange={(e) => patch("bullets", linesToList(e.target.value))}
+          {...(fieldsSectionsA11y ? { id: bulletsFieldId } : {})}
         />
       </div>
     </CardShell>
@@ -814,6 +855,9 @@ export function AccountEditor({ data, onChange }) {
 }
 
 export function CaseStudyEditor({ data, onChange }) {
+  const fieldsSectionsA11y = isEditorFieldsSectionsA11yEnabled();
+  const metricsFieldId = useId();
+  const toolsFieldId = useId();
   const set = (key, value) => onChange({ ...data, [key]: value });
 
   const metrics = Array.isArray(data.metrics) ? data.metrics.join("\n") : "";
@@ -829,21 +873,33 @@ export function CaseStudyEditor({ data, onChange }) {
       <FieldEditor label="Outcome" value={data.outcome} onChange={(v) => set("outcome", v)} type="textarea" rows={3} />
       <FieldEditor label="Link URL" value={data.link} onChange={(v) => set("link", v)} />
       <div>
-        <label className={editorLabelClass}>Metrics (one per line)</label>
+        <label
+          className={editorLabelClass}
+          {...(fieldsSectionsA11y ? { htmlFor: metricsFieldId } : {})}
+        >
+          Metrics (one per line)
+        </label>
         <textarea
           rows={4}
           className={editorInputCompactClass}
           value={metrics}
           onChange={(e) => set("metrics", linesToList(e.target.value))}
+          {...(fieldsSectionsA11y ? { id: metricsFieldId } : {})}
         />
       </div>
       <div>
-        <label className={editorLabelClass}>Tools (one per line)</label>
+        <label
+          className={editorLabelClass}
+          {...(fieldsSectionsA11y ? { htmlFor: toolsFieldId } : {})}
+        >
+          Tools (one per line)
+        </label>
         <textarea
           rows={3}
           className={editorInputCompactClass}
           value={tools}
           onChange={(e) => set("tools", linesToList(e.target.value))}
+          {...(fieldsSectionsA11y ? { id: toolsFieldId } : {})}
         />
       </div>
     </div>

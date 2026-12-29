@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import Editor from "@monaco-editor/react";
 import { ImageFieldEditor } from "./ImageFieldEditor";
 import { BLOCK_LABELS } from "./portfolioEditorConfig";
 import { useTheme } from "@/shared/context/ThemeContext";
+import { isEditorFieldsSectionsA11yEnabled } from "@/shared/config/editorFieldsSectionsA11y";
 import {
   editorLabelClass,
   editorInputClass,
@@ -76,6 +77,11 @@ export function HeroDestinationSelect({
   portfolioSectionTypes = null,
   helpText,
 }) {
+  const fieldsSectionsA11y = isEditorFieldsSectionsA11yEnabled();
+  const selectId = useId();
+  const helpId = useId();
+  const customInputId = useId();
+
   const raw = (value && String(value).trim()) || "";
   const effectivePreset = raw || defaultAnchor;
   const isCustom = raw.length > 0 && !isPresetSectionHash(raw);
@@ -93,9 +99,17 @@ export function HeroDestinationSelect({
     return [...onPage, ...offPage];
   }, [onSectionTypeSet]);
 
+  const selectDescribedBy =
+    fieldsSectionsA11y && helpText ? helpId : undefined;
+
   return (
     <div>
-      <label className={editorLabelClass}>{label}</label>
+      <label
+        className={editorLabelClass}
+        {...(fieldsSectionsA11y ? { htmlFor: selectId } : {})}
+      >
+        {label}
+      </label>
       <select
         className={editorSelectClass}
         value={selectValue}
@@ -107,6 +121,9 @@ export function HeroDestinationSelect({
           }
           onChange(v);
         }}
+        {...(fieldsSectionsA11y
+          ? { id: selectId, "aria-describedby": selectDescribedBy }
+          : {})}
       >
         {orderedPresetOptions.map(({ id, hash, label: optLabel }) => {
           const onPage = onSectionTypeSet?.has(id);
@@ -125,10 +142,22 @@ export function HeroDestinationSelect({
           placeholder="https://…  ·  mailto:…  ·  tel:…  ·  #section-id"
           value={raw}
           onChange={(e) => onChange(e.target.value)}
-          aria-label={`${label} (custom)`}
+          {...(fieldsSectionsA11y
+            ? {
+                id: customInputId,
+                "aria-describedby": selectDescribedBy,
+              }
+            : { "aria-label": `${label} (custom)` })}
         />
       )}
-      {helpText ? <p className="text-xs text-gray-500 dark:text-neutral-500 mt-1">{helpText}</p> : null}
+      {helpText ? (
+        <p
+          className="text-xs text-gray-500 dark:text-neutral-500 mt-1"
+          {...(fieldsSectionsA11y ? { id: helpId } : {})}
+        >
+          {helpText}
+        </p>
+      ) : null}
     </div>
   );
 }
@@ -156,9 +185,40 @@ function configureJsonTheme(monaco) {
   });
 }
 
-export function JsonCodeSurface({ value, onChange, onBlur, readOnly = false, height = 320 }) {
+export function JsonCodeSurface({
+  value,
+  onChange,
+  onBlur,
+  readOnly = false,
+  height = 320,
+  monacoAriaLabel,
+}) {
   const { theme } = useTheme();
   const monacoTheme = theme === "dark" ? "vs-dark" : "fvm-json-light";
+  const fieldsSectionsA11y = isEditorFieldsSectionsA11yEnabled();
+  const editorOptions = {
+    readOnly,
+    automaticLayout: true,
+    minimap: { enabled: false },
+    scrollBeyondLastLine: false,
+    wordWrap: "on",
+    wrappingIndent: "indent",
+    lineNumbers: "on",
+    glyphMargin: false,
+    folding: false,
+    tabSize: 2,
+    detectIndentation: false,
+    formatOnPaste: !readOnly,
+    formatOnType: !readOnly,
+    renderValidationDecorations: readOnly ? "off" : "on",
+    quickSuggestions: !readOnly,
+    suggestOnTriggerCharacters: !readOnly,
+    lineDecorationsWidth: 8,
+    fontSize: 13,
+    fontFamily: "Consolas, 'Courier New', monospace",
+    padding: { top: 12, bottom: 12 },
+    ...(fieldsSectionsA11y && monacoAriaLabel ? { ariaLabel: monacoAriaLabel } : {}),
+  };
   return (
     <div className="overflow-hidden rounded-lg border border-gray-300 dark:border-neutral-600">
       <Editor
@@ -174,28 +234,7 @@ export function JsonCodeSurface({ value, onChange, onBlur, readOnly = false, hei
             editor.onDidBlurEditorText(() => onBlur());
           }
         }}
-        options={{
-          readOnly,
-          automaticLayout: true,
-          minimap: { enabled: false },
-          scrollBeyondLastLine: false,
-          wordWrap: "on",
-          wrappingIndent: "indent",
-          lineNumbers: "on",
-          glyphMargin: false,
-          folding: false,
-          tabSize: 2,
-          detectIndentation: false,
-          formatOnPaste: !readOnly,
-          formatOnType: !readOnly,
-          renderValidationDecorations: readOnly ? "off" : "on",
-          quickSuggestions: !readOnly,
-          suggestOnTriggerCharacters: !readOnly,
-          lineDecorationsWidth: 8,
-          fontSize: 13,
-          fontFamily: "Consolas, 'Courier New', monospace",
-          padding: { top: 12, bottom: 12 },
-        }}
+        options={editorOptions}
       />
     </div>
   );
@@ -206,6 +245,7 @@ export function JsonPreview({ value, height = 280 }) {
 }
 
 export function JsonEditor({ data, onChange }) {
+  const fieldsSectionsA11y = isEditorFieldsSectionsA11yEnabled();
   const [text, setText] = useState(JSON.stringify(data, null, 2));
   const [error, setError] = useState(null);
   const textRef = useRef(text);
@@ -236,17 +276,33 @@ export function JsonEditor({ data, onChange }) {
           setText(nextValue);
         }}
         onBlur={handleBlur}
+        {...(fieldsSectionsA11y ? { monacoAriaLabel: "JSON section data" } : {})}
       />
-      {error && <p className="text-red-500 dark:text-red-400 text-sm mt-1">{error}</p>}
+      {error ? (
+        <p
+          className="text-red-500 dark:text-red-400 text-sm mt-1"
+          {...(fieldsSectionsA11y ? { role: "alert" } : {})}
+        >
+          {error}
+        </p>
+      ) : null}
     </div>
   );
 }
 
 export function FieldEditor({ label, value, onChange, type = "text", rows, placeholder, onFocus, onBlur }) {
+  const fieldsSectionsA11y = isEditorFieldsSectionsA11yEnabled();
+  const inputId = useId();
+
   if (type === "textarea") {
     return (
       <div>
-        <label className={editorLabelClass}>{label}</label>
+        <label
+          className={editorLabelClass}
+          {...(fieldsSectionsA11y ? { htmlFor: inputId } : {})}
+        >
+          {label}
+        </label>
         <textarea
           rows={rows || 3}
           placeholder={placeholder}
@@ -255,19 +311,26 @@ export function FieldEditor({ label, value, onChange, type = "text", rows, place
           onChange={(e) => onChange(e.target.value)}
           onFocus={onFocus}
           onBlur={onBlur}
+          {...(fieldsSectionsA11y ? { id: inputId } : {})}
         />
       </div>
     );
   }
   return (
     <div>
-      <label className={editorLabelClass}>{label}</label>
+      <label
+        className={editorLabelClass}
+        {...(fieldsSectionsA11y ? { htmlFor: inputId } : {})}
+      >
+        {label}
+      </label>
       <input
         type={type}
         placeholder={placeholder}
         className={editorInputClass}
         value={value || ""}
         onChange={(e) => onChange(e.target.value)}
+        {...(fieldsSectionsA11y ? { id: inputId } : {})}
       />
     </div>
   );
