@@ -1,5 +1,5 @@
 import React from "react";
-import { render, screen } from "@testing-library/react";
+import { render } from "@testing-library/react";
 import { PuckFeatureSectionEditor } from "../PuckFeatureSectionEditor";
 
 jest.mock("@/shared/config/puckFlushOnClose", () => ({
@@ -171,6 +171,65 @@ describe("puck flush on close", () => {
       );
       jest.advanceTimersByTime(500);
       expect(onPersistSection).not.toHaveBeenCalled();
+    });
+
+    it("does not persist when discard happens within debounce with a changing callback", () => {
+      jest.useFakeTimers();
+      const persist = jest.fn();
+      let callback = () => persist("v1");
+      const { rerender } = render(
+        <PuckFeatureSectionEditor
+          section={sectionA}
+          template="agent"
+          puckConfig={puckConfig}
+          onPersistSection={callback}
+          editorDiscardEpoch={0}
+        />
+      );
+      editTitle("Gone on discard");
+      callback = () => persist("v2");
+      rerender(
+        <PuckFeatureSectionEditor
+          section={sectionA}
+          template="agent"
+          puckConfig={puckConfig}
+          onPersistSection={callback}
+          editorDiscardEpoch={1}
+        />
+      );
+      jest.advanceTimersByTime(500);
+      expect(persist).not.toHaveBeenCalled();
+    });
+
+    it("does not flush on parent rerender with a new inline callback before debounce", () => {
+      jest.useFakeTimers();
+      const persist = jest.fn();
+      let epoch = 0;
+      const { rerender } = render(
+        <PuckFeatureSectionEditor
+          section={sectionA}
+          template="agent"
+          puckConfig={puckConfig}
+          onPersistSection={() => persist(epoch)}
+          editorDiscardEpoch={0}
+        />
+      );
+      editTitle("Still pending");
+      epoch += 1;
+      rerender(
+        <PuckFeatureSectionEditor
+          section={sectionA}
+          template="agent"
+          puckConfig={puckConfig}
+          onPersistSection={() => persist(epoch)}
+          editorDiscardEpoch={0}
+        />
+      );
+      jest.advanceTimersByTime(200);
+      expect(persist).not.toHaveBeenCalled();
+      jest.advanceTimersByTime(300);
+      expect(persist).toHaveBeenCalledTimes(1);
+      expect(persist).toHaveBeenCalledWith(1);
     });
   });
 });

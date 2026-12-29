@@ -44,9 +44,13 @@ export function PuckFeatureSectionEditor({
   const sectionRef = useRef(section);
   const templateRef = useRef(template);
   const puckTypeRef = useRef(puckType);
+  const onPersistSectionRef = useRef(onPersistSection);
+  const persistDisabledRef = useRef(persistDisabled);
   sectionRef.current = section;
   templateRef.current = template;
   puckTypeRef.current = puckType;
+  onPersistSectionRef.current = onPersistSection;
+  persistDisabledRef.current = persistDisabled;
 
   useEffect(() => {
     lastEmittedRef.current = "";
@@ -102,18 +106,6 @@ export function PuckFeatureSectionEditor({
     setEditorData(nextData);
   }, [incomingSignature, puckType, section, template]);
 
-  const flushPendingPersist = useCallback(() => {
-    if (!isPuckFlushOnCloseEnabled()) return;
-    const pending = pendingPersistRef.current;
-    if (!pending || persistDisabled) return;
-    if (timerRef.current) {
-      clearTimeout(timerRef.current);
-      timerRef.current = null;
-    }
-    onPersistSection(pending.payload);
-    pendingPersistRef.current = null;
-  }, [onPersistSection, persistDisabled]);
-
   useEffect(() => {
     if (isPuckFlushOnCloseEnabled()) return undefined;
     return () => {
@@ -123,8 +115,17 @@ export function PuckFeatureSectionEditor({
 
   useEffect(() => {
     if (!isPuckFlushOnCloseEnabled()) return undefined;
-    return () => flushPendingPersist();
-  }, [section._id, flushPendingPersist]);
+    return () => {
+      const pending = pendingPersistRef.current;
+      if (!pending || persistDisabledRef.current) return;
+      if (timerRef.current) {
+        clearTimeout(timerRef.current);
+        timerRef.current = null;
+      }
+      (pending.onPersist ?? onPersistSectionRef.current)(pending.payload);
+      pendingPersistRef.current = null;
+    };
+  }, [section._id]);
 
   const schedulePersist = useCallback(
     (nextProps) => {
@@ -137,18 +138,22 @@ export function PuckFeatureSectionEditor({
       if (emittedSignature === lastEmittedRef.current) return;
       lastEmittedRef.current = emittedSignature;
       if (isPuckFlushOnCloseEnabled()) {
-        pendingPersistRef.current = { payload, sectionId: section._id };
+        pendingPersistRef.current = {
+          payload,
+          sectionId: section._id,
+          onPersist: onPersistSectionRef.current,
+        };
       }
       if (timerRef.current) clearTimeout(timerRef.current);
       timerRef.current = setTimeout(() => {
         timerRef.current = null;
         pendingPersistRef.current = null;
-        if (!persistDisabled) {
-          onPersistSection(payload);
+        if (!persistDisabledRef.current) {
+          onPersistSectionRef.current(payload);
         }
       }, PERSIST_DEBOUNCE_MS);
     },
-    [onPersistSection, persistDisabled, puckType, template, section.data, section._id]
+    [puckType, template, section.data, section._id, section]
   );
 
   const handleChange = useCallback(
