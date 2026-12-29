@@ -1,6 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import ContactMeWidget from "../ContactMe/ContactMeWidget";
+import QRCodeWidget from "../QRCode/QRCodeWidget";
 
 jest.mock("@/shared/config/portfolioWidgetsA11y", () => ({
   isPortfolioWidgetsA11yEnabled: jest.fn(),
@@ -8,9 +9,37 @@ jest.mock("@/shared/config/portfolioWidgetsA11y", () => ({
 
 jest.mock("axios", () => ({
   post: jest.fn().mockResolvedValue({ data: {} }),
+  get: jest.fn().mockResolvedValue({ data: [] }),
 }));
 
+jest.mock("@/shared/api/axiosAuth", () => ({
+  get: jest.fn().mockResolvedValue({ data: [] }),
+  delete: jest.fn(),
+  patch: jest.fn(),
+}));
+
+jest.mock("@/shared/context/AuthContext", () => {
+  const React = require("react");
+  return {
+    AuthContext: React.createContext({ user: null, loading: false }),
+  };
+});
+
 const { isPortfolioWidgetsA11yEnabled } = require("@/shared/config/portfolioWidgetsA11y");
+
+function renderQrWidget(flagOn, rerenderProps = {}) {
+  const baseProps = {
+    portfolioId: "p1",
+    portfolioType: "handyman",
+    checkIfCreator: () => true,
+    selectedWidget: null,
+    setSelectedWidget: () => {},
+    selectedForm: "qr",
+    setSelectedForm: () => {},
+    ...rerenderProps,
+  };
+  return render(<QRCodeWidget {...baseProps} />);
+}
 
 describe("portfolio widgets a11y", () => {
   afterEach(() => {
@@ -31,6 +60,33 @@ describe("portfolio widgets a11y", () => {
     );
     const nameLabel = screen.getByText("Name");
     expect(nameLabel).not.toHaveAttribute("for");
+  });
+
+  it.each([
+    ["flag off", false],
+    ["flag on", true],
+  ])("%s: QR form title input survives parent rerender", async (_label, flagOn) => {
+    isPortfolioWidgetsA11yEnabled.mockReturnValue(flagOn);
+    const user = userEvent.setup();
+    const { rerender } = renderQrWidget(flagOn);
+    const titleInput = document.querySelector('input[name="title"]');
+    expect(titleInput).toBeTruthy();
+    await user.type(titleInput, "Keep me");
+    expect(titleInput).toHaveValue("Keep me");
+
+    rerender(
+      <QRCodeWidget
+        portfolioId="p1"
+        portfolioType="handyman"
+        checkIfCreator={() => true}
+        selectedWidget={{ _id: "qr-1", title: "Other" }}
+        setSelectedWidget={() => {}}
+        selectedForm="qr"
+        setSelectedForm={() => {}}
+      />
+    );
+
+    expect(document.querySelector('input[name="title"]')).toHaveValue("Keep me");
   });
 
   it("flag on: contact fields are label-associated and dialog closes on Escape", async () => {

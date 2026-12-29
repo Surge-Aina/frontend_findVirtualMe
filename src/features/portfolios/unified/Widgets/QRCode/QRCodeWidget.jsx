@@ -14,6 +14,59 @@ import axios from 'axios';
 import { createPortal } from 'react-dom';
 import { logApiError } from "@/shared/api/safeLog";
 
+function QRFormPortal({
+    portfolioId,
+    portfolioType,
+    selectedForm,
+    setSelectedForm,
+    setSelectedQR,
+    setQRCodes,
+    widgetsA11y,
+}) {
+    const dialogRef = useRef(null);
+    const closeForm = () => setSelectedForm(null);
+    useAccessibleDialog({
+        isOpen: selectedForm === 'qr' && widgetsA11y,
+        onClose: closeForm,
+        dialogRef,
+    });
+
+    if (selectedForm !== 'qr') return null;
+
+    const inner = (
+        <div 
+            className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/40 p-4"
+            onClick={closeForm} 
+        >
+            <div 
+            ref={widgetsA11y ? dialogRef : undefined}
+            role={widgetsA11y ? 'dialog' : undefined}
+            aria-modal={widgetsA11y ? 'true' : undefined}
+            aria-label={widgetsA11y ? 'Add QR code' : undefined}
+            onClick={(e) => e.stopPropagation()} 
+            className="bg-white rounded-xl shadow-2xl w-full max-w-md max-h-[90vh] overflow-y-auto"
+            >
+            {widgetsA11y && (
+                <div className="flex justify-end p-2">
+                <button type="button" className="text-sm text-gray-600" onClick={closeForm}>Close</button>
+                </div>
+            )}
+            <QRCodeForm
+                portfolioId={portfolioId}
+                portfolioType={portfolioType}
+                onClose={closeForm}
+                onSuccess={(newQR) => {
+                setQRCodes((prev) => [...prev, newQR]);
+                setSelectedQR(newQR);
+                setSelectedForm(null);
+                }}
+            />
+            </div>
+        </div>
+    );
+
+    return createPortal(inner, document.body);
+}
 
 export default function QRCodeWidget({ 
     portfolioId, 
@@ -82,55 +135,17 @@ export default function QRCodeWidget({
 
     const widgetsA11y = isPortfolioWidgetsA11yEnabled();
 
-    function QRFormPortal() {
-        const dialogRef = useRef(null);
-        const closeForm = () => setSelectedForm(null);
-        useAccessibleDialog({
-            isOpen: selectedForm === 'qr' && widgetsA11y,
-            onClose: closeForm,
-            dialogRef,
-        });
-
-        if (selectedForm !== 'qr') return null;
-
-        const inner = (
-            <div 
-                className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/40 p-4"
-                onClick={closeForm} 
-            >
-                <div 
-                ref={widgetsA11y ? dialogRef : undefined}
-                role={widgetsA11y ? 'dialog' : undefined}
-                aria-modal={widgetsA11y ? 'true' : undefined}
-                aria-label={widgetsA11y ? 'Add QR code' : undefined}
-                onClick={(e) => e.stopPropagation()} 
-                className="bg-white rounded-xl shadow-2xl w-full max-w-md max-h-[90vh] overflow-y-auto"
-                >
-                {widgetsA11y && (
-                    <div className="flex justify-end p-2">
-                    <button type="button" className="text-sm text-gray-600" onClick={closeForm}>Close</button>
-                    </div>
-                )}
-                <QRCodeForm
-                    portfolioId={portfolioId}
-                    portfolioType={portfolioType}
-                    onClose={closeForm}
-                    onSuccess={(newQR) => {
-                    setQRCodes((prev) => [...prev, newQR]);
-                    setSelectedQR(newQR);
-                    setSelectedForm(null);
-                    }}
-                />
-                </div>
-            </div>
-        );
-
-        return createPortal(inner, document.body);
-    }
-
     return (
         <>
-            <QRFormPortal />
+            <QRFormPortal
+                portfolioId={portfolioId}
+                portfolioType={portfolioType}
+                selectedForm={selectedForm}
+                setSelectedForm={setSelectedForm}
+                setSelectedQR={setSelectedQR}
+                setQRCodes={setQRCodes}
+                widgetsA11y={widgetsA11y}
+            />
 
             {/* QR Codes List */}
             {QRCodes && QRCodes.map((QRCode) => (
