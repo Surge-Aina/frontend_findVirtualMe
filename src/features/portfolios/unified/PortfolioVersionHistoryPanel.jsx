@@ -7,6 +7,7 @@ import {
 } from "@/shared/api/portfolioApi";
 import { formatDraftSourceLabel } from "./portfolioDraftEditor";
 import { isVersionDiffEnabled } from "./versionDiffFlag";
+import { isVersionHistoryRecoveryEnabled } from "./versionHistoryRecoveryFlag";
 import {
   changeKindLabel,
   formatDiffValue,
@@ -28,6 +29,7 @@ function formatWhen(iso) {
 export function PortfolioVersionHistoryPanel({ portfolioId, draftsEnabled, onDraftRestored }) {
   const versionHistoryA11y = isLegacyFormsVersionHistoryA11yEnabled();
   const versionDiffOn = isVersionDiffEnabled();
+  const versionRecoveryOn = isVersionHistoryRecoveryEnabled();
   const previewHeadingRef = useRef(null);
   const previewOpenerRef = useRef(null);
   const [versions, setVersions] = useState([]);
@@ -40,6 +42,7 @@ export function PortfolioVersionHistoryPanel({ portfolioId, draftsEnabled, onDra
   const [diffData, setDiffData] = useState(null);
   const [diffLoading, setDiffLoading] = useState(false);
   const [diffError, setDiffError] = useState(null);
+  const [pendingRecoveryVersion, setPendingRecoveryVersion] = useState(null);
 
   const loadVersions = useCallback(async () => {
     if (!portfolioId || !draftsEnabled) return;
@@ -141,11 +144,47 @@ export function PortfolioVersionHistoryPanel({ portfolioId, draftsEnabled, onDra
       const res = await portfolioApi.revertVersion(portfolioId, versionNumber);
       await onDraftRestored?.(res.data);
       await loadVersions();
+      if (versionRecoveryOn && res.data?.previousVersionNumber != null) {
+        setPendingRecoveryVersion(res.data.previousVersionNumber);
+        toast.info(
+          `Your previous draft was saved as version ${res.data.previousVersionNumber}. You can recover it below.`
+        );
+      } else {
+        setPendingRecoveryVersion(null);
+      }
       toast.success(`Version ${versionNumber} loaded into your draft`);
       closePreview();
       if (versionDiffOn) closeCompare();
     } catch (err) {
       toast.error(err.response?.data?.error || "Failed to restore version");
+    } finally {
+      setReverting(false);
+    }
+  };
+
+  const handleRecoverPreviousDraft = async () => {
+    if (pendingRecoveryVersion == null) return;
+    const message =
+      `Recover your previous working draft from version ${pendingRecoveryVersion}? ` +
+      "This will replace your current draft.";
+    if (!window.confirm(message)) return;
+
+    const recoveringVersion = pendingRecoveryVersion;
+    setReverting(true);
+    try {
+      const res = await portfolioApi.revertVersion(portfolioId, recoveringVersion);
+      await onDraftRestored?.(res.data);
+      await loadVersions();
+      if (versionRecoveryOn && res.data?.previousVersionNumber != null) {
+        setPendingRecoveryVersion(res.data.previousVersionNumber);
+      } else {
+        setPendingRecoveryVersion(null);
+      }
+      toast.success(`Recovered draft from version ${recoveringVersion}`);
+      closePreview();
+      if (versionDiffOn) closeCompare();
+    } catch (err) {
+      toast.error(err.response?.data?.error || "Failed to recover previous draft");
     } finally {
       setReverting(false);
     }
@@ -172,6 +211,42 @@ export function PortfolioVersionHistoryPanel({ portfolioId, draftsEnabled, onDra
           live.
         </p>
       </div>
+
+      {versionRecoveryOn && pendingRecoveryVersion != null ? (
+        <div
+          className="rounded-lg border border-amber-200 dark:border-amber-900/60 bg-amber-50/60 dark:bg-amber-950/25 p-3 space-y-2"
+          role="status"
+          aria-label="Draft recovery"
+        >
+          <p className="text-xs text-amber-900 dark:text-amber-100">
+            Before restoring, your working draft was saved as{" "}
+            <span className="font-semibold tabular-nums">version {pendingRecoveryVersion}</span>.
+            Recover it if you did not mean to replace your draft.
+          </p>
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              disabled={reverting}
+              className="text-xs font-medium text-amber-800 dark:text-amber-200 hover:underline disabled:opacity-50"
+              aria-label={
+                versionHistoryA11y
+                  ? `Recover previous draft from version ${pendingRecoveryVersion}`
+                  : undefined
+              }
+              onClick={handleRecoverPreviousDraft}
+            >
+              Recover previous draft
+            </button>
+            <button
+              type="button"
+              className="text-xs text-gray-600 dark:text-neutral-400 hover:underline"
+              onClick={() => setPendingRecoveryVersion(null)}
+            >
+              Dismiss
+            </button>
+          </div>
+        </div>
+      ) : null}
 
       {loading ? (
         <p className="text-sm text-gray-500 dark:text-neutral-400">Loading versions…</p>
