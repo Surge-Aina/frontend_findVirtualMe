@@ -5,6 +5,7 @@ export function PortfolioPublishDialog({
   isOpen,
   title,
   body,
+  slugWarning = "",
   confirmLabel,
   onConfirm,
   onClose,
@@ -56,6 +57,11 @@ export function PortfolioPublishDialog({
           {title}
         </h2>
         <p className="mt-3 text-sm text-slate-600 dark:text-neutral-300">{body}</p>
+        {slugWarning ? (
+          <p role="status" className="mt-3 text-sm text-amber-800 dark:text-amber-200">
+            {slugWarning}
+          </p>
+        ) : null}
         {error ? <p className="mt-3 text-sm text-red-500">{error}</p> : null}
         <div className="mt-6 flex justify-end gap-3">
           <button

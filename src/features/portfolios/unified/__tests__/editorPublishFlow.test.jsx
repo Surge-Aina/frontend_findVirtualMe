@@ -17,10 +17,6 @@ jest.mock("@/shared/config/editorPublishFlow", () => ({
 
 const { isEditorPublishFlowEnabled } = require("@/shared/config/editorPublishFlow");
 
-const draftsDisabledError = {
-  response: { status: 404, data: { code: "DRAFTS_DISABLED", error: "Site drafts are not enabled" } },
-};
-
 jest.mock("@/shared/api/portfolioApi", () => ({
   isPortfolioDraftsDisabledError: (err) =>
     err?.response?.status === 404 && err?.response?.data?.code === "DRAFTS_DISABLED",
@@ -159,6 +155,7 @@ describe("editor publish flow flag", () => {
     portfolioApi.getDraft.mockReset();
     portfolioApi.getById.mockReset();
     portfolioApi.publish.mockReset();
+    portfolioApi.update.mockReset();
     portfolioApi.getById.mockResolvedValue({ data: examplePortfolio });
     portfolioApi.getDraft.mockResolvedValue({
       data: {
@@ -193,19 +190,64 @@ describe("editor publish flow flag", () => {
     });
   });
 
-  it("flag on: shows never-published copy and blocks publish without slug", async () => {
+  it("flag on: shows never-published copy and warns without blocking publish", async () => {
     isEditorPublishFlowEnabled.mockReturnValue(true);
+    portfolioApi.publish.mockResolvedValue({
+      data: {
+        versionNumber: 1,
+        portfolio: { ...examplePortfolio, slug: "", title: "Example Site" },
+      },
+    });
     const user = userEvent.setup();
     renderEditor();
     await screen.findByDisplayValue("Example Site");
     expect(screen.getByText(/never published — your site is not live yet/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/this site has not been published yet/i)
+    ).toBeInTheDocument();
 
     await openPublishTab(user);
     expect(screen.getByLabelText(/public address/i)).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: /publish draft to live site/i }));
-    expect(toast.error).toHaveBeenCalledWith(expect.stringMatching(/public address/i));
-    expect(portfolioApi.publish).not.toHaveBeenCalled();
+    const dialog = await screen.findByRole("dialog", { name: /publish draft/i });
+    expect(within(dialog).getByRole("status")).toHaveTextContent(/public address/i);
+
+    await user.click(within(dialog).getByRole("button", { name: /^publish$/i }));
+    await waitFor(() => {
+      expect(portfolioApi.publish).toHaveBeenCalledWith("example-portfolio-id");
+    });
+  });
+
+  it("flag on: preserves hyphens while typing the public address", async () => {
+    isEditorPublishFlowEnabled.mockReturnValue(true);
+    const user = userEvent.setup();
+    renderEditor();
+    await screen.findByDisplayValue("Example Site");
+    await openPublishTab(user);
+    const slugInput = screen.getByLabelText(/public address/i);
+    await user.type(slugInput, "my-business");
+    expect(slugInput).toHaveValue("my-business");
+  });
+
+  it("flag on: save includes slug in update payload when valid", async () => {
+    isEditorPublishFlowEnabled.mockReturnValue(true);
+    portfolioApi.update.mockResolvedValue({
+      data: { portfolio: { ...examplePortfolio, slug: "acme-demo" } },
+    });
+    const user = userEvent.setup();
+    renderEditor();
+    await screen.findByDisplayValue("Example Site");
+    await openPublishTab(user);
+    await user.type(screen.getByLabelText(/public address/i), "acme-demo");
+    await user.click(screen.getByRole("button", { name: /save portfolio/i }));
+
+    await waitFor(() => {
+      expect(portfolioApi.update).toHaveBeenCalledWith(
+        "example-portfolio-id",
+        expect.objectContaining({ slug: "acme-demo" })
+      );
+    });
   });
 
   it("flag on: publishes after valid slug and shows post-publish links", async () => {
@@ -236,6 +278,9 @@ describe("editor publish flow flag", () => {
       "href",
       "https://acme-demo.findvirtual.me"
     );
+    expect(
+      screen.getByRole("link", { name: /manage custom domain/i })
+    ).toHaveAttribute("href", "/profile?tab=Domain%20Management&portfolioId=example-portfolio-id");
     expect(screen.getByText(/published — open your live site/i)).toBeInTheDocument();
   });
 });

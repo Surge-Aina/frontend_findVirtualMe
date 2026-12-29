@@ -69,7 +69,9 @@ export function PortfolioDraftBanner({
             </p>
           ) : null}
           <p className="text-xs text-amber-800/90 dark:text-amber-200/80">
-            Visitors still see the last published version until you publish.
+            {publishFlowEnabled && neverPublished
+              ? "This site has not been published yet. Visitors cannot see it until you publish."
+              : "Visitors still see the last published version until you publish."}
             <span className="ml-2 inline-flex items-center gap-1 rounded-full bg-white/70 dark:bg-neutral-900/50 px-2 py-0.5 text-[11px] font-medium text-amber-900 dark:text-amber-100">
               Source: {sourceLabel}
               {approvalLabel ? ` · ${approvalLabel}` : ""}

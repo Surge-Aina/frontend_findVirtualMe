@@ -16,13 +16,18 @@ const RESERVED_SLUGS = new Set([
   "assets",
 ]);
 
-export function normalizePortfolioSlugInput(raw) {
+/** Allow letters, numbers, and hyphens while typing (no edge normalization). */
+export function sanitizePortfolioSlugTyping(raw) {
   return String(raw || "")
     .toLowerCase()
-    .replace(/[^a-z0-9-]+/g, "-")
-    .replace(/-+/g, "-")
-    .replace(/^-+|-+$/g, "")
+    .replace(/[^a-z0-9-]+/g, "")
     .slice(0, 50);
+}
+
+export function normalizePortfolioSlugInput(raw) {
+  return sanitizePortfolioSlugTyping(raw)
+    .replace(/-+/g, "-")
+    .replace(/^-+|-+$/g, "");
 }
 
 export function validatePortfolioSlug(slug) {

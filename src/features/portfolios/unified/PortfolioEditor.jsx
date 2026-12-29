@@ -100,7 +100,11 @@ import { PortfolioVersionHistoryPanel } from "./PortfolioVersionHistoryPanel";
 import { isEditorPublishFlowEnabled } from "@/shared/config/editorPublishFlow";
 import { PortfolioSlugField } from "./PortfolioSlugField";
 import { PortfolioPublishDialog } from "./PortfolioPublishDialog";
-import { portfolioSlugPublicUrl, validatePortfolioSlug } from "./portfolioSlugField";
+import {
+  normalizePortfolioSlugInput,
+  portfolioSlugPublicUrl,
+  validatePortfolioSlug,
+} from "./portfolioSlugField";
 import {
   draftMetaFromDetail,
   draftMetaFromMutationResponse,
@@ -329,7 +333,8 @@ export default function PortfolioEditor({ portfolioData: prefetched }) {
   const [publishConfirmOpen, setPublishConfirmOpen] = useState(false);
   const [postPublishSlug, setPostPublishSlug] = useState(null);
   const [publishedBaseline, setPublishedBaseline] = useState(null);
-  const publishGuardRef = useRef(null);
+  const publishInFlightRef = useRef(false);
+  const [publishSlugWarning, setPublishSlugWarning] = useState("");
   const [editorDiscardEpoch, setEditorDiscardEpoch] = useState(0);
   const [featureComponentsReady, setFeatureComponentsReady] = useState(false);
   const [featureComponentsPayload, setFeatureComponentsPayload] = useState(null);
@@ -339,18 +344,6 @@ export default function PortfolioEditor({ portfolioData: prefetched }) {
   const componentsFlagOn = isEditorComponentsEnabled();
   const publishFlowOn = isEditorPublishFlowEnabled();
   const neverPublished = (publishedBaseline?.publishedVersionNumber || 0) < 1;
-
-  useEffect(() => {
-    if (!publishFlowOn) {
-      publishGuardRef.current = null;
-      return;
-    }
-    const check = validatePortfolioSlug(portfolio?.slug);
-    publishGuardRef.current = {
-      canPublish: () => validatePortfolioSlug(portfolio?.slug).valid,
-      getMessage: () => check.message || "Set a valid public address before publishing.",
-    };
-  }, [publishFlowOn, portfolio?.slug]);
 
   const applyDraftDetail = useCallback((detail) => {
     const working = workingPortfolioFromDraftDetail(detail);
@@ -773,7 +766,7 @@ export default function PortfolioEditor({ portfolioData: prefetched }) {
     if (!current?._id) return null;
     const { showToast = true } = options;
 
-    const response = await portfolioApi.update(current._id, {
+    const updatePayload = {
       title: current.title,
       socialLinks: current.socialLinks,
       sections: current.sections,
@@ -782,7 +775,15 @@ export default function PortfolioEditor({ portfolioData: prefetched }) {
       layoutMode: current.layoutMode,
       pageBannerDefaults: current.pageBannerDefaults || {},
       navBrand: mergeNavBrandDefaults(current.navBrand),
-    });
+    };
+    if (publishFlowOn) {
+      const slugCheck = validatePortfolioSlug(normalizePortfolioSlugInput(current.slug));
+      if (slugCheck.valid) {
+        updatePayload.slug = slugCheck.normalized;
+      }
+    }
+
+    const response = await portfolioApi.update(current._id, updatePayload);
 
     const nextPortfolio = response.data?.portfolio || current;
     applyPortfolioFromServer(nextPortfolio, {
@@ -793,7 +794,7 @@ export default function PortfolioEditor({ portfolioData: prefetched }) {
       toast.success(draftsEnabled ? "Draft saved" : "Portfolio saved");
     }
     return nextPortfolio;
-  }, [applyPortfolioFromServer, draftsEnabled, publishedBaseline]);
+  }, [applyPortfolioFromServer, draftsEnabled, publishFlowOn, publishedBaseline]);
 
   const saveCurrentChangesIfNeeded = useCallback(async () => {
     if (!portfolio || !isDirty) return portfolio;
@@ -939,24 +940,24 @@ export default function PortfolioEditor({ portfolioData: prefetched }) {
   };
 
   const handlePublish = () => {
-    if (!portfolio?._id || !draftsEnabled) return;
+    if (!portfolio?._id || !draftsEnabled || publishing) return;
     if (publishFlowOn) {
-      const guard = publishGuardRef.current;
-      if (guard && !guard.canPublish()) {
-        toast.error(guard.getMessage());
-        return;
-      }
-      const slugCheck = validatePortfolioSlug(portfolio.slug);
-      if (!slugCheck.valid) {
-        toast.error(slugCheck.message || "Set a valid public address before publishing.");
-        return;
-      }
+      const slugCheck = validatePortfolioSlug(normalizePortfolioSlugInput(portfolio.slug));
+      setPublishSlugWarning(
+        slugCheck.valid
+          ? ""
+          : slugCheck.message || "You have not set a public address yet. You can still publish now.",
+      );
+    } else {
+      setPublishSlugWarning("");
     }
     setPublishConfirmOpen(true);
   };
 
   const runPublish = async () => {
     if (!portfolio?._id || !draftsEnabled) return;
+    if (publishInFlightRef.current) return;
+    publishInFlightRef.current = true;
     setPublishConfirmOpen(false);
     setPublishing(true);
     try {
@@ -986,6 +987,7 @@ export default function PortfolioEditor({ portfolioData: prefetched }) {
     } catch (err) {
       toast.error(err.response?.data?.error || "Failed to publish");
     } finally {
+      publishInFlightRef.current = false;
       setPublishing(false);
     }
   };
@@ -1225,6 +1227,7 @@ export default function PortfolioEditor({ portfolioData: prefetched }) {
           <PortfolioPublishDialog
             title="Publish draft?"
             body="Publish your draft to the live site? Visitors will see these changes."
+            slugWarning={publishSlugWarning}
             confirmLabel="Publish"
             isOpen={publishConfirmOpen}
             onConfirm={runPublish}
@@ -1530,6 +1533,12 @@ export default function PortfolioEditor({ portfolioData: prefetched }) {
                         >
                           View in app
                         </Link>
+                        <Link
+                          to={`/profile?tab=Domain%20Management&portfolioId=${portfolio._id}`}
+                          className="inline-flex items-center px-3 py-2 rounded-lg border border-emerald-300 dark:border-emerald-800 text-emerald-900 dark:text-emerald-100 text-sm hover:bg-emerald-100/50 dark:hover:bg-emerald-950/50"
+                        >
+                          Manage custom domain
+                        </Link>
                       </div>
                     </section>
                   ) : null}
@@ -1672,6 +1681,12 @@ export default function PortfolioEditor({ portfolioData: prefetched }) {
                       className="inline-flex items-center px-3 py-2 rounded-lg border border-emerald-300 dark:border-emerald-800 text-emerald-900 dark:text-emerald-100 text-sm hover:bg-emerald-100/50 dark:hover:bg-emerald-950/50"
                     >
                       View in app
+                    </Link>
+                    <Link
+                      to={`/profile?tab=Domain%20Management&portfolioId=${portfolio._id}`}
+                      className="inline-flex items-center px-3 py-2 rounded-lg border border-emerald-300 dark:border-emerald-800 text-emerald-900 dark:text-emerald-100 text-sm hover:bg-emerald-100/50 dark:hover:bg-emerald-950/50"
+                    >
+                      Manage custom domain
                     </Link>
                   </div>
                 </section>

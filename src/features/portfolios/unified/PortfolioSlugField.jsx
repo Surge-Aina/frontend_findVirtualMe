@@ -1,7 +1,8 @@
-import { useId } from "react";
+import { useEffect, useId, useState } from "react";
 import {
   normalizePortfolioSlugInput,
   portfolioSlugPublicUrl,
+  sanitizePortfolioSlugTyping,
   validatePortfolioSlug,
 } from "./portfolioSlugField";
 
@@ -9,7 +10,13 @@ export function PortfolioSlugField({ value, onChange, disabled }) {
   const inputId = useId();
   const helpId = `${inputId}-help`;
   const errorId = `${inputId}-error`;
-  const normalized = normalizePortfolioSlugInput(value);
+  const [draft, setDraft] = useState(value || "");
+
+  useEffect(() => {
+    setDraft(value || "");
+  }, [value]);
+
+  const normalized = normalizePortfolioSlugInput(draft);
   const validation = validatePortfolioSlug(normalized);
   const previewUrl = validation.valid ? portfolioSlugPublicUrl(validation.normalized) : null;
 
@@ -34,8 +41,17 @@ export function PortfolioSlugField({ value, onChange, disabled }) {
           aria-invalid={!validation.valid && normalized ? true : undefined}
           aria-describedby={!validation.valid && normalized ? `${helpId} ${errorId}` : helpId}
           className="w-full px-3 py-2 border border-gray-300 dark:border-neutral-600 dark:bg-neutral-800 dark:text-neutral-100 rounded-lg text-sm font-mono"
-          value={value || ""}
-          onChange={(event) => onChange(normalizePortfolioSlugInput(event.target.value))}
+          value={draft}
+          onChange={(event) => {
+            const next = sanitizePortfolioSlugTyping(event.target.value);
+            setDraft(next);
+            onChange(next);
+          }}
+          onBlur={() => {
+            const next = normalizePortfolioSlugInput(draft);
+            setDraft(next);
+            onChange(next);
+          }}
           placeholder="my-business"
         />
       </div>
