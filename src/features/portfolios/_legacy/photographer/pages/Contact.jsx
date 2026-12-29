@@ -1,4 +1,5 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useId } from 'react';
+import { isLegacyFormsVersionHistoryA11yEnabled } from '@/shared/config/legacyFormsVersionHistoryA11y';
 import Editable from '../components/Editable';
 import axiosAuth, { authFailureMessage, getOptional } from '@/shared/api/axiosAuth';
 import { putPhotographerSetting, usePhotographerWrite } from '../photographerApi';
@@ -9,7 +10,11 @@ export default function Contact() {
   const [email, setEmail] = useState('janedoe@example.com');
   const [phone, setPhone] = useState('(123) 456-7890');
   const [responseTime, setResponseTime] = useState('Within 24 hours');
-  const [description, setDescription] = useState('Ready to capture your special moments?')
+  const [description, setDescription] = useState('Ready to capture your special moments?');
+  const formsA11y = isLegacyFormsVersionHistoryA11yEnabled();
+  const nameId = useId();
+  const emailId = useId();
+  const messageId = useId();
 
   // Load initial contact data from backend
   useEffect(() => {
@@ -219,9 +224,15 @@ export default function Contact() {
               
               <form onSubmit={handleSubmit} className="space-y-6 md:space-y-8">
                 <div className="space-y-2 md:space-y-3">
-                  <label className="text-xs md:text-sm font-medium text-gray-700 uppercase tracking-wider">Your Name</label>
+                  <label
+                    className="text-xs md:text-sm font-medium text-gray-700 uppercase tracking-wider"
+                    {...(formsA11y ? { htmlFor: nameId } : {})}
+                  >
+                    Your Name
+                  </label>
                   <input
                     type="text"
+                    id={formsA11y ? nameId : undefined}
                     value={formData.name}
                     onChange={(e) => handleInputChange('name', e.target.value)}
                     className="w-full p-4 md:p-5 border-2 border-gray-100 rounded-xl md:rounded-2xl focus:border-black focus:outline-none transition-all duration-500 font-light text-base md:text-lg hover:border-gray-300"
@@ -230,9 +241,15 @@ export default function Contact() {
                 </div>
 
                 <div className="space-y-2 md:space-y-3">
-                  <label className="text-xs md:text-sm font-medium text-gray-700 uppercase tracking-wider">Email Address</label>
+                  <label
+                    className="text-xs md:text-sm font-medium text-gray-700 uppercase tracking-wider"
+                    {...(formsA11y ? { htmlFor: emailId } : {})}
+                  >
+                    Email Address
+                  </label>
                   <input
                     type="email"
+                    id={formsA11y ? emailId : undefined}
                     value={formData.email}
                     onChange={(e) => handleInputChange('email', e.target.value)}
                     className="w-full p-4 md:p-5 border-2 border-gray-100 rounded-xl md:rounded-2xl focus:border-black focus:outline-none transition-all duration-500 font-light text-base md:text-lg hover:border-gray-300"
@@ -241,8 +258,14 @@ export default function Contact() {
                 </div>
 
                 <div className="space-y-2 md:space-y-3">
-                  <label className="text-xs md:text-sm font-medium text-gray-700 uppercase tracking-wider">Your Message</label>
+                  <label
+                    className="text-xs md:text-sm font-medium text-gray-700 uppercase tracking-wider"
+                    {...(formsA11y ? { htmlFor: messageId } : {})}
+                  >
+                    Your Message
+                  </label>
                   <textarea
+                    id={formsA11y ? messageId : undefined}
                     value={formData.message}
                     onChange={(e) => handleInputChange('message', e.target.value)}
                     rows={5}

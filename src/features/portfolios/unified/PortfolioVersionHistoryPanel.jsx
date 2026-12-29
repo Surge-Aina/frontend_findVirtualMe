@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { isLegacyFormsVersionHistoryA11yEnabled } from "@/shared/config/legacyFormsVersionHistoryA11y";
 import { toast } from "react-toastify";
 import {
   isVersionDiffDisabledError,
@@ -25,7 +26,10 @@ function formatWhen(iso) {
 }
 
 export function PortfolioVersionHistoryPanel({ portfolioId, draftsEnabled, onDraftRestored }) {
+  const versionHistoryA11y = isLegacyFormsVersionHistoryA11yEnabled();
   const versionDiffOn = isVersionDiffEnabled();
+  const previewHeadingRef = useRef(null);
+  const previewOpenerRef = useRef(null);
   const [versions, setVersions] = useState([]);
   const [loading, setLoading] = useState(false);
   const [preview, setPreview] = useState(null);
@@ -83,9 +87,25 @@ export function PortfolioVersionHistoryPanel({ portfolioId, draftsEnabled, onDra
     loadDiff(diffVersion, diffAgainst);
   }, [versionDiffOn, diffVersion, diffAgainst, loadDiff]);
 
+  useLayoutEffect(() => {
+    if (!versionHistoryA11y || previewLoading || !preview) return;
+    previewHeadingRef.current?.focus();
+  }, [versionHistoryA11y, preview, previewLoading]);
+
   if (!draftsEnabled) return null;
 
-  const openPreview = async (versionNumber) => {
+  const closePreview = () => {
+    setPreview(null);
+    if (versionHistoryA11y && previewOpenerRef.current) {
+      previewOpenerRef.current.focus();
+      previewOpenerRef.current = null;
+    }
+  };
+
+  const openPreview = async (versionNumber, openerButton) => {
+    if (versionHistoryA11y && openerButton) {
+      previewOpenerRef.current = openerButton;
+    }
     setPreviewLoading(true);
     try {
       const res = await portfolioApi.getVersion(portfolioId, versionNumber);
@@ -122,7 +142,7 @@ export function PortfolioVersionHistoryPanel({ portfolioId, draftsEnabled, onDra
       await onDraftRestored?.(res.data);
       await loadVersions();
       toast.success(`Version ${versionNumber} loaded into your draft`);
-      setPreview(null);
+      closePreview();
       if (versionDiffOn) closeCompare();
     } catch (err) {
       toast.error(err.response?.data?.error || "Failed to restore version");
@@ -177,7 +197,10 @@ export function PortfolioVersionHistoryPanel({ portfolioId, draftsEnabled, onDra
               <button
                 type="button"
                 className="text-xs font-medium text-blue-600 dark:text-blue-400 hover:underline"
-                onClick={() => openPreview(v.versionNumber)}
+                aria-label={
+                  versionHistoryA11y ? `Preview version ${v.versionNumber}` : undefined
+                }
+                onClick={(event) => openPreview(v.versionNumber, event.currentTarget)}
               >
                 Preview
               </button>
@@ -185,6 +208,9 @@ export function PortfolioVersionHistoryPanel({ portfolioId, draftsEnabled, onDra
                 <button
                   type="button"
                   className="text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:underline"
+                  aria-label={
+                    versionHistoryA11y ? `Compare version ${v.versionNumber}` : undefined
+                  }
                   onClick={() => openCompare(v.versionNumber)}
                 >
                   Compare
@@ -194,6 +220,11 @@ export function PortfolioVersionHistoryPanel({ portfolioId, draftsEnabled, onDra
                 type="button"
                 disabled={reverting}
                 className="text-xs font-medium text-amber-700 dark:text-amber-400 hover:underline disabled:opacity-50"
+                aria-label={
+                  versionHistoryA11y
+                    ? `Restore to draft, version ${v.versionNumber}`
+                    : undefined
+                }
                 onClick={() => handleRevert(v.versionNumber)}
               >
                 Restore to draft
@@ -292,9 +323,18 @@ export function PortfolioVersionHistoryPanel({ portfolioId, draftsEnabled, onDra
       ) : null}
 
       {(preview || previewLoading) && (
-        <div className="rounded-lg border border-gray-200 dark:border-neutral-600 bg-gray-50 dark:bg-neutral-800/80 p-3 space-y-2">
+        <div
+          className="rounded-lg border border-gray-200 dark:border-neutral-600 bg-gray-50 dark:bg-neutral-800/80 p-3 space-y-2"
+          {...(versionHistoryA11y && preview?.versionNumber != null
+            ? { role: "region", "aria-label": `Preview of version ${preview.versionNumber}` }
+            : {})}
+        >
           <div className="flex items-center justify-between gap-2">
-            <h4 className="text-sm font-semibold text-gray-900 dark:text-neutral-100">
+            <h4
+              ref={versionHistoryA11y ? previewHeadingRef : undefined}
+              tabIndex={versionHistoryA11y ? -1 : undefined}
+              className="text-sm font-semibold text-gray-900 dark:text-neutral-100"
+            >
               {previewLoading
                 ? "Loading preview…"
                 : `Preview — version ${preview?.versionNumber}`}
@@ -302,7 +342,7 @@ export function PortfolioVersionHistoryPanel({ portfolioId, draftsEnabled, onDra
             <button
               type="button"
               className="text-xs text-gray-500 hover:text-gray-800 dark:hover:text-neutral-200"
-              onClick={() => setPreview(null)}
+              onClick={closePreview}
             >
               Close
             </button>
