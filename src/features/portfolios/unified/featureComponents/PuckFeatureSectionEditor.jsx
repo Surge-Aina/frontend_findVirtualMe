@@ -10,6 +10,7 @@ import {
   puckSectionEditorUiState,
   shouldSyncPuckSectionEditorData,
 } from "./puckSectionEditorData";
+import { isPuckFlushOnCloseEnabled } from "@/shared/config/puckFlushOnClose";
 
 const PERSIST_DEBOUNCE_MS = 450;
 
@@ -26,6 +27,7 @@ export function PuckFeatureSectionEditor({
 }) {
   const puckType = puckTypeForBlockType(section.type);
   const timerRef = useRef(null);
+  const pendingPersistRef = useRef(null);
   const lastEmittedRef = useRef("");
   const lastSyncedIncomingRef = useRef("");
   const [puckRemountKey, setPuckRemountKey] = useState(0);
@@ -49,6 +51,7 @@ export function PuckFeatureSectionEditor({
   useEffect(() => {
     lastEmittedRef.current = "";
     lastSyncedIncomingRef.current = "";
+    pendingPersistRef.current = null;
     setPuckRemountKey(0);
   }, [section._id]);
 
@@ -58,6 +61,7 @@ export function PuckFeatureSectionEditor({
       clearTimeout(timerRef.current);
       timerRef.current = null;
     }
+    pendingPersistRef.current = null;
     lastEmittedRef.current = "";
     const activePuckType = puckTypeRef.current;
     if (!activePuckType) return;
@@ -98,12 +102,26 @@ export function PuckFeatureSectionEditor({
     setEditorData(nextData);
   }, [incomingSignature, puckType, section, template]);
 
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    if (isPuckFlushOnCloseEnabled()) return undefined;
+    return () => {
       if (timerRef.current) clearTimeout(timerRef.current);
-    },
-    []
-  );
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!isPuckFlushOnCloseEnabled()) return undefined;
+    return () => {
+      const pending = pendingPersistRef.current;
+      if (!pending || pending.persistDisabled) return;
+      if (timerRef.current) {
+        clearTimeout(timerRef.current);
+        timerRef.current = null;
+      }
+      pending.onPersist(pending.payload);
+      pendingPersistRef.current = null;
+    };
+  }, [section._id]);
 
   const schedulePersist = useCallback(
     (nextProps) => {
@@ -116,6 +134,26 @@ export function PuckFeatureSectionEditor({
       if (emittedSignature === lastEmittedRef.current) return;
       lastEmittedRef.current = emittedSignature;
       if (timerRef.current) clearTimeout(timerRef.current);
+
+      if (isPuckFlushOnCloseEnabled()) {
+        const persistAtSchedule = onPersistSection;
+        const disabledAtSchedule = persistDisabled;
+        pendingPersistRef.current = {
+          payload,
+          sectionId: section._id,
+          onPersist: persistAtSchedule,
+          persistDisabled: disabledAtSchedule,
+        };
+        timerRef.current = setTimeout(() => {
+          timerRef.current = null;
+          pendingPersistRef.current = null;
+          if (!disabledAtSchedule) {
+            persistAtSchedule(payload);
+          }
+        }, PERSIST_DEBOUNCE_MS);
+        return;
+      }
+
       timerRef.current = setTimeout(() => {
         timerRef.current = null;
         if (!persistDisabled) {
@@ -123,7 +161,7 @@ export function PuckFeatureSectionEditor({
         }
       }, PERSIST_DEBOUNCE_MS);
     },
-    [onPersistSection, persistDisabled, puckType, template, section.data]
+    [onPersistSection, persistDisabled, puckType, template, section.data, section._id, section]
   );
 
   const handleChange = useCallback(
