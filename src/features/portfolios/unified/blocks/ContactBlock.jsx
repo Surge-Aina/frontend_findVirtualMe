@@ -1,9 +1,18 @@
-import { useState } from "react";
+import { useId, useState } from "react";
+import { isPortfolioFormsA11yEnabled } from "@/shared/config/portfolioFormsA11y";
 import axios from "axios";
 import { toast } from "react-toastify";
 import { FaPhone, FaEnvelope, FaMapMarkerAlt, FaClock, FaWhatsapp } from "react-icons/fa";
 import { usePortfolioView } from "../context/PortfolioViewContext";
 import { isMeaningfulContactValue } from "./contactDisplay";
+
+function placeholderFieldA11y(placeholder, autoComplete) {
+  if (!isPortfolioFormsA11yEnabled()) return {};
+  const label = String(placeholder || "")
+    .replace(/\s*\*+\s*$/g, "")
+    .trim();
+  return { "aria-label": label, autoComplete };
+}
 
 function HealthcareContact(data) {
   const [form, setForm] = useState({ name: "", email: "", phone: "", subject: "", message: "" });
@@ -61,6 +70,7 @@ function HealthcareContact(data) {
                   className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                   value={form.name}
                   onChange={(e) => setForm({ ...form, name: e.target.value })}
+                  {...placeholderFieldA11y("Name", "name")}
                 />
                 <input
                   placeholder="Email"
@@ -68,6 +78,7 @@ function HealthcareContact(data) {
                   className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                   value={form.email}
                   onChange={(e) => setForm({ ...form, email: e.target.value })}
+                  {...placeholderFieldA11y("Email", "email")}
                 />
                 <textarea
                   placeholder="Message"
@@ -75,6 +86,7 @@ function HealthcareContact(data) {
                   className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                   value={form.message}
                   onChange={(e) => setForm({ ...form, message: e.target.value })}
+                  {...placeholderFieldA11y("Message", "off")}
                 />
                 <button type="submit" className="w-full bg-blue-600 hover:bg-blue-700 text-white py-3 rounded-lg font-semibold transition-colors">
                   {data.submitText || "Send Message"}
@@ -172,6 +184,7 @@ function HandymanContact(data) {
                   className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-transparent"
                   value={form.name}
                   onChange={(e) => setForm({ ...form, name: e.target.value })}
+                  {...placeholderFieldA11y("Name *", "name")}
                 />
                 <input
                   placeholder="Email *"
@@ -180,6 +193,7 @@ function HandymanContact(data) {
                   className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-transparent"
                   value={form.email}
                   onChange={(e) => setForm({ ...form, email: e.target.value })}
+                  {...placeholderFieldA11y("Email *", "email")}
                 />
                 <input
                   placeholder="Phone *"
@@ -187,28 +201,50 @@ function HandymanContact(data) {
                   className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-transparent"
                   value={form.phone}
                   onChange={(e) => setForm({ ...form, phone: e.target.value })}
+                  {...placeholderFieldA11y("Phone *", "tel")}
                 />
-                {serviceOptions.length > 0 && (
-                  <div>
-                    <p className="text-sm font-medium text-gray-700 mb-2">Services (optional)</p>
-                    <div className="flex flex-wrap gap-2">
-                      {serviceOptions.map((opt, i) => {
-                        const title = opt.title || opt.name || `Service ${i + 1}`;
-                        const checked = form.selectedServiceTitles.includes(title);
-                        return (
-                          <label key={title} className="inline-flex items-center gap-2 text-sm text-gray-700 cursor-pointer">
-                            <input
-                              type="checkbox"
-                              checked={checked}
-                              onChange={() => toggleService(title)}
-                            />
-                            {title}
-                          </label>
-                        );
-                      })}
+                {serviceOptions.length > 0 &&
+                  (isPortfolioFormsA11yEnabled() ? (
+                    <fieldset>
+                      <legend className="text-sm font-medium text-gray-700 mb-2">Services (optional)</legend>
+                      <div className="flex flex-wrap gap-2">
+                        {serviceOptions.map((opt, i) => {
+                          const title = opt.title || opt.name || `Service ${i + 1}`;
+                          const checked = form.selectedServiceTitles.includes(title);
+                          return (
+                            <label key={title} className="inline-flex items-center gap-2 text-sm text-gray-700 cursor-pointer">
+                              <input
+                                type="checkbox"
+                                checked={checked}
+                                onChange={() => toggleService(title)}
+                              />
+                              {title}
+                            </label>
+                          );
+                        })}
+                      </div>
+                    </fieldset>
+                  ) : (
+                    <div>
+                      <p className="text-sm font-medium text-gray-700 mb-2">Services (optional)</p>
+                      <div className="flex flex-wrap gap-2">
+                        {serviceOptions.map((opt, i) => {
+                          const title = opt.title || opt.name || `Service ${i + 1}`;
+                          const checked = form.selectedServiceTitles.includes(title);
+                          return (
+                            <label key={title} className="inline-flex items-center gap-2 text-sm text-gray-700 cursor-pointer">
+                              <input
+                                type="checkbox"
+                                checked={checked}
+                                onChange={() => toggleService(title)}
+                              />
+                              {title}
+                            </label>
+                          );
+                        })}
+                      </div>
                     </div>
-                  </div>
-                )}
+                  ))}
                 <textarea
                   placeholder="Message *"
                   required
@@ -216,6 +252,7 @@ function HandymanContact(data) {
                   className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-transparent"
                   value={form.message}
                   onChange={(e) => setForm({ ...form, message: e.target.value })}
+                  {...placeholderFieldA11y("Message *", "off")}
                 />
             <button
               type="submit"
@@ -246,6 +283,11 @@ function ProjectManagerContact({ template = "projectManager", ...data }) {
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(false);
   const [feedback, setFeedback] = useState(null);
+  const fieldIdPrefix = useId();
+  const formsA11y = isPortfolioFormsA11yEnabled();
+  const nameFieldId = formsA11y ? `${fieldIdPrefix}-name` : undefined;
+  const emailFieldId = formsA11y ? `${fieldIdPrefix}-email` : undefined;
+  const messageFieldId = formsA11y ? `${fieldIdPrefix}-message` : undefined;
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -330,8 +372,14 @@ function ProjectManagerContact({ template = "projectManager", ...data }) {
           className={`text-left max-w-lg mx-auto space-y-3 pt-4 ${isAgent ? "border-t border-[color:var(--agent-border)]" : "border-t border-white/10"}`}
         >
           <div>
-            <label className={`block text-sm mb-1 ${isDS ? "text-[var(--ds-dim)] font-mono" : isAgent ? "text-[color:var(--agent-muted)]" : "text-slate-400"}`}>Name</label>
+            <label
+              htmlFor={nameFieldId}
+              className={`block text-sm mb-1 ${isDS ? "text-[var(--ds-dim)] font-mono" : isAgent ? "text-[color:var(--agent-muted)]" : "text-slate-400"}`}
+            >
+              Name
+            </label>
             <input
+              id={nameFieldId}
               required
               className={`w-full px-4 py-2 rounded-lg border placeholder-slate-500 ${
                 isDS ? "ds-contact-input bg-black/35 border-[var(--ds-border)] rounded-md font-mono text-sm text-white" : isAgent ? "bg-white/5 border-[color:var(--agent-border)] text-[color:var(--agent-text)]" : "bg-slate-800 border-white/20 rounded-lg text-white"
@@ -339,11 +387,18 @@ function ProjectManagerContact({ template = "projectManager", ...data }) {
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="Your name"
+              {...(formsA11y ? { autoComplete: "name" } : {})}
             />
           </div>
           <div>
-            <label className={`block text-sm mb-1 ${isDS ? "text-[var(--ds-dim)] font-mono" : isAgent ? "text-[color:var(--agent-muted)]" : "text-slate-400"}`}>Email</label>
+            <label
+              htmlFor={emailFieldId}
+              className={`block text-sm mb-1 ${isDS ? "text-[var(--ds-dim)] font-mono" : isAgent ? "text-[color:var(--agent-muted)]" : "text-slate-400"}`}
+            >
+              Email
+            </label>
             <input
+              id={emailFieldId}
               required
               type="email"
               className={`w-full px-4 py-2 rounded-lg border placeholder-slate-500 ${
@@ -352,11 +407,18 @@ function ProjectManagerContact({ template = "projectManager", ...data }) {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="you@email.com"
+              {...(formsA11y ? { autoComplete: "email" } : {})}
             />
           </div>
           <div>
-            <label className={`block text-sm mb-1 ${isDS ? "text-[var(--ds-dim)] font-mono" : isAgent ? "text-[color:var(--agent-muted)]" : "text-slate-400"}`}>Message</label>
+            <label
+              htmlFor={messageFieldId}
+              className={`block text-sm mb-1 ${isDS ? "text-[var(--ds-dim)] font-mono" : isAgent ? "text-[color:var(--agent-muted)]" : "text-slate-400"}`}
+            >
+              Message
+            </label>
             <textarea
+              id={messageFieldId}
               required
               rows={4}
               className={`w-full px-4 py-2 rounded-lg border placeholder-slate-500 ${
