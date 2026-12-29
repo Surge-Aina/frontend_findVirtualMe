@@ -178,7 +178,7 @@ describe("editor unsaved changes (W14-7)", () => {
           portfolioId: examplePortfolio._id,
           source: "owner",
           approvalState: "pending_owner",
-          title: "Example Site",
+          title: "Draft headline",
           slug: "",
           sections: examplePortfolio.sections,
         },
@@ -334,6 +334,89 @@ describe("editor unsaved changes (W14-7)", () => {
       expect(portfolioApi.publish).toHaveBeenCalled();
     });
     expect(screen.getByDisplayValue("Still editing after publish")).toBeInTheDocument();
+    expect(screen.getByText("Draft not live")).toBeInTheDocument();
+  });
+
+  it("flag on: publish without an existing draft does not show draft not live", async () => {
+    isEditorUnsavedChangesEnabled.mockReturnValue(true);
+    portfolioApi.getDraft.mockResolvedValue({
+      data: {
+        hasDraft: false,
+        published: { ...examplePortfolio, publishedVersionNumber: 1, title: "Live title" },
+        draft: null,
+      },
+    });
+    portfolioApi.publish.mockResolvedValue({
+      data: {
+        versionNumber: 2,
+        portfolio: { ...examplePortfolio, title: "Live title", publishedVersionNumber: 2 },
+      },
+    });
+    const user = userEvent.setup();
+    renderEditor();
+    await screen.findByLabelText("Portfolio title");
+    await user.click(screen.getByRole("button", { name: /publish draft to live site/i }));
+    const dialog = await screen.findByRole("dialog", { name: /publish draft/i });
+    await user.click(within(dialog).getByRole("button", { name: /^publish$/i }));
+    await waitFor(() => expect(portfolioApi.publish).toHaveBeenCalled());
+    expect(screen.queryByText("Draft not live")).not.toBeInTheDocument();
+  });
+
+  it("flag on: publish clears draft not live when publishing an existing unpublished draft", async () => {
+    isEditorUnsavedChangesEnabled.mockReturnValue(true);
+    portfolioApi.publish.mockResolvedValue({
+      data: {
+        versionNumber: 2,
+        portfolio: {
+          ...examplePortfolio,
+          title: "Draft headline",
+          publishedVersionNumber: 2,
+          draftMode: false,
+        },
+      },
+    });
+    const user = userEvent.setup();
+    renderEditor();
+    expect(await screen.findByDisplayValue("Draft headline")).toBeInTheDocument();
+    expect(screen.getByText("Draft not live")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /publish draft to live site/i }));
+    const dialog = await screen.findByRole("dialog", { name: /publish draft/i });
+    await user.click(within(dialog).getByRole("button", { name: /^publish$/i }));
+    await waitFor(() => expect(portfolioApi.publish).toHaveBeenCalled());
+    expect(screen.queryByText("Draft not live")).not.toBeInTheDocument();
+  });
+
+  it("flag on: edit during publish on an already-published portfolio marks draft not live", async () => {
+    isEditorUnsavedChangesEnabled.mockReturnValue(true);
+    let resolvePublish;
+    portfolioApi.publish.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolvePublish = () =>
+            resolve({
+              data: {
+                versionNumber: 3,
+                portfolio: {
+                  ...examplePortfolio,
+                  title: "Draft headline",
+                  publishedVersionNumber: 3,
+                },
+              },
+            });
+        })
+    );
+    const user = userEvent.setup();
+    renderEditor();
+    expect(await screen.findByText("Draft not live")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /publish draft to live site/i }));
+    const dialog = await screen.findByRole("dialog", { name: /publish draft/i });
+    await user.click(within(dialog).getByRole("button", { name: /^publish$/i }));
+    const titleInput = await screen.findByLabelText("Portfolio title");
+    await user.clear(titleInput);
+    await user.type(titleInput, "New edit after live publish");
+    resolvePublish?.();
+    await waitFor(() => expect(portfolioApi.publish).toHaveBeenCalled());
+    expect(screen.getByDisplayValue("New edit after live publish")).toBeInTheDocument();
     expect(screen.getByText("Draft not live")).toBeInTheDocument();
   });
 

@@ -331,6 +331,7 @@ export default function PortfolioEditor({ portfolioData: prefetched }) {
   const { user, refreshUser } = useContext(AuthContext);
 
   const [portfolio, setPortfolio] = useState(prefetched || null);
+  const portfolioRef = useRef(prefetched || null);
   const [originalPortfolio, setOriginalPortfolio] = useState(
     prefetched ? clonePortfolio(prefetched) : null
   );
@@ -363,6 +364,9 @@ export default function PortfolioEditor({ portfolioData: prefetched }) {
   const slugSaveInFlightRef = useRef(false);
   const slugSaveInFlightPromiseRef = useRef(null);
   const saveGuardRef = useRef(false);
+  useEffect(() => {
+    portfolioRef.current = portfolio;
+  }, [portfolio]);
   const [publishSlugWarning, setPublishSlugWarning] = useState("");
   const [slugFieldError, setSlugFieldError] = useState("");
   const [editorDiscardEpoch, setEditorDiscardEpoch] = useState(0);
@@ -749,29 +753,35 @@ export default function PortfolioEditor({ portfolioData: prefetched }) {
 
   const applyPortfolioFromServer = useCallback(
     (nextPortfolio, options = {}) => {
-      const {
-        resetBaseline = true,
-        currentPortfolio = null,
-        publishedRef = null,
-        markDraftAfterPublish = false,
-      } = options;
+      const { resetBaseline = true, currentPortfolio = null, publishedRef = null } = options;
       const mergeIntoWorking = Boolean(nextPortfolio?.draftMode || editorUnsavedOn);
+      const latestPortfolio = portfolioRef.current ?? currentPortfolio;
       let reconciledWorking = null;
-      setPortfolio((prev) => {
-        const submitted = currentPortfolio ?? prev;
-        if (mergeIntoWorking) {
-          if (editorUnsavedOn && currentPortfolio) {
-            reconciledWorking = reconcilePortfolioAfterServerSave({
-              latest: prev,
-              submitted: currentPortfolio,
-              server: nextPortfolio,
-            });
-            return reconciledWorking;
+      let pendingEdits = false;
+
+      if (mergeIntoWorking && editorUnsavedOn && currentPortfolio) {
+        reconciledWorking = reconcilePortfolioAfterServerSave({
+          latest: latestPortfolio,
+          submitted: currentPortfolio,
+          server: nextPortfolio,
+        });
+        pendingEdits = portfolioHasPendingEditsAfterServerSave(
+          reconciledWorking,
+          currentPortfolio,
+          nextPortfolio
+        );
+        setPortfolio(reconciledWorking);
+        portfolioRef.current = reconciledWorking;
+      } else {
+        setPortfolio((prev) => {
+          const submitted = currentPortfolio ?? prev;
+          if (mergeIntoWorking) {
+            return mergeServerIntoWorking(submitted, nextPortfolio, editorUnsavedOn);
           }
-          return mergeServerIntoWorking(submitted, nextPortfolio, editorUnsavedOn);
-        }
-        return nextPortfolio;
-      });
+          return nextPortfolio;
+        });
+      }
+
       if (resetBaseline) {
         setOriginalPortfolio((prev) => {
           const submitted = currentPortfolio ?? prev;
@@ -784,21 +794,8 @@ export default function PortfolioEditor({ portfolioData: prefetched }) {
           return clonePortfolio(nextPortfolio);
         });
       }
-      if (markDraftAfterPublish && editorUnsavedOn && reconciledWorking && currentPortfolio) {
-        if (
-          portfolioHasPendingEditsAfterServerSave(
-            reconciledWorking,
-            currentPortfolio,
-            nextPortfolio
-          )
-        ) {
-          setHasUnpublishedDraft(true);
-        } else {
-          syncDraftMetaFromSave(nextPortfolio, publishedRef);
-        }
-      } else {
-        syncDraftMetaFromSave(nextPortfolio, publishedRef);
-      }
+      syncDraftMetaFromSave(nextPortfolio, publishedRef);
+      return { reconciledWorking, pendingEdits };
     },
     [editorUnsavedOn, syncDraftMetaFromSave]
   );
@@ -1115,18 +1112,25 @@ export default function PortfolioEditor({ portfolioData: prefetched }) {
       const published = res.data?.portfolio;
       if (published) {
         const nextPublished = clonePortfolio(published);
-        applyPortfolioFromServer(published, {
-          currentPortfolio: portfolioAtPublish,
-          markDraftAfterPublish: true,
-          publishedRef: nextPublished,
-        });
+        const { pendingEdits } =
+          applyPortfolioFromServer(published, {
+            currentPortfolio: portfolioAtPublish,
+            publishedRef: nextPublished,
+          }) ?? {};
         setPublishedBaseline(nextPublished);
-        if (!editorUnsavedOn) {
-          const meta = draftMetaFromDetail({
-            published: nextPublished,
-            draft: { ...nextPublished, approvalState: "approved", source: "owner" },
-            hasDraft: true,
-          });
+        const postPublishDraft = {
+          ...nextPublished,
+          approvalState: "approved",
+          source: "owner",
+        };
+        const meta = draftMetaFromDetail({
+          published: nextPublished,
+          draft: postPublishDraft,
+          hasDraft: true,
+        });
+        if (editorUnsavedOn) {
+          setHasUnpublishedDraft(pendingEdits ? true : meta.hasUnpublishedDraft);
+        } else {
           setHasUnpublishedDraft(meta.hasUnpublishedDraft);
         }
         setDraftApprovalState("approved");
