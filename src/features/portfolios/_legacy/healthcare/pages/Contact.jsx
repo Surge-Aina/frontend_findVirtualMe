@@ -1,4 +1,5 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useId } from 'react';
+import { isLegacyFormsVersionHistoryA11yEnabled } from '@/shared/config/legacyFormsVersionHistoryA11y';
 import { useHealthcareBasePath } from "@/features/portfolios/_legacy/healthcare/hooks/useHealthcareBasePath";
 import { 
   FaPhone, FaEnvelope, FaMapMarkerAlt, 
@@ -22,6 +23,12 @@ export default function Contact() {
     message: '',
   });
   const [submitStatus, setSubmitStatus] = useState('');
+  const formsA11y = isLegacyFormsVersionHistoryA11yEnabled();
+  const nameId = useId();
+  const emailId = useId();
+  const phoneId = useId();
+  const subjectId = useId();
+  const messageId = useId();
 
   useEffect(() => {
     document.title = 'Contact Us - Healthcare';
@@ -199,12 +206,16 @@ export default function Contact() {
 
               <form onSubmit={handleSubmit} className="space-y-4">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                  <label
+                    className="block text-sm font-medium text-gray-700 mb-2"
+                    {...(formsA11y ? { htmlFor: nameId } : {})}
+                  >
                     Name *
                   </label>
                   <input
                     type="text"
                     name="name"
+                    id={formsA11y ? nameId : undefined}
                     value={formData.name}
                     onChange={handleChange}
                     required
@@ -215,12 +226,16 @@ export default function Contact() {
 
                 <div className="grid md:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                    <label
+                      className="block text-sm font-medium text-gray-700 mb-2"
+                      {...(formsA11y ? { htmlFor: emailId } : {})}
+                    >
                       Email *
                     </label>
                     <input
                       type="email"
                       name="email"
+                      id={formsA11y ? emailId : undefined}
                       value={formData.email}
                       onChange={handleChange}
                       required
@@ -230,12 +245,16 @@ export default function Contact() {
                   </div>
 
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                    <label
+                      className="block text-sm font-medium text-gray-700 mb-2"
+                      {...(formsA11y ? { htmlFor: phoneId } : {})}
+                    >
                       Phone
                     </label>
                     <input
                       type="tel"
                       name="phone"
+                      id={formsA11y ? phoneId : undefined}
                       value={formData.phone}
                       onChange={handleChange}
                       className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -245,12 +264,16 @@ export default function Contact() {
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                  <label
+                    className="block text-sm font-medium text-gray-700 mb-2"
+                    {...(formsA11y ? { htmlFor: subjectId } : {})}
+                  >
                     Subject *
                   </label>
                   <input
                     type="text"
                     name="subject"
+                    id={formsA11y ? subjectId : undefined}
                     value={formData.subject}
                     onChange={handleChange}
                     required
@@ -260,11 +283,15 @@ export default function Contact() {
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                  <label
+                    className="block text-sm font-medium text-gray-700 mb-2"
+                    {...(formsA11y ? { htmlFor: messageId } : {})}
+                  >
                     Message *
                   </label>
                   <textarea
                     name="message"
+                    id={formsA11y ? messageId : undefined}
                     value={formData.message}
                     onChange={handleChange}
                     required
