@@ -1,6 +1,5 @@
 import React from "react";
-import { render, screen, waitFor } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
+import { act, render, screen, waitFor, fireEvent } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import axios from "axios";
 import { portfolioApi } from "@/shared/api/portfolioApi.js";
@@ -87,6 +86,7 @@ describe("DomainRouter retry (FEATURE_DOMAIN_SITE_RETRY_ENABLED)", () => {
   });
 
   test("retry re-runs domain lookup and renders the portfolio on success", async () => {
+    jest.useFakeTimers();
     axios.get
       .mockRejectedValueOnce(axiosNetworkError("offline.findvirtual.me"))
       .mockResolvedValueOnce({
@@ -112,15 +112,84 @@ describe("DomainRouter retry (FEATURE_DOMAIN_SITE_RETRY_ENABLED)", () => {
       expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
     });
 
-    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(screen.getByRole("button", { name: "Retrying…" })).toBeDisabled();
+
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(500);
+    });
 
     await waitFor(() => {
       expect(screen.getByTestId("portfolio-renderer")).toBeInTheDocument();
     });
     expect(axios.get).toHaveBeenCalledTimes(2);
+    jest.useRealTimers();
+  });
+
+  test("custom domain lookup 503 does not fall through to the platform site when retry flag is on", async () => {
+    getBrowserHostname.mockReturnValue("bad.custom.test");
+    axios.get.mockRejectedValue(axiosNetworkError("bad.custom.test"));
+
+    render(
+      <MemoryRouter>
+        <DomainRouter>
+          <div data-testid="main-app">App</div>
+        </DomainRouter>
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(
+        screen.getByText("Could not load this site. Please try again later.")
+      ).toBeInTheDocument();
+    });
+    expect(screen.queryByTestId("main-app")).toBeNull();
+    expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
+  });
+
+  test("custom domain lookup 429 shows retry UI when flag is on", async () => {
+    getBrowserHostname.mockReturnValue("throttled.custom.test");
+    const err = new Error("Too many requests");
+    err.isAxiosError = true;
+    err.response = { status: 429 };
+    axios.get.mockRejectedValue(err);
+
+    render(
+      <MemoryRouter>
+        <DomainRouter>
+          <div data-testid="main-app">App</div>
+        </DomainRouter>
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
+    });
+    expect(screen.queryByTestId("main-app")).toBeNull();
+  });
+
+  test("loading spinner exposes status role when retry flag is on", async () => {
+    axios.get.mockImplementation(
+      () =>
+        new Promise(() => {
+          /* never resolves */
+        })
+    );
+
+    render(
+      <MemoryRouter>
+        <DomainRouter>
+          <div data-testid="main-app">App</div>
+        </DomainRouter>
+      </MemoryRouter>
+    );
+
+    expect(await screen.findByRole("status")).toBeInTheDocument();
+    expect(screen.getByText("Loading site")).toHaveClass("sr-only");
   });
 
   test("retry on portfolio load failure refetches getById", async () => {
+    jest.useFakeTimers();
     getBrowserHostname.mockReturnValue("mapped.custom.test");
 
     axios.get.mockResolvedValue({
@@ -152,12 +221,16 @@ describe("DomainRouter retry (FEATURE_DOMAIN_SITE_RETRY_ENABLED)", () => {
       expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
     });
 
-    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(500);
+    });
 
     await waitFor(() => {
       expect(screen.getByTestId("portfolio-renderer")).toBeInTheDocument();
     });
     expect(portfolioApi.getById).toHaveBeenCalledTimes(2);
+    jest.useRealTimers();
   });
 
   test("does not show Try again for not_found errors", async () => {
