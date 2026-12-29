@@ -190,6 +190,38 @@ describe("BYOD attach UI (UserProfile)", () => {
     expect(axiosAuth.post).not.toHaveBeenCalled();
   });
 
+  it("allows clearing the portfolio when ?portfolioId= is still in the URL", async () => {
+    isByodAttachUiEnabled.mockReturnValue(true);
+    const user = userEvent.setup();
+    portfolioApi.getMine.mockResolvedValue({
+      data: {
+        portfolios: [
+          {
+            _id: "60c72b2f9b1d8b001f123456",
+            template: "handyman",
+            title: "Query Target",
+          },
+        ],
+      },
+    });
+
+    renderDomainTab(
+      "/profile?tab=Domain%20Management&portfolioId=60c72b2f9b1d8b001f123456"
+    );
+
+    const portfolioSelect = await screen.findByLabelText("Portfolio");
+    await waitFor(() => {
+      expect(portfolioSelect).toHaveValue("60c72b2f9b1d8b001f123456");
+    });
+
+    await user.selectOptions(portfolioSelect, "");
+    expect(portfolioSelect).toHaveValue("");
+
+    await waitFor(() => {
+      expect(screen.getByLabelText("Portfolio")).toHaveValue("");
+    });
+  });
+
   it("keeps the user portfolio choice after ?portfolioId= was applied initially", async () => {
     isByodAttachUiEnabled.mockReturnValue(true);
     const user = userEvent.setup();
