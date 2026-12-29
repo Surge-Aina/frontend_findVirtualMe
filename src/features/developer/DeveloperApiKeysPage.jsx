@@ -1,5 +1,5 @@
-import { useCallback, useContext, useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useCallback, useContext, useEffect, useRef, useState } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "react-toastify";
 import { AuthContext } from "@/shared/context/AuthContext";
 import ConfirmActionModal from "./ConfirmActionModal";
@@ -18,17 +18,65 @@ import {
   revokeApiKey,
   rotateApiKey,
 } from "./developerApi";
+import {
+  isMcpConnectOnboardingEnabled,
+  MCP_CONNECT_EDITING_PRESET_SCOPES,
+  MCP_CONNECT_READ_ONLY_SCOPES,
+  MCP_CONNECT_SUGGESTED_KEY_NAME,
+} from "@/shared/config/mcpConnectOnboarding";
+import {
+  MCP_CONNECT_KEYS_CALLOUT_BODY,
+  MCP_CONNECT_KEYS_CALLOUT_TITLE,
+  MCP_CONNECT_PRESET_BUTTON,
+  MCP_CONNECT_PRESET_BUTTON_HELPER,
+  MCP_CONNECT_SECRET_NEXT_HINT,
+  MCP_CONNECT_SECRET_NEXT_LABEL,
+  MCP_CONNECT_API_KEYS_LEDE,
+  MCP_CONNECT_SECRET_WARNING,
+  MCP_CONNECT_EMPTY_KEYS_MESSAGE,
+} from "./mcpConnectOnboardingMessages";
 
-const SECRET_WARNING =
+const LEGACY_SECRET_WARNING =
   "This secret is shown once. Copy it now and store it somewhere safe. FindVirtualMe cannot show it again. Anyone with this key can read the scopes you selected.";
+
+const LEGACY_API_KEYS_LEDE =
+  "Create keys for partners that read your sites and published business profile. Keys use your FindVirtualMe login.";
+
+const LEGACY_EMPTY_KEYS_MESSAGE =
+  "No API keys yet. Create one to let a partner read your sites and business profile.";
 
 function keyLabel(key) {
   return key?.name || "Untitled key";
 }
 
+function keyAccessibleRef(key) {
+  const name = keyLabel(key);
+  const suffix = key?.last4 || key?.suffix;
+  if (suffix) return `${name} (…${suffix})`;
+  return name;
+}
+
+function isFocusableElement(element) {
+  return (
+    element instanceof HTMLElement &&
+    element.isConnected &&
+    !element.disabled &&
+    !element.hasAttribute("disabled") &&
+    element.getAttribute("aria-hidden") !== "true"
+  );
+}
+
+function findRotateFocusButton(keyId) {
+  if (!keyId) return null;
+  const button = document.querySelector(`button[data-return-focus-key-id="${keyId}"]`);
+  return isFocusableElement(button) ? button : null;
+}
+
 export default function DeveloperApiKeysPage() {
   const { token } = useContext(AuthContext);
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const connectOnboarding = isMcpConnectOnboardingEnabled();
   const [keys, setKeys] = useState([]);
   const [loading, setLoading] = useState(true);
   const [name, setName] = useState("");
@@ -37,6 +85,64 @@ export default function DeveloperApiKeysPage() {
   const [formError, setFormError] = useState("");
   const [revealed, setRevealed] = useState(null);
   const [confirm, setConfirm] = useState(null);
+  const createInFlightRef = useRef(false);
+  const returnFocusRef = useRef(null);
+  const returnFocusKeyIdRef = useRef("");
+  const pendingFocusRestoreRef = useRef(false);
+  const nameInputRef = useRef(null);
+  const createButtonRef = useRef(null);
+
+  const captureReturnFocus = () => {
+    const active = document.activeElement;
+    returnFocusRef.current = active instanceof HTMLElement ? active : null;
+  };
+
+  const pickConnectOnboardingFocusTarget = useCallback(() => {
+    const saved = returnFocusRef.current;
+    if (isFocusableElement(saved)) {
+      const savedRotateKey = saved.getAttribute?.("data-return-focus-key-id");
+      const waitingForList =
+        loading && savedRotateKey && savedRotateKey === returnFocusKeyIdRef.current;
+      if (!waitingForList) return saved;
+    }
+
+    const rotateTarget = findRotateFocusButton(returnFocusKeyIdRef.current);
+    if (rotateTarget) return rotateTarget;
+
+    if (isFocusableElement(createButtonRef.current)) return createButtonRef.current;
+    if (isFocusableElement(nameInputRef.current)) return nameInputRef.current;
+
+    return null;
+  }, [loading]);
+
+  const resolveConnectOnboardingRestoreFocus = useCallback(() => {
+    if (!connectOnboarding) return null;
+
+    const keyId = returnFocusKeyIdRef.current;
+    const rotateReady = keyId ? findRotateFocusButton(keyId) : null;
+    const target = pickConnectOnboardingFocusTarget();
+
+    if (keyId && !rotateReady && (loading || creating)) {
+      pendingFocusRestoreRef.current = true;
+      if (target) return target;
+      return null;
+    }
+
+    if (target) return target;
+    pendingFocusRestoreRef.current = true;
+    return null;
+  }, [connectOnboarding, loading, creating, pickConnectOnboardingFocusTarget]);
+
+  useEffect(() => {
+    if (!connectOnboarding || revealed || loading || creating) return;
+    if (!pendingFocusRestoreRef.current) return;
+
+    const target = pickConnectOnboardingFocusTarget();
+    if (!target) return;
+
+    pendingFocusRestoreRef.current = false;
+    target.focus();
+  }, [connectOnboarding, revealed, loading, creating, keys, pickConnectOnboardingFocusTarget]);
 
   useEffect(() => {
     if (!token) navigate("/");
@@ -61,6 +167,18 @@ export default function DeveloperApiKeysPage() {
     loadKeys();
   }, [token, loadKeys]);
 
+  useEffect(() => {
+    if (!connectOnboarding || searchParams.get("mcp") !== "1") return;
+    setName(MCP_CONNECT_SUGGESTED_KEY_NAME);
+    setScopes([...MCP_CONNECT_READ_ONLY_SCOPES]);
+  }, [connectOnboarding, searchParams]);
+
+  const applyMcpPresets = () => {
+    setName(MCP_CONNECT_SUGGESTED_KEY_NAME);
+    setScopes([...MCP_CONNECT_EDITING_PRESET_SCOPES]);
+    setFormError("");
+  };
+
   const toggleScope = (id) => {
     setScopes((current) => (current.includes(id) ? current.filter((scope) => scope !== id) : [...current, id]));
     setFormError("");
@@ -68,11 +186,14 @@ export default function DeveloperApiKeysPage() {
 
   const handleCreate = async (event) => {
     event.preventDefault();
+    if (createInFlightRef.current) return;
     const orderedScopes = API_KEY_SCOPES.map((scope) => scope.id).filter((id) => scopes.includes(id));
     if (orderedScopes.length === 0) {
       setFormError("Select at least one scope.");
       return;
     }
+    captureReturnFocus();
+    createInFlightRef.current = true;
     setCreating(true);
     setFormError("");
     try {
@@ -81,10 +202,13 @@ export default function DeveloperApiKeysPage() {
         toast.error("The server did not return a new key.");
         return;
       }
+      const createdKey = result?.data && typeof result.data === "object" ? result.data : result;
+      returnFocusKeyIdRef.current = createdKey?.id || "";
       setRevealed({
         title: "Copy your API key",
         secret: result.secret,
-        note: result.note || "",
+        note: connectOnboarding ? MCP_CONNECT_SECRET_NEXT_HINT : result.note || "",
+        connectOnboarding,
       });
       setName("");
       await loadKeys();
@@ -92,6 +216,7 @@ export default function DeveloperApiKeysPage() {
       logApiFailure("api_keys_create_failed", err);
       setFormError(apiErrorMessage(err, "Could not create the API key."));
     } finally {
+      createInFlightRef.current = false;
       setCreating(false);
     }
   };
@@ -125,12 +250,18 @@ export default function DeveloperApiKeysPage() {
           if (!result?.secret) {
             throw new Error("The server did not return a new key.");
           }
+          returnFocusKeyIdRef.current = key.id;
           setRevealed({
             title: "Copy your new API key",
             secret: result.secret,
-            note: result.note || "",
+            note: connectOnboarding ? MCP_CONNECT_SECRET_NEXT_HINT : result.note || "",
+            connectOnboarding,
           });
-          await loadKeys();
+          if (connectOnboarding) {
+            void loadKeys();
+          } else {
+            await loadKeys();
+          }
         } catch (err) {
           if (err?.message && !err?.response) throw err;
           logApiFailure("api_keys_rotate_failed", err);
@@ -142,10 +273,14 @@ export default function DeveloperApiKeysPage() {
 
   if (!token) return null;
 
+  const secretWarning = connectOnboarding ? MCP_CONNECT_SECRET_WARNING : LEGACY_SECRET_WARNING;
+  const pageLede = connectOnboarding ? MCP_CONNECT_API_KEYS_LEDE : LEGACY_API_KEYS_LEDE;
+  const emptyKeysMessage = connectOnboarding ? MCP_CONNECT_EMPTY_KEYS_MESSAGE : LEGACY_EMPTY_KEYS_MESSAGE;
+
   return (
     <DeveloperPage
       title="API Keys"
-      lede="Create keys for partners that read your sites and published business profile. Keys use your FindVirtualMe login."
+      lede={pageLede}
       active="keys"
       actions={
         <>
@@ -168,17 +303,42 @@ export default function DeveloperApiKeysPage() {
         </>
       }
     >
+      {connectOnboarding ? (
+        <section
+          className="rounded-2xl border border-blue-200 bg-blue-50 p-6 space-y-2"
+          data-testid="mcp-connect-onboarding-keys-callout"
+        >
+          <h2 className="text-lg font-semibold text-slate-800">{MCP_CONNECT_KEYS_CALLOUT_TITLE}</h2>
+          <p className="text-sm text-slate-700">{MCP_CONNECT_KEYS_CALLOUT_BODY}</p>
+          <Link className="text-sm text-blue-700 underline" to="/developers/connect-ai">
+            Open Connect your AI
+          </Link>
+        </section>
+      ) : null}
       <section className="bg-white rounded-2xl shadow border border-gray-200 p-8">
         <h2 className="text-xl font-semibold text-gray-900 mb-2">Create a key</h2>
         <p className="text-gray-600 text-sm mb-6">
           The full secret is returned once. Choose the scopes this key needs.
         </p>
+        {connectOnboarding ? (
+          <div className="mb-6 space-y-2">
+            <button
+              type="button"
+              onClick={applyMcpPresets}
+              className="px-4 py-2 rounded-lg border border-blue-300 text-blue-800 bg-blue-50 hover:bg-blue-100 transition text-sm font-medium"
+            >
+              {MCP_CONNECT_PRESET_BUTTON}
+            </button>
+            <p className="text-sm text-gray-600">{MCP_CONNECT_PRESET_BUTTON_HELPER}</p>
+          </div>
+        ) : null}
         <form className="space-y-6" onSubmit={handleCreate}>
           <div>
             <label htmlFor="api-key-name" className="block text-sm font-medium text-gray-700 mb-1">
               Name
             </label>
             <input
+              ref={nameInputRef}
               id="api-key-name"
               name="name"
               maxLength={80}
@@ -211,9 +371,18 @@ export default function DeveloperApiKeysPage() {
               ))}
             </div>
           </fieldset>
-          {formError ? <p className="text-red-500 text-sm">{formError}</p> : null}
+          {formError ? (
+            <p
+              className="text-red-500 text-sm"
+              role={connectOnboarding ? "alert" : undefined}
+              data-testid={connectOnboarding ? "api-key-form-error" : undefined}
+            >
+              {formError}
+            </p>
+          ) : null}
           <div className="flex justify-end">
             <button
+              ref={createButtonRef}
               type="submit"
               disabled={creating}
               className="px-5 py-2 rounded-lg bg-blue-600 text-white hover:bg-blue-700 transition disabled:bg-gray-400 disabled:cursor-not-allowed"
@@ -229,9 +398,7 @@ export default function DeveloperApiKeysPage() {
         {loading ? (
           <div className="bg-white rounded-xl shadow-md p-6 text-slate-500">Loading...</div>
         ) : keys.length === 0 ? (
-          <div className="bg-white rounded-xl shadow-md p-6 text-slate-600">
-            No API keys yet. Create one to let a partner read your sites and business profile.
-          </div>
+          <div className="bg-white rounded-xl shadow-md p-6 text-slate-600">{emptyKeysMessage}</div>
         ) : (
           <div className="grid grid-cols-1 gap-4">
             {keys.map((key) => {
@@ -267,8 +434,15 @@ export default function DeveloperApiKeysPage() {
                       <div className="flex gap-2">
                         <button
                           type="button"
-                          onClick={() => askRotate(key)}
+                          data-return-focus-key-id={connectOnboarding ? key.id : undefined}
+                          onClick={() => {
+                            captureReturnFocus();
+                            askRotate(key);
+                          }}
                           className="px-4 py-2 rounded-lg border border-gray-300 text-gray-700 hover:bg-gray-100 transition"
+                          aria-label={
+                            connectOnboarding ? `Rotate API key ${keyAccessibleRef(key)}` : undefined
+                          }
                         >
                           Rotate
                         </button>
@@ -276,6 +450,9 @@ export default function DeveloperApiKeysPage() {
                           type="button"
                           onClick={() => askRevoke(key)}
                           className="px-4 py-2 rounded bg-gray-400 text-white hover:bg-red-500 transition-colors duration-300"
+                          aria-label={
+                            connectOnboarding ? `Revoke API key ${keyAccessibleRef(key)}` : undefined
+                          }
                         >
                           Revoke
                         </button>
@@ -292,9 +469,14 @@ export default function DeveloperApiKeysPage() {
       {revealed ? (
         <SecretRevealModal
           title={revealed.title}
-          warning={SECRET_WARNING}
+          warning={secretWarning}
           secret={revealed.secret}
           note={revealed.note}
+          connectOnboardingA11y={Boolean(revealed.connectOnboarding)}
+          nextStepHref={revealed.connectOnboarding ? "/developers/connect-ai" : ""}
+          nextStepLabel={revealed.connectOnboarding ? MCP_CONNECT_SECRET_NEXT_LABEL : ""}
+          restoreFocusRef={revealed.connectOnboarding ? returnFocusRef : undefined}
+          resolveRestoreFocus={revealed.connectOnboarding ? resolveConnectOnboardingRestoreFocus : undefined}
           onClose={() => setRevealed(null)}
         />
       ) : null}

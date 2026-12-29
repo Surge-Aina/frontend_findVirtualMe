@@ -6,7 +6,7 @@ const FOCUSABLE_SELECTOR =
 /**
  * Escape to close, focus first focusable on open, Tab trap, restore focus on close.
  */
-export function useAccessibleDialog({ isOpen, onClose, dialogRef }) {
+export function useAccessibleDialog({ isOpen, onClose, dialogRef, restoreFocusRef, resolveRestoreFocus }) {
   const lastFocusedRef = useRef(null);
 
   useLayoutEffect(() => {
@@ -14,7 +14,9 @@ export function useAccessibleDialog({ isOpen, onClose, dialogRef }) {
       return undefined;
     }
 
-    lastFocusedRef.current = document.activeElement;
+    if (!restoreFocusRef?.current) {
+      lastFocusedRef.current = document.activeElement;
+    }
     const root = dialogRef?.current;
     if (!root) {
       return undefined;
@@ -62,10 +64,17 @@ export function useAccessibleDialog({ isOpen, onClose, dialogRef }) {
     document.addEventListener("keydown", onKeyDown);
     return () => {
       document.removeEventListener("keydown", onKeyDown);
-      const previous = lastFocusedRef.current;
+      if (typeof resolveRestoreFocus === "function") {
+        const resolved = resolveRestoreFocus();
+        if (resolved && typeof resolved.focus === "function") {
+          resolved.focus();
+        }
+        return;
+      }
+      const previous = restoreFocusRef?.current ?? lastFocusedRef.current;
       if (previous && typeof previous.focus === "function") {
         previous.focus();
       }
     };
-  }, [isOpen, onClose, dialogRef]);
+  }, [isOpen, onClose, dialogRef, restoreFocusRef, resolveRestoreFocus]);
 }
