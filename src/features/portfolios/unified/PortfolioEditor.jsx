@@ -170,7 +170,7 @@ function toComparablePortfolio(value) {
   };
 }
 
-function SectionEditor({
+export function SectionEditor({
   section,
   template,
   onDataChange,
