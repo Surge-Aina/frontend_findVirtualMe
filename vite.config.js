@@ -10,6 +10,12 @@ const portfolioPublicPerfA11y =
 
 export default defineConfig({
   define: {
+    "import.meta.env.FEATURE_DASHBOARD_ONBOARDING_A11Y_ENABLED": JSON.stringify(
+      process.env.FEATURE_DASHBOARD_ONBOARDING_A11Y_ENABLED ?? ""
+    ),
+    "import.meta.env.FEATURE_DOMAIN_SITE_RETRY_ENABLED": JSON.stringify(
+      process.env.FEATURE_DOMAIN_SITE_RETRY_ENABLED ?? ""
+    ),
     "import.meta.env.FEATURE_VERSION_HISTORY_RECOVERY_ENABLED": JSON.stringify(
       process.env.FEATURE_VERSION_HISTORY_RECOVERY_ENABLED ?? ""
     ),
