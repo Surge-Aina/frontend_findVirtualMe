@@ -1,0 +1,241 @@
+import React from "react";
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter, Routes, Route } from "react-router-dom";
+import PortfolioEditor from "../PortfolioEditor";
+import { AuthContext } from "@/shared/context/AuthContext";
+
+jest.mock("react-toastify", () => ({
+  toast: { error: jest.fn(), success: jest.fn(), info: jest.fn() },
+}));
+
+const { toast } = require("react-toastify");
+
+jest.mock("@/shared/config/editorPublishFlow", () => ({
+  isEditorPublishFlowEnabled: jest.fn(),
+}));
+
+const { isEditorPublishFlowEnabled } = require("@/shared/config/editorPublishFlow");
+
+const draftsDisabledError = {
+  response: { status: 404, data: { code: "DRAFTS_DISABLED", error: "Site drafts are not enabled" } },
+};
+
+jest.mock("@/shared/api/portfolioApi", () => ({
+  isPortfolioDraftsDisabledError: (err) =>
+    err?.response?.status === 404 && err?.response?.data?.code === "DRAFTS_DISABLED",
+  resetSiteDraftsProbeCache: jest.fn(),
+  portfolioApi: {
+    getById: jest.fn(),
+    getDraft: jest.fn(),
+    getBlockTypes: jest.fn(() => Promise.resolve({ data: [{ type: "contact", label: "Contact" }] })),
+    update: jest.fn(),
+    publish: jest.fn(),
+    listVersions: jest.fn(() => Promise.resolve({ data: { versions: [] } })),
+    removeSection: jest.fn(),
+    reorderSections: jest.fn(),
+    addSection: jest.fn(),
+  },
+}));
+
+jest.mock("@/shared/api/axiosAuth", () => ({
+  __esModule: true,
+  default: { get: jest.fn(() => Promise.resolve({ data: {} })), patch: jest.fn() },
+}));
+
+jest.mock("../portfolioSectionEditors", () => {
+  const C = () => null;
+  return {
+    StatsEditor: C,
+    HoursEditor: C,
+    SeoEditor: C,
+    SummarySectionEditor: C,
+    SkillsEditor: C,
+    ExperienceEditor: C,
+    EducationEditor: C,
+    ProjectsEditor: C,
+    ServicesDataEditor: C,
+    GalleryDataEditor: C,
+    BlogDataEditor: C,
+    ProcessEditor: C,
+    TestimonialsEditor: C,
+    FaqEditor: C,
+    ClientLogosEditor: C,
+    CertificationsEditor: C,
+    LanguagesEditor: C,
+    TeamEditor: C,
+    VideoEmbedEditor: C,
+    CaseStudyEditor: C,
+    AccountEditor: C,
+  };
+});
+jest.mock("../PortfolioEditorFields", () => ({
+  HeroEditor: () => null,
+  ContactEditor: () => null,
+  JsonEditor: () => null,
+}));
+jest.mock("../DashboardBlockEditors", () => ({
+  DashboardChartEditor: () => null,
+  DashboardTableEditor: () => null,
+}));
+jest.mock("../ai-creator/PortfolioEditorWorkspacePanels", () => ({
+  PortfolioSiteSettingsPanel: () => <div>Mock Site Panel</div>,
+  PortfolioPublishReadinessPanel: () => <div>Mock Publish Panel</div>,
+  PortfolioAgentDesignPanel: () => null,
+  PortfolioAgentAiPanel: () => null,
+}));
+jest.mock("../PageBannersPanel", () => ({
+  __esModule: true,
+  default: () => null,
+}));
+jest.mock("../ai-creator/AgentDesignPreview", () => ({
+  AgentDesignPreview: () => null,
+}));
+
+import { portfolioApi } from "@/shared/api/portfolioApi";
+
+const examplePortfolio = {
+  _id: "example-portfolio-id",
+  template: "handyman",
+  title: "Example Site",
+  owner: "example-owner-id",
+  slug: "",
+  publishedVersionNumber: 0,
+  sections: [{ _id: "sec-1", type: "hero", order: 0, data: { title: "Hello" }, visible: true }],
+};
+
+const auth = {
+  user: { _id: "example-owner-id", email: "owner@example.test" },
+  login: jest.fn(),
+  logout: jest.fn(),
+  loading: false,
+  token: "example-token",
+  refreshUser: jest.fn(),
+  setUser: jest.fn(),
+  setPendingFile: jest.fn(),
+  pendingFile: null,
+  contextLoggedIn: true,
+  contextLogin: jest.fn(),
+  contextLogout: jest.fn(),
+};
+
+function setMatchMedia(matches) {
+  window.matchMedia = jest.fn().mockImplementation((query) => ({
+    matches,
+    media: query,
+    onchange: null,
+    addEventListener: jest.fn(),
+    removeEventListener: jest.fn(),
+    addListener: jest.fn(),
+    removeListener: jest.fn(),
+    dispatchEvent: jest.fn(),
+  }));
+}
+
+function renderEditor() {
+  return render(
+    <AuthContext.Provider value={auth}>
+      <MemoryRouter initialEntries={["/portfolios/view/example-portfolio-id/edit"]}>
+        <Routes>
+          <Route path="/portfolios/view/:id/edit" element={<PortfolioEditor />} />
+        </Routes>
+      </MemoryRouter>
+    </AuthContext.Provider>
+  );
+}
+
+async function openPublishTab(user) {
+  const publishTabs = await screen.findAllByRole("button", { name: /^publish$/i });
+  await user.click(publishTabs[0]);
+}
+
+describe("editor publish flow flag", () => {
+  beforeEach(() => {
+    setMatchMedia(true);
+    window.confirm = jest.fn(() => true);
+    isEditorPublishFlowEnabled.mockReset();
+    isEditorPublishFlowEnabled.mockReturnValue(false);
+    toast.error.mockReset();
+    portfolioApi.getDraft.mockReset();
+    portfolioApi.getById.mockReset();
+    portfolioApi.publish.mockReset();
+    portfolioApi.getById.mockResolvedValue({ data: examplePortfolio });
+    portfolioApi.getDraft.mockResolvedValue({
+      data: {
+        hasDraft: true,
+        published: { ...examplePortfolio, publishedVersionNumber: 0 },
+        draft: {
+          portfolioId: examplePortfolio._id,
+          source: "owner",
+          approvalState: "pending_owner",
+          title: "Example Site",
+          slug: "",
+          sections: examplePortfolio.sections,
+        },
+      },
+    });
+  });
+
+  it("flag off: no public address field and legacy publish confirm", async () => {
+    const user = userEvent.setup();
+    renderEditor();
+    await screen.findByDisplayValue("Example Site");
+    await openPublishTab(user);
+    expect(screen.queryByLabelText(/public address/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/never published/i)).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /publish draft to live site/i }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByRole("heading", { name: /publish draft/i })).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: /^cancel$/i }));
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
+  });
+
+  it("flag on: shows never-published copy and blocks publish without slug", async () => {
+    isEditorPublishFlowEnabled.mockReturnValue(true);
+    const user = userEvent.setup();
+    renderEditor();
+    await screen.findByDisplayValue("Example Site");
+    expect(screen.getByText(/never published — your site is not live yet/i)).toBeInTheDocument();
+
+    await openPublishTab(user);
+    expect(screen.getByLabelText(/public address/i)).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /publish draft to live site/i }));
+    expect(toast.error).toHaveBeenCalledWith(expect.stringMatching(/public address/i));
+    expect(portfolioApi.publish).not.toHaveBeenCalled();
+  });
+
+  it("flag on: publishes after valid slug and shows post-publish links", async () => {
+    isEditorPublishFlowEnabled.mockReturnValue(true);
+    portfolioApi.publish.mockResolvedValue({
+      data: {
+        versionNumber: 1,
+        portfolio: { ...examplePortfolio, slug: "acme-demo", title: "Example Site" },
+      },
+    });
+
+    const user = userEvent.setup();
+    renderEditor();
+    await screen.findByDisplayValue("Example Site");
+    await openPublishTab(user);
+
+    const slugInput = screen.getByLabelText(/public address/i);
+    await user.type(slugInput, "acme-demo");
+
+    await user.click(screen.getByRole("button", { name: /publish draft to live site/i }));
+    const dialog = await screen.findByRole("dialog", { name: /publish draft/i });
+    await user.click(within(dialog).getByRole("button", { name: /^publish$/i }));
+
+    await waitFor(() => {
+      expect(portfolioApi.publish).toHaveBeenCalledWith("example-portfolio-id");
+    });
+    expect(await screen.findByRole("link", { name: /open public site/i })).toHaveAttribute(
+      "href",
+      "https://acme-demo.findvirtual.me"
+    );
+    expect(screen.getByText(/published — open your live site/i)).toBeInTheDocument();
+  });
+});
