@@ -1,5 +1,7 @@
 //QRCodeWidget.jsx
-import { useState, useEffect, useContext } from 'react';
+import { useState, useEffect, useContext, useRef } from 'react';
+import { isPortfolioWidgetsA11yEnabled } from '@/shared/config/portfolioWidgetsA11y';
+import { useAccessibleDialog } from '../../blocks/useAccessibleDialog';
 import QRDisplay from './QRDisplay';
 import QRCodeForm from './QRCodeForm';
 import {BsQrCodeScan as QRIcon} from 'react-icons/bs';
@@ -12,6 +14,59 @@ import axios from 'axios';
 import { createPortal } from 'react-dom';
 import { logApiError } from "@/shared/api/safeLog";
 
+function QRFormPortal({
+    portfolioId,
+    portfolioType,
+    selectedForm,
+    setSelectedForm,
+    setSelectedQR,
+    setQRCodes,
+    widgetsA11y,
+}) {
+    const dialogRef = useRef(null);
+    const closeForm = () => setSelectedForm(null);
+    useAccessibleDialog({
+        isOpen: selectedForm === 'qr' && widgetsA11y,
+        onClose: closeForm,
+        dialogRef,
+    });
+
+    if (selectedForm !== 'qr') return null;
+
+    const inner = (
+        <div 
+            className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/40 p-4"
+            onClick={closeForm} 
+        >
+            <div 
+            ref={widgetsA11y ? dialogRef : undefined}
+            role={widgetsA11y ? 'dialog' : undefined}
+            aria-modal={widgetsA11y ? 'true' : undefined}
+            aria-label={widgetsA11y ? 'Add QR code' : undefined}
+            onClick={(e) => e.stopPropagation()} 
+            className="bg-white rounded-xl shadow-2xl w-full max-w-md max-h-[90vh] overflow-y-auto"
+            >
+            {widgetsA11y && (
+                <div className="flex justify-end p-2">
+                <button type="button" className="text-sm text-gray-600" onClick={closeForm}>Close</button>
+                </div>
+            )}
+            <QRCodeForm
+                portfolioId={portfolioId}
+                portfolioType={portfolioType}
+                onClose={closeForm}
+                onSuccess={(newQR) => {
+                setQRCodes((prev) => [...prev, newQR]);
+                setSelectedQR(newQR);
+                setSelectedForm(null);
+                }}
+            />
+            </div>
+        </div>
+    );
+
+    return createPortal(inner, document.body);
+}
 
 export default function QRCodeWidget({ 
     portfolioId, 
@@ -78,40 +133,72 @@ export default function QRCodeWidget({
         }
     };
 
+    const widgetsA11y = isPortfolioWidgetsA11yEnabled();
+
     return (
         <>
-            {/* QR Code Form */}
-            {selectedForm === 'qr' && createPortal(
-            <div 
-                className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/40 p-4"
-                onClick={() => setSelectedForm(null)} 
-            >
-                <div 
-                onClick={(e) => e.stopPropagation()} 
-                className="bg-white rounded-xl shadow-2xl w-full max-w-md max-h-[90vh] overflow-y-auto"
-                >
-                <QRCodeForm
-                    portfolioId={portfolioId}
-                    portfolioType={portfolioType}
-                    onClose={() => setSelectedForm(null)}
-                    onSuccess={(newQR) => {
-                    setQRCodes((prev) => [...prev, newQR]);
-                    setSelectedQR(newQR);
-                    setSelectedForm(null);
-                    }}
-                />
-                </div>
-            </div>,
-            document.body
-            )}
+            <QRFormPortal
+                portfolioId={portfolioId}
+                portfolioType={portfolioType}
+                selectedForm={selectedForm}
+                setSelectedForm={setSelectedForm}
+                setSelectedQR={setSelectedQR}
+                setQRCodes={setQRCodes}
+                widgetsA11y={widgetsA11y}
+            />
 
             {/* QR Codes List */}
             {QRCodes && QRCodes.map((QRCode) => (
                 // only show QR codes that are active or if user is creator of portfolio
                 (QRCode.active || checkIfCreator()) && (
                 <div key={QRCode._id} className="flex flex-col items-start">
-                    <div className="">
-                    {/* QR icon and title*/}
+                    <div className={widgetsA11y ? 'flex items-center gap-2' : ''}>
+                    {widgetsA11y ? (
+                        <>
+                        <button
+                            type="button"
+                            className={`flex items-center gap-3 p-3 ${selectedQR?._id === QRCode._id ? 'bg-blue-600' : 'bg-white'} text-blue-600 rounded-2xl shadow-xl hover:scale-105 transition-transform`}
+                            onClick={() => setSelectedQR(selectedQR?._id === QRCode._id ? null : QRCode)}
+                        >
+                            <QRIcon className={`w-5 h-5 shrink-0 ${selectedQR?._id === QRCode._id ? 'text-white' : 'text-blue-600'}`} />
+                            <span className={`text-sm font-medium ${selectedQR?._id === QRCode._id ? 'text-white' : 'text-blue-600'} whitespace-nowrap`}>
+                            {QRCode.title}
+                            </span>
+                        </button>
+                        {checkIfCreator() && (
+                            <>
+                            <button
+                                type="button"
+                                role="switch"
+                                aria-checked={Boolean(QRCode.active)}
+                                aria-label={`${QRCode.active ? 'Deactivate' : 'Activate'} QR code ${QRCode.title}`}
+                                onClick={() => toggleActive(QRCode)}
+                                className={`relative w-10 h-5 flex items-center rounded-full p-1 cursor-pointer transition-colors duration-300 ${
+                                QRCode.active ? 'bg-blue-700 ' : 'bg-slate-400'
+                                }`}
+                            >
+                                <span
+                                className={`bg-white w-3 h-3 rounded-full shadow-md transform transition-transform duration-300 ${
+                                    QRCode.active ? 'translate-x-5' : 'translate-x-0'
+                                }`}
+                                />
+                            </button>
+                            <button
+                                type="button"
+                                className="p-2 bg-red-500 text-white rounded-xl shadow-xl hover:bg-red-600"
+                                aria-label={`Delete QR code ${QRCode.title}`}
+                                onClick={() => {
+                                if (window.confirm('Are you sure you want to delete this QR code?')) {
+                                    deleteQRCode(QRCode._id);
+                                }
+                                }}
+                            >
+                                <Trash2Icon className="w-5 h-5 shrink-0" aria-hidden />
+                            </button>
+                            </>
+                        )}
+                        </>
+                    ) : (
                     <button
                         className={`flex items-center  gap-3 p-3 mx-auto ${selectedQR?._id === QRCode._id ? 'bg-blue-600' : 'bg-white'}  text-blue-600 rounded-2xl shadow-xl hover:scale-105 transition-transform`}
                         onClick={() => setSelectedQR(selectedQR?._id === QRCode._id ? null : QRCode)}
@@ -121,7 +208,6 @@ export default function QRCodeWidget({
                         {QRCode.title}
                         </span>
 
-                    {/* QR Code active toggle */}
                     {checkIfCreator() && (
                         <div
                         onClick={(e) => {
@@ -138,13 +224,11 @@ export default function QRCodeWidget({
                         }`}
                         />
                     </div>)}
-                    {/* QR Code delete button */}
                     {checkIfCreator() && (
                         <div
                         className="p-2 bg-red-500 text-white rounded-xl shadow-xl hover:bg-red-600"
                         onClick={(e) => {
                             e.stopPropagation();
-                            //ask for confirmation before deleting
                             if (window.confirm('Are you sure you want to delete this QR code?')) {
                             deleteQRCode(QRCode._id);
                             }
@@ -154,7 +238,7 @@ export default function QRCodeWidget({
                         </div>
                     )}
                     </button>
-
+                    )}
                     </div>
 
                     {/* Expanded QR Panel */}
