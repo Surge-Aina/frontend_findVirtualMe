@@ -40,6 +40,9 @@ export default defineConfig({
     "import.meta.env.FEATURE_PUBLIC_VIEW_CURRENT_CONTENT_ENABLED": JSON.stringify(
       process.env.FEATURE_PUBLIC_VIEW_CURRENT_CONTENT_ENABLED ?? ""
     ),
+    "import.meta.env.FEATURE_ONBOARDING_COMPLETION_RECOVERY_ENABLED": JSON.stringify(
+      process.env.FEATURE_ONBOARDING_COMPLETION_RECOVERY_ENABLED ?? ""
+    ),
   },
   resolve: {
     alias: {

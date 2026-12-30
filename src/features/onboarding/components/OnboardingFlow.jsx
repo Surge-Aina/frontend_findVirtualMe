@@ -1,4 +1,4 @@
-import React, { useContext, useEffect, useState } from "react";
+import React, { useCallback, useContext, useEffect, useRef, useState } from "react";
 import ProgressBar from "./ProgressBar";
 import GoalSelection from "./GoalSelection";
 import IndustrySelection from "./IndustrySelection";
@@ -12,8 +12,18 @@ import axios from "axios";
 import { toast } from "react-toastify";
 import { useNavigate } from "react-router-dom";
 import { AuthContext } from "@/shared/context/AuthContext";
+import { isOnboardingCompletionRecoveryEnabled } from "@/shared/config/onboardingCompletionRecovery";
+import { clearOnboardingCompletionRecovery, readOnboardingCompletionRecovery, writeOnboardingCompletionRecovery } from "@/shared/utils/onboardingCompletionRecovery";
 import { ensureOnboardingSessionId } from "@/shared/utils/onboardingSession";
 import { logApiError } from "@/shared/api/safeLog";
+
+const EMPTY_ONBOARDING_DATA = { goal: null, industry: null, experience: null, skills: [], userInfo: null, account: null, file: null };
+function loadInitialOnboardingState() {
+  if (!isOnboardingCompletionRecoveryEnabled()) return { currentStep: "account", data: { ...EMPTY_ONBOARDING_DATA } };
+  const restored = readOnboardingCompletionRecovery();
+  if (!restored) return { currentStep: "account", data: { ...EMPTY_ONBOARDING_DATA } };
+  return { currentStep: restored.currentStep, data: { ...EMPTY_ONBOARDING_DATA, ...restored.data } };
+}
 
 // main onboarding flow component
 const backendUrl = import.meta.env.VITE_BACKEND_API;
@@ -21,20 +31,17 @@ export default function OnboardingFlow() {
   const navigate = useNavigate();
   const [error, setError] = useState("");
   const [countdown, setCountdown] = useState(5);
+  const initialState = loadInitialOnboardingState();
   // track which step the user is on
-  const [currentStep, setCurrentStep] = useState("account");
+  const [currentStep, setCurrentStep] = useState(initialState.currentStep);
   const { login } = useContext(AuthContext);
 
   // store all user input data for onboarding
-  const [data, setData] = useState({
-    goal: null,
-    industry: null,
-    experience: null,
-    skills: [],
-    userInfo: null,
-    account: null,
-    file: null,
-  });
+  const [data, setData] = useState(initialState.data);
+  const [submitting, setSubmitting] = useState(false);
+  const dataRef = useRef(data);
+  dataRef.current = data;
+  const completionStartedRef = useRef(false);
 
   const isBusinessGoal = data.goal === "grow-business";
   const usesStickyFooter = ["account", "userInfo", "skills"].includes(currentStep);
@@ -172,54 +179,59 @@ export default function OnboardingFlow() {
     return index >= 0 ? index + 1 : 1;
   };
 
+  const completeOnboarding = useCallback(async () => {
+    setSubmitting(true);
+    setError("");
+    try {
+      const payload = dataRef.current;
+      const storedSessionId = localStorage.getItem("onboardingSessionId");
+      const sessionId = storedSessionId ? ensureOnboardingSessionId() : "";
+      const res = await axios.post(`${backendUrl}/api/users`, {
+        data: sessionId ? { ...payload, sessionId } : payload,
+      });
+      localStorage.removeItem("onboardingSessionId");
+      if (isOnboardingCompletionRecoveryEnabled()) clearOnboardingCompletionRecovery();
+      const signInPassword = payload.account?.password || payload.userInfo?.password;
+      login(res.data.user.email, signInPassword);
+      setTimeout(() => navigate("/dashboard"), 4000);
+    } catch (submitError) {
+      const message =
+        submitError?.response?.data?.message || "Could not finish account setup. Please try again.";
+      setError(message);
+      toast.error("Error setting up profile!");
+      logApiError(submitError, "Signup failed");
+      if (!isOnboardingCompletionRecoveryEnabled()) setCountdown(5);
+    } finally {
+      setSubmitting(false);
+    }
+  }, [login, navigate]);
+
+  useEffect(() => {
+    if (!isOnboardingCompletionRecoveryEnabled()) return;
+    writeOnboardingCompletionRecovery({ currentStep, data });
+  }, [currentStep, data]);
+
   //send data to backend when they finish onboarding
   useEffect(() => {
-    if (currentStep === "complete") {
-      setError("");
-      setCountdown(5);
-      //send data to backend
-        const sendData = async () => {
-        try {
-          const storedSessionId = localStorage.getItem("onboardingSessionId");
-          const sessionId = storedSessionId ? ensureOnboardingSessionId() : "";
-          const res = await axios.post(`${backendUrl}/api/users`, {
-            data: sessionId ? { ...data, sessionId } : data,
-          });
-          localStorage.removeItem("onboardingSessionId");
-          const signInPassword = data.account?.password || data.userInfo?.password;
-          login(res.data.user.email, signInPassword);
-          //userId = res.data.user._id;---------------
-          // wait before redirect
-          const timer = setTimeout(() => {
-            //navigate(`/onboarding_info/${userId}`);------------
-            navigate("/dashboard");
-          }, 4000);
-          return () => clearTimeout(timer);
-        } catch (error) {
-          const message =
-            error?.response?.data?.message ||
-            "Could not finish account setup. Please try again.";
-          setError(message);
-          toast.error("Error setting up profile!");
-          logApiError(error, "Signup failed");
-        }
-      };
-
-      sendData();
+    if (currentStep !== "complete") {
+      completionStartedRef.current = false;
+      return;
     }
-  }, [currentStep]);
+    if (completionStartedRef.current) return;
+    completionStartedRef.current = true;
+    setError("");
+    if (!isOnboardingCompletionRecoveryEnabled()) setCountdown(5);
+    completeOnboarding();
+  }, [currentStep, completeOnboarding]);
 
   useEffect(() => {
-    if (!error) return; // only run if there's an error
+    if (!error) return;
+    if (isOnboardingCompletionRecoveryEnabled()) return;
     if (countdown === 0) {
       setCurrentStep("userInfo");
       return;
     }
-
-    const timer = setTimeout(() => {
-      setCountdown((prev) => prev - 1);
-    }, 1000);
-
+    const timer = setTimeout(() => setCountdown((prev) => prev - 1), 1000);
     return () => clearTimeout(timer);
   }, [countdown, error]);
 
@@ -228,9 +240,16 @@ export default function OnboardingFlow() {
     return (
       <div>
         {error ? (
-          <div className="text-1xl text-red-500">
+          <div className="text-1xl text-red-500" role="alert">
             Error setting up profile: {error} <br />
-            Redirecting in {countdown} seconds...
+            {isOnboardingCompletionRecoveryEnabled() ? (
+              <div className="mt-6 flex flex-col items-center gap-3">
+                <button type="button" onClick={() => completeOnboarding()} disabled={submitting} className="inline-flex items-center justify-center rounded-lg bg-blue-600 px-8 py-3 text-white font-semibold hover:bg-blue-700 disabled:opacity-60">{submitting ? "Retrying…" : "Try again"}</button>
+                <button type="button" onClick={() => { setError(""); setCurrentStep("userInfo"); }} className="text-blue-700 underline hover:text-blue-900">Edit profile</button>
+              </div>
+            ) : (
+              <>Redirecting in {countdown} seconds...</>
+            )}
           </div>
         ) : (
           <div className="min-h-screen bg-gray-50 flex items-center justify-center p-6">
@@ -332,6 +351,7 @@ export default function OnboardingFlow() {
                 formId="onboarding-user-form"
                 hideInlineActions
                 account={data.account}
+                initialUserInfo={data.userInfo}
                 isBusinessGoal={isBusinessGoal}
                 onComplete={handleUserInfoComplete}
                 onBack={goBack}
