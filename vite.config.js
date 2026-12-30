@@ -37,6 +37,9 @@ export default defineConfig({
     "import.meta.env.FEATURE_EDITOR_DRAFT_LOAD_RECOVERY_ENABLED": JSON.stringify(
       process.env.FEATURE_EDITOR_DRAFT_LOAD_RECOVERY_ENABLED ?? ""
     ),
+    "import.meta.env.FEATURE_PUBLIC_VIEW_CURRENT_CONTENT_ENABLED": JSON.stringify(
+      process.env.FEATURE_PUBLIC_VIEW_CURRENT_CONTENT_ENABLED ?? ""
+    ),
   },
   resolve: {
     alias: {

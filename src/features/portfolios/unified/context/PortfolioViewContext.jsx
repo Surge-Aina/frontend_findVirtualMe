@@ -1,5 +1,7 @@
 import { createContext, useContext, useMemo } from "react";
 import { isPortfolioPublicPerfA11yEnabled } from "@/shared/config/portfolioPublicPerfA11y";
+import { isPublicViewCurrentContentEnabled } from "@/shared/config/publicViewCurrentContent";
+import { findFirstVisibleSectionByType } from "../portfolioSectionVisibility";
 
 const PortfolioViewContext = createContext(null);
 
@@ -10,10 +12,15 @@ const PortfolioViewContext = createContext(null);
 export function PortfolioViewProvider({ children, portfolio }) {
   const value = useMemo(() => {
     if (!portfolio) return null;
-    const summarySection = (portfolio.sections || []).find((s) => s.type === "summary");
-    const servicesSection = (portfolio.sections || []).find((s) => s.type === "services");
-    const contactSection = (portfolio.sections || []).find((s) => s.type === "contact");
-    const seoSection = (portfolio.sections || []).find((s) => s.type === "seo");
+    const sections = portfolio.sections || [];
+    const pickSection = (type) =>
+      isPublicViewCurrentContentEnabled()
+        ? findFirstVisibleSectionByType(sections, type)
+        : sections.find((s) => s.type === type);
+    const summarySection = pickSection("summary");
+    const servicesSection = pickSection("services");
+    const contactSection = pickSection("contact");
+    const seoSection = pickSection("seo");
     return {
       portfolioId: portfolio._id,
       template: portfolio.template,

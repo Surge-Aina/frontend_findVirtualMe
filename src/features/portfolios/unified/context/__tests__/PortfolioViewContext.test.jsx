@@ -4,6 +4,11 @@ import {
   PortfolioViewProvider,
   usePortfolioView,
 } from "../PortfolioViewContext";
+import { isPublicViewCurrentContentEnabled } from "@/shared/config/publicViewCurrentContent";
+
+jest.mock("@/shared/config/publicViewCurrentContent", () => ({
+  isPublicViewCurrentContentEnabled: jest.fn(),
+}));
 
 function Consumer() {
   const v = usePortfolioView();
@@ -22,6 +27,10 @@ function Consumer() {
 }
 
 describe("PortfolioViewContext", () => {
+  beforeEach(() => {
+    isPublicViewCurrentContentEnabled.mockReturnValue(false);
+  });
+
   it("provides null when portfolio is missing", () => {
     render(
       <PortfolioViewProvider portfolio={null}>
@@ -58,6 +67,60 @@ describe("PortfolioViewContext", () => {
     expect(screen.getByTestId("social")).toHaveTextContent("twitter");
     expect(screen.getByTestId("summary")).toContainHTML("headline");
     expect(screen.getByTestId("services")).toContainHTML("1");
+  });
+
+  it("uses first visible section of each type when current-content flag is on", () => {
+    isPublicViewCurrentContentEnabled.mockReturnValue(true);
+    const portfolio = {
+      _id: "p3",
+      template: "agent",
+      sections: [
+        {
+          type: "contact",
+          order: 0,
+          visible: false,
+          data: { email: "hidden@example.test" },
+        },
+        {
+          type: "contact",
+          order: 1,
+          data: { email: "visible@example.test" },
+        },
+        {
+          type: "services",
+          order: 0,
+          visible: false,
+          data: { items: [{ title: "Hidden svc" }] },
+        },
+        {
+          type: "services",
+          order: 2,
+          data: { items: [{ title: "Visible svc" }] },
+        },
+        { type: "summary", order: 0, visible: false, data: { headline: "old" } },
+        { type: "summary", order: 3, data: { headline: "shown" } },
+      ],
+    };
+
+    function ContactConsumer() {
+      const v = usePortfolioView();
+      return (
+        <span data-testid="contact-email">{v?.contactData?.email || ""}</span>
+      );
+    }
+
+    render(
+      <PortfolioViewProvider portfolio={portfolio}>
+        <Consumer />
+        <ContactConsumer />
+      </PortfolioViewProvider>
+    );
+
+    expect(screen.getByTestId("summary")).toHaveTextContent("shown");
+    expect(screen.getByTestId("services")).toHaveTextContent("Visible svc");
+    expect(screen.getByTestId("contact-email")).toHaveTextContent(
+      "visible@example.test"
+    );
   });
 
   it("defaults socialLinks to empty object", () => {
