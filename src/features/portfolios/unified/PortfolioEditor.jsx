@@ -464,6 +464,10 @@ export default function PortfolioEditor({ portfolioData: prefetched }) {
         if (isStale()) return;
         if (recoveryEnabled) {
           setDraftLoadError(null);
+          if (!draftRes.data?.published) {
+            recordDraftLoadFailure("network");
+            return;
+          }
           const hasDraftPayload =
             draftRes.data?.draft ||
             draftRes.data?.published ||
@@ -533,6 +537,8 @@ export default function PortfolioEditor({ portfolioData: prefetched }) {
     if (!id && !prefetched) return;
 
     let cancelled = false;
+    const recoveryEnabled = isEditorDraftLoadRecoveryEnabled();
+    const loadEpoch = recoveryEnabled ? draftLoadRequestRef.current + 1 : 0;
 
     const run = async () => {
       setLoading(true);
@@ -550,13 +556,20 @@ export default function PortfolioEditor({ portfolioData: prefetched }) {
       } catch {
         if (!cancelled) toast.error("Failed to load portfolio");
       } finally {
-        if (!cancelled) setLoading(false);
+        if (!cancelled) {
+          if (!recoveryEnabled || loadEpoch === draftLoadRequestRef.current) {
+            setLoading(false);
+          }
+        }
       }
     };
 
     run();
     return () => {
       cancelled = true;
+      if (recoveryEnabled) {
+        draftLoadRequestRef.current += 1;
+      }
     };
   }, [id, prefetched, loadEditorPortfolio]);
 
@@ -1401,11 +1414,22 @@ export default function PortfolioEditor({ portfolioData: prefetched }) {
       <PortfolioEditorDraftLoadRecovery
         error={draftLoadError}
         onRetry={() => {
-          if (!id) return;
+          const portfolioId = prefetched?._id || id;
+          if (!portfolioId) return;
+          const recoveryEnabled = isEditorDraftLoadRecoveryEnabled();
+          const retryEpoch = recoveryEnabled ? draftLoadRequestRef.current + 1 : 0;
           setLoading(true);
-          loadEditorPortfolio(id)
-            .catch(() => setDraftLoadError({ kind: "network" }))
-            .finally(() => setLoading(false));
+          loadEditorPortfolio(portfolioId, prefetched || null)
+            .catch(() => {
+              if (!recoveryEnabled || retryEpoch === draftLoadRequestRef.current) {
+                setDraftLoadError({ kind: "network" });
+              }
+            })
+            .finally(() => {
+              if (!recoveryEnabled || retryEpoch === draftLoadRequestRef.current) {
+                setLoading(false);
+              }
+            });
         }}
       />
     );
