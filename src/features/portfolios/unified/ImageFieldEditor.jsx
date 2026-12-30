@@ -1,7 +1,8 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import axiosAuth from "@/shared/api/axiosAuth";
 import { usePortfolioEditorId } from "./context/PortfolioEditorContext";
 import { editorLabelClass, editorInputClass } from "./portfolioEditorFieldClasses";
+import { isImageFieldEditRecoveryEnabled } from "./imageFieldEditRecoveryFlag";
 
 const ACCEPT = "image/jpeg,image/png,image/webp,image/gif";
 const MAX_BYTES = 5 * 1024 * 1024;
@@ -10,10 +11,29 @@ const MAX_BYTES = 5 * 1024 * 1024;
  * Text URL field + upload to S3 (portfolios/&lt;id&gt;/...) for the v2 portfolio editor.
  */
 export function ImageFieldEditor({ label, value, onChange, placeholder }) {
+  const recoveryEnabled = isImageFieldEditRecoveryEnabled();
   const { portfolioId } = usePortfolioEditorId();
   const inputRef = useRef(null);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState(null);
+  const [previewBroken, setPreviewBroken] = useState(false);
+
+  const url = value || "";
+  const showThumb = /^https?:\/\//i.test(url.trim());
+
+  useEffect(() => {
+    setPreviewBroken(false);
+  }, [url]);
+
+  const openFilePicker = () => {
+    inputRef.current?.click();
+  };
+
+  const clearUrl = () => {
+    setError(null);
+    setPreviewBroken(false);
+    onChange("");
+  };
 
   const handleFile = async (e) => {
     const file = e.target.files?.[0];
@@ -73,8 +93,14 @@ export function ImageFieldEditor({ label, value, onChange, placeholder }) {
     }
   };
 
-  const url = value || "";
-  const showThumb = /^https?:\/\//i.test(url.trim());
+  const handlePreviewError = (e) => {
+    if (recoveryEnabled) {
+      setPreviewBroken(true);
+      e.target.style.display = "none";
+      return;
+    }
+    e.target.style.display = "none";
+  };
 
   return (
     <div>
@@ -88,12 +114,12 @@ export function ImageFieldEditor({ label, value, onChange, placeholder }) {
             value={url}
             onChange={(e) => onChange(e.target.value)}
           />
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <input ref={inputRef} type="file" accept={ACCEPT} className="hidden" onChange={handleFile} />
             <button
               type="button"
               disabled={uploading || !portfolioId}
-              onClick={() => inputRef.current?.click()}
+              onClick={openFilePicker}
               className="inline-flex items-center justify-center px-3 py-1.5 text-sm font-medium rounded-lg border border-gray-300 dark:border-neutral-600 bg-white dark:bg-neutral-800 text-gray-700 dark:text-neutral-200 hover:bg-gray-50 dark:hover:bg-neutral-700 disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {uploading ? (
@@ -111,19 +137,52 @@ export function ImageFieldEditor({ label, value, onChange, placeholder }) {
           </div>
         </div>
         {showThumb && (
-          <div className="shrink-0 w-24 h-24 rounded-lg border border-gray-200 dark:border-neutral-600 overflow-hidden bg-gray-50 dark:bg-neutral-800">
-            <img
-              src={url.trim()}
-              alt=""
-              className="w-full h-full object-cover"
-              onError={(e) => {
-                e.target.style.display = "none";
-              }}
-            />
+          <div className="shrink-0 w-24 h-24 rounded-lg border border-gray-200 dark:border-neutral-600 overflow-hidden bg-gray-50 dark:bg-neutral-800 flex flex-col">
+            {recoveryEnabled && previewBroken ? (
+              <div className="flex flex-1 flex-col items-center justify-center gap-1 p-1 text-center">
+                <p className="text-[10px] leading-tight text-gray-600 dark:text-neutral-300">Preview unavailable</p>
+                <button
+                  type="button"
+                  className="text-[10px] font-medium text-blue-600 dark:text-blue-400 hover:underline"
+                  onClick={openFilePicker}
+                  disabled={uploading || !portfolioId}
+                >
+                  Replace
+                </button>
+                <button
+                  type="button"
+                  className="text-[10px] font-medium text-gray-600 dark:text-neutral-400 hover:underline"
+                  onClick={clearUrl}
+                >
+                  Clear
+                </button>
+              </div>
+            ) : (
+              <img
+                src={url.trim()}
+                alt=""
+                className="w-full h-full object-cover"
+                onLoad={() => setPreviewBroken(false)}
+                onError={handlePreviewError}
+              />
+            )}
           </div>
         )}
       </div>
-      {error && <p className="text-red-500 dark:text-red-400 text-sm mt-1">{error}</p>}
+      {error && (
+        <div className="mt-1 flex flex-wrap items-center gap-2">
+          <p className="text-red-500 dark:text-red-400 text-sm">{error}</p>
+          {recoveryEnabled && portfolioId && !uploading && (
+            <button
+              type="button"
+              className="text-sm font-medium text-blue-600 dark:text-blue-400 hover:underline"
+              onClick={openFilePicker}
+            >
+              Try upload again
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 }
