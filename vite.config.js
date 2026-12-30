@@ -34,6 +34,9 @@ export default defineConfig({
     "import.meta.env.FEATURE_RESUME_UPLOAD_ACCESSIBILITY_ENABLED": JSON.stringify(
       process.env.FEATURE_RESUME_UPLOAD_ACCESSIBILITY_ENABLED ?? ""
     ),
+    "import.meta.env.FEATURE_EDITOR_DRAFT_LOAD_RECOVERY_ENABLED": JSON.stringify(
+      process.env.FEATURE_EDITOR_DRAFT_LOAD_RECOVERY_ENABLED ?? ""
+    ),
   },
   resolve: {
     alias: {
