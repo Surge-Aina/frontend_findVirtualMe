@@ -3,6 +3,21 @@ import axios from "axios";
 import { Github, Globe, Instagram, Linkedin, Twitter } from "lucide-react";
 import { usePortfolioView } from "../context/PortfolioViewContext";
 import { sanitizeHttpHref } from "./featureUrlUtils";
+import { isPublicViewCurrentContentEnabled } from "@/shared/config/publicViewCurrentContent";
+
+const PORTFOLIO_SOCIAL_KEYS = ["github", "twitter", "linkedin", "instagram", "website"];
+
+function portfolioHasCurrentSocialLinks(links) {
+  if (!links || typeof links !== "object") return false;
+  return PORTFOLIO_SOCIAL_KEYS.some((key) => String(links[key] || "").trim());
+}
+
+function normalizeLegacySocialLinks(payload) {
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) return null;
+  const links = payload.links ?? payload;
+  if (!links || typeof links !== "object" || Array.isArray(links)) return null;
+  return links;
+}
 
 const PLATFORM_META = {
   github: { label: "GitHub", Icon: Github },
@@ -42,8 +57,14 @@ export default function SocialLinksBlock({ template, editorPreview, ...data }) {
   const ctx = usePortfolioView();
   const portfolioId = ctx?.portfolioId;
   const fallbackLinks = ctx?.socialLinks || {};
+  const currentContentEnabled = isPublicViewCurrentContentEnabled();
+  const portfolioHasLinks = portfolioHasCurrentSocialLinks(fallbackLinks);
+  const skipLegacySocialFetch = currentContentEnabled && portfolioHasLinks;
   const [remoteLinks, setRemoteLinks] = useState(null);
-  const [loading, setLoading] = useState(Boolean(portfolioId) && !editorPreview);
+  const [remoteLinksPortfolioId, setRemoteLinksPortfolioId] = useState(null);
+  const [loading, setLoading] = useState(
+    Boolean(portfolioId) && !editorPreview && !(currentContentEnabled && portfolioHasLinks)
+  );
 
   const platforms = useMemo(
     () => normalizePlatforms(data.platforms || data.showPlatforms),
@@ -57,15 +78,32 @@ export default function SocialLinksBlock({ template, editorPreview, ...data }) {
       setLoading(false);
       return undefined;
     }
+    if (currentContentEnabled && portfolioHasLinks) {
+      setRemoteLinks(null);
+      setRemoteLinksPortfolioId(null);
+      setLoading(false);
+      return undefined;
+    }
     let cancelled = false;
+    if (currentContentEnabled) setLoading(true);
     const base = import.meta.env.VITE_BACKEND_API || "";
     axios
       .get(`${base}/api/social-links/${portfolioId}`)
       .then((res) => {
-        if (!cancelled) setRemoteLinks(res.data?.links || {});
+        if (!cancelled) {
+          if (currentContentEnabled) {
+            setRemoteLinks(normalizeLegacySocialLinks(res.data));
+            setRemoteLinksPortfolioId(portfolioId);
+          } else {
+            setRemoteLinks(res.data?.links || {});
+          }
+        }
       })
       .catch(() => {
-        if (!cancelled) setRemoteLinks(null);
+        if (!cancelled) {
+          setRemoteLinks(null);
+          if (currentContentEnabled) setRemoteLinksPortfolioId(null);
+        }
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -73,14 +111,25 @@ export default function SocialLinksBlock({ template, editorPreview, ...data }) {
     return () => {
       cancelled = true;
     };
-  }, [portfolioId, editorPreview]);
+  }, [portfolioId, editorPreview, currentContentEnabled, skipLegacySocialFetch]);
 
-  const linkMap =
-    editorPreview
-      ? { ...PREVIEW_PLACEHOLDER_LINKS, ...fallbackLinks }
-      : remoteLinks && typeof remoteLinks === "object"
-        ? remoteLinks
-        : fallbackLinks;
+  const remoteForPortfolio =
+    remoteLinksPortfolioId === portfolioId && remoteLinks && typeof remoteLinks === "object"
+      ? remoteLinks
+      : null;
+
+  let linkMap;
+  if (editorPreview) {
+    linkMap = { ...PREVIEW_PLACEHOLDER_LINKS, ...fallbackLinks };
+  } else if (currentContentEnabled && portfolioHasCurrentSocialLinks(fallbackLinks)) {
+    linkMap = fallbackLinks;
+  } else if (!currentContentEnabled && remoteLinks && typeof remoteLinks === "object") {
+    linkMap = remoteLinks;
+  } else if (remoteForPortfolio) {
+    linkMap = remoteForPortfolio;
+  } else {
+    linkMap = fallbackLinks;
+  }
 
   const entries = Object.keys(PLATFORM_META)
     .filter((key) => platforms[key])

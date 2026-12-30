@@ -1,5 +1,15 @@
 /** Whether a section type has content that will render on the public site (for nav filtering). */
 
+export function isSectionVisible(section) {
+  return section?.visible !== false;
+}
+
+/** First section of type in portfolio order where visible is not false. */
+export function findFirstVisibleSectionByType(sections, type) {
+  const sorted = [...(sections || [])].sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+  return sorted.find((s) => s.type === type && isSectionVisible(s));
+}
+
 function hasServiceItems(data) {
   const items = Array.isArray(data?.items) ? data.items : [];
   return items.some((item) => String(item?.title || "").trim());
