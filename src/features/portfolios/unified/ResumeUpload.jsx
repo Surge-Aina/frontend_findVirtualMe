@@ -1,4 +1,6 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useId, useRef } from "react";
+import { isResumeUploadAccessibilityEnabled } from "./resumeUploadAccessibilityFlag";
+import { isAcceptedPdfFile, resumeFileValidationMessage } from "./resumeUploadValidation";
 import axiosAuth, { authFailureMessage } from "@/shared/api/axiosAuth";
 import { logApiError } from "@/shared/api/safeLog";
 import { toast } from "react-toastify";
@@ -7,12 +9,24 @@ import { startTracking, stopTracking, logPortfolioAction } from "@/shared/utils/
 import { ensureOnboardingSessionId } from "@/shared/utils/onboardingSession";
 import PortfolioTemplateOptions from "@/features/onboarding/components/PortfolioTemplateOptions";
 
+const FILE_INPUT_VISUALLY_HIDDEN =
+  "sr-only focus:static focus:not-sr-only focus:absolute focus:z-10 focus:m-2 focus:p-2 focus:rounded focus:ring-2 focus:ring-blue-600";
+
 export default function ResumeUpload() {
+  const a11yEnabled = isResumeUploadAccessibilityEnabled();
+  const fileInputId = useId();
+  const helperTextId = useId();
+  const validationAlertId = useId();
+  const fileInputRef = useRef(null);
+  const uploadInFlightRef = useRef(false);
+  const previewUrlRef = useRef(null);
+
   const [file, setFile] = useState(null);
   const [fileContent, setFileContent] = useState(null);
   const [loading, setLoading] = useState(false);
   const [uploaded, setUploaded] = useState(false);
   const [uploadError, setUploadError] = useState("");
+  const [localValidationError, setLocalValidationError] = useState("");
   const navigate = useNavigate();
 
   // session ID
@@ -38,30 +52,86 @@ export default function ResumeUpload() {
     };
   }, [sessionId]);
 
+  const revokePreviewUrl = () => {
+    if (previewUrlRef.current) {
+      URL.revokeObjectURL(previewUrlRef.current);
+      previewUrlRef.current = null;
+    }
+  };
+
+  useEffect(() => () => revokePreviewUrl(), []);
+
+  const setPdfPreview = (selectedFile) => {
+    revokePreviewUrl();
+    const pdfUrl = URL.createObjectURL(selectedFile);
+    previewUrlRef.current = pdfUrl;
+    setFileContent(pdfUrl);
+  };
+
   const handleFileChange = (e) => {
-    const selectedFile = e.target.files[0];
-    setFile(selectedFile);
+    const selectedFile = e.target.files?.[0];
     setUploaded(false);
 
-    if (!selectedFile) {
-      setFileContent(null);
+    if (!a11yEnabled) {
+      setFile(selectedFile);
+      if (!selectedFile) {
+        setFileContent(null);
+        return;
+      }
+      if (selectedFile.type === "text/plain") {
+        const reader = new FileReader();
+        reader.onload = () => setFileContent(reader.result);
+        reader.readAsText(selectedFile);
+      } else if (selectedFile.type === "application/pdf") {
+        const pdfUrl = URL.createObjectURL(selectedFile);
+        setFileContent(pdfUrl);
+      } else {
+        setFileContent(null);
+      }
       return;
     }
 
-    if (selectedFile.type === "text/plain") {
-      const reader = new FileReader();
-      reader.onload = () => setFileContent(reader.result);
-      reader.readAsText(selectedFile);
-    } else if (selectedFile.type === "application/pdf") {
-      const pdfUrl = URL.createObjectURL(selectedFile);
-      setFileContent(pdfUrl);
-    } else {
+    setUploadError("");
+    if (!selectedFile) {
+      setFile(null);
       setFileContent(null);
+      setLocalValidationError("");
+      return;
     }
+
+    if (!isAcceptedPdfFile(selectedFile)) {
+      setLocalValidationError(resumeFileValidationMessage(selectedFile));
+      setFile(null);
+      setFileContent(null);
+      revokePreviewUrl();
+      if (fileInputRef.current) fileInputRef.current.value = "";
+      return;
+    }
+
+    setLocalValidationError("");
+    setFile(selectedFile);
+    setPdfPreview(selectedFile);
+  };
+
+  const handleRemoveFile = () => {
+    setFile(null);
+    setFileContent(null);
+    setLocalValidationError("");
+    setUploadError("");
+    revokePreviewUrl();
+    if (fileInputRef.current) fileInputRef.current.value = "";
   };
 
   const handleUpload = async () => {
     if (!file) return;
+    if (a11yEnabled) {
+      if (uploadInFlightRef.current) return;
+      if (!isAcceptedPdfFile(file)) {
+        setLocalValidationError(resumeFileValidationMessage(file));
+        return;
+      }
+      uploadInFlightRef.current = true;
+    }
 
     setLoading(true);
     setUploadError("");
@@ -118,6 +188,9 @@ export default function ResumeUpload() {
       }
     } finally {
       setLoading(false);
+      if (a11yEnabled) {
+        uploadInFlightRef.current = false;
+      }
     }
   };
 
@@ -175,20 +248,59 @@ export default function ResumeUpload() {
               </div>
             </div>
 
-            <label className="w-full bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 rounded-lg font-medium transition-all duration-300 hover:scale-105 shadow-lg cursor-pointer block text-center mb-4">
-              <span className="flex items-center justify-center">
-                Choose PDF File
-                <svg className="w-4 h-4 ml-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"
-                  />
-                </svg>
-              </span>
-              <input type="file" accept="application/pdf" onChange={handleFileChange} className="hidden" />
-            </label>
+            {a11yEnabled ? (
+              <div className="mb-4">
+                <label
+                  htmlFor={fileInputId}
+                  className="w-full bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 rounded-lg font-medium transition-all duration-300 shadow-lg cursor-pointer block text-center focus-within:ring-2 focus-within:ring-blue-400 focus-within:ring-offset-2"
+                >
+                  <span className="flex items-center justify-center">
+                    Choose PDF File
+                    <svg className="w-4 h-4 ml-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth={2}
+                        d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"
+                      />
+                    </svg>
+                  </span>
+                </label>
+                <input
+                  ref={fileInputRef}
+                  id={fileInputId}
+                  type="file"
+                  accept="application/pdf,.pdf"
+                  onChange={handleFileChange}
+                  disabled={loading}
+                  aria-describedby={`${helperTextId} ${localValidationError ? validationAlertId : ""}`.trim()}
+                  className={FILE_INPUT_VISUALLY_HIDDEN}
+                />
+                <p id={helperTextId} className="mt-2 text-sm text-slate-600 text-center">
+                  PDF, up to 5 MB
+                </p>
+                {localValidationError ? (
+                  <p id={validationAlertId} role="alert" className="mt-2 text-sm text-red-600 text-center">
+                    {localValidationError}
+                  </p>
+                ) : null}
+              </div>
+            ) : (
+              <label className="w-full bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 rounded-lg font-medium transition-all duration-300 hover:scale-105 shadow-lg cursor-pointer block text-center mb-4">
+                <span className="flex items-center justify-center">
+                  Choose PDF File
+                  <svg className="w-4 h-4 ml-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth={2}
+                      d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"
+                    />
+                  </svg>
+                </span>
+                <input type="file" accept="application/pdf" onChange={handleFileChange} className="hidden" />
+              </label>
+            )}
 
             {file && (
               <div className="mt-4 space-y-4">
@@ -201,7 +313,10 @@ export default function ResumeUpload() {
                   </p>
                 </div>
 
-                {file.type === "application/pdf" && fileContent && (
+                {fileContent &&
+                  (a11yEnabled
+                    ? isAcceptedPdfFile(file)
+                    : file.type === "application/pdf") && (
                   <iframe
                     src={fileContent}
                     title="PDF Preview"
@@ -210,6 +325,17 @@ export default function ResumeUpload() {
                     className="border rounded-lg bg-white"
                   />
                 )}
+
+                {a11yEnabled ? (
+                  <button
+                    type="button"
+                    className="w-full px-4 py-2 border border-slate-300 rounded-lg text-slate-700 hover:bg-slate-50"
+                    onClick={handleRemoveFile}
+                    disabled={loading}
+                  >
+                    Remove file
+                  </button>
+                ) : null}
 
                 <button
                   className="w-full px-6 py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-medium transition-all duration-300 hover:scale-105 shadow-lg disabled:opacity-50"

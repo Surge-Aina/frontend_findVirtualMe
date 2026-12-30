@@ -31,6 +31,9 @@ export default defineConfig({
     "import.meta.env.FEATURE_AUTH_RETURN_CONTINUITY_ENABLED": JSON.stringify(
       process.env.FEATURE_AUTH_RETURN_CONTINUITY_ENABLED ?? ""
     ),
+    "import.meta.env.FEATURE_RESUME_UPLOAD_ACCESSIBILITY_ENABLED": JSON.stringify(
+      process.env.FEATURE_RESUME_UPLOAD_ACCESSIBILITY_ENABLED ?? ""
+    ),
   },
   resolve: {
     alias: {
