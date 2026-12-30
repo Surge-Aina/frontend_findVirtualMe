@@ -63,3 +63,8 @@ export function signupHref(returnTo) {
 export function loginHref(returnTo) {
   return authFlowHref("/login", returnTo);
 }
+
+export function forgotPasswordHref(returnTo) {
+  if (!isAuthReturnContinuityEnabled()) return "/forgot-password";
+  return authFlowHref("/forgot-password", returnTo);
+}
