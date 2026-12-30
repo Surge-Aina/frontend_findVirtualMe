@@ -99,6 +99,7 @@ import ConfirmActionModal from "@/features/developer/ConfirmActionModal";
 import { PortfolioVersionHistoryPanel } from "./PortfolioVersionHistoryPanel";
 import { isEditorPublishFlowEnabled } from "@/shared/config/editorPublishFlow";
 import { isEditorUnsavedChangesEnabled } from "@/shared/config/editorUnsavedChanges";
+import { isEditorDraftLoadRecoveryEnabled } from "./editorDraftLoadRecoveryFlag";
 import { useEditorUnsavedChanges } from "./useEditorUnsavedChanges";
 import { PortfolioSlugField } from "./PortfolioSlugField";
 import { PortfolioPublishDialog } from "./PortfolioPublishDialog";
@@ -325,6 +326,32 @@ function MobileInspectorPanel({ tabId, panelVisible, children }) {
   return <div className={open ? "block" : "hidden"}>{children}</div>;
 }
 
+function PortfolioEditorDraftLoadRecovery({ error, onRetry }) {
+  let message = "Could not load your portfolio draft";
+  if (error?.kind === "not_found") {
+    message = "Portfolio not found";
+  } else if (error?.kind === "forbidden") {
+    message = "You cannot open this portfolio";
+  }
+  const showRetry = error?.kind === "network";
+  return (
+    <div className="flex flex-col items-center justify-center min-h-screen bg-gray-100 dark:bg-neutral-950 px-4">
+      <div role="alert" className="max-w-md text-center space-y-4">
+        <p className="text-gray-800 dark:text-neutral-200">{message}</p>
+        {showRetry ? (
+          <button
+            type="button"
+            className="px-4 py-2 rounded-md bg-blue-600 text-white hover:bg-blue-700"
+            onClick={onRetry}
+          >
+            Retry loading draft
+          </button>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
 export default function PortfolioEditor({ portfolioData: prefetched }) {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -336,6 +363,8 @@ export default function PortfolioEditor({ portfolioData: prefetched }) {
     prefetched ? clonePortfolio(prefetched) : null
   );
   const [loading, setLoading] = useState(!prefetched);
+  const [draftLoadError, setDraftLoadError] = useState(null);
+  const draftLoadRequestRef = useRef(0);
   const [saving, setSaving] = useState(false);
   const [structureBusy, setStructureBusy] = useState(false);
   const [addingSection, setAddingSection] = useState(false);
@@ -414,8 +443,40 @@ export default function PortfolioEditor({ portfolioData: prefetched }) {
 
   const loadEditorPortfolio = useCallback(
     async (portfolioId, publishedFallback = null) => {
+      const recoveryEnabled = isEditorDraftLoadRecoveryEnabled();
+      const requestId = recoveryEnabled ? (draftLoadRequestRef.current += 1) : 0;
+      const isStale = () =>
+        recoveryEnabled && requestId !== draftLoadRequestRef.current;
+
+      const recordDraftLoadFailure = (kind) => {
+        setDraftLoadError({ kind });
+        setPortfolio(null);
+        portfolioRef.current = null;
+        setOriginalPortfolio(null);
+        setPublishedBaseline(null);
+        setHasUnpublishedDraft(false);
+        setDraftSource("owner");
+        setDraftApprovalState(null);
+      };
+
       try {
         const draftRes = await portfolioApi.getDraft(portfolioId);
+        if (isStale()) return;
+        if (recoveryEnabled) {
+          setDraftLoadError(null);
+          if (!draftRes.data?.published) {
+            recordDraftLoadFailure("network");
+            return;
+          }
+          const hasDraftPayload =
+            draftRes.data?.draft ||
+            draftRes.data?.published ||
+            draftRes.data?.hasDraft;
+          if (!hasDraftPayload) {
+            recordDraftLoadFailure("network");
+            return;
+          }
+        }
         setDraftsEnabled(true);
         const detail = {
           published: draftRes.data?.published,
@@ -425,19 +486,35 @@ export default function PortfolioEditor({ portfolioData: prefetched }) {
         applyDraftDetail(detail);
         return;
       } catch (err) {
+        if (isStale()) return;
         if (isPortfolioDraftsDisabledError(err)) {
+          if (recoveryEnabled) setDraftLoadError(null);
           setDraftsEnabled(false);
           setHasUnpublishedDraft(false);
           setDraftSource("owner");
           setDraftApprovalState(null);
           setPublishedBaseline(null);
           const doc = publishedFallback || (await portfolioApi.getById(portfolioId)).data;
+          if (isStale()) return;
           setPortfolio(doc);
+          portfolioRef.current = doc;
           setOriginalPortfolio(clonePortfolio(doc));
+          return;
+        }
+        if (recoveryEnabled) {
+          const status = err?.response?.status;
+          if (status === 404) {
+            recordDraftLoadFailure("not_found");
+          } else if (status === 401 || status === 403) {
+            recordDraftLoadFailure("forbidden");
+          } else {
+            recordDraftLoadFailure("network");
+          }
           return;
         }
         const res = await portfolioApi.getById(portfolioId);
         setPortfolio(res.data);
+        portfolioRef.current = res.data;
         setOriginalPortfolio(clonePortfolio(res.data));
       }
     },
@@ -445,9 +522,23 @@ export default function PortfolioEditor({ portfolioData: prefetched }) {
   );
 
   useEffect(() => {
+    if (isEditorDraftLoadRecoveryEnabled() && id) {
+      draftLoadRequestRef.current += 1;
+      setDraftLoadError(null);
+      setPortfolio(null);
+      portfolioRef.current = null;
+      setOriginalPortfolio(null);
+      setPublishedBaseline(null);
+      setHasUnpublishedDraft(false);
+    }
+  }, [id]);
+
+  useEffect(() => {
     if (!id && !prefetched) return;
 
     let cancelled = false;
+    const recoveryEnabled = isEditorDraftLoadRecoveryEnabled();
+    const loadEpoch = recoveryEnabled ? draftLoadRequestRef.current + 1 : 0;
 
     const run = async () => {
       setLoading(true);
@@ -465,13 +556,20 @@ export default function PortfolioEditor({ portfolioData: prefetched }) {
       } catch {
         if (!cancelled) toast.error("Failed to load portfolio");
       } finally {
-        if (!cancelled) setLoading(false);
+        if (!cancelled) {
+          if (!recoveryEnabled || loadEpoch === draftLoadRequestRef.current) {
+            setLoading(false);
+          }
+        }
       }
     };
 
     run();
     return () => {
       cancelled = true;
+      if (recoveryEnabled) {
+        draftLoadRequestRef.current += 1;
+      }
     };
   }, [id, prefetched, loadEditorPortfolio]);
 
@@ -1308,6 +1406,32 @@ export default function PortfolioEditor({ portfolioData: prefetched }) {
       <div className="flex items-center justify-center min-h-screen bg-gray-100 dark:bg-neutral-950">
         <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 dark:border-blue-400" />
       </div>
+    );
+  }
+
+  if (isEditorDraftLoadRecoveryEnabled() && draftLoadError) {
+    return (
+      <PortfolioEditorDraftLoadRecovery
+        error={draftLoadError}
+        onRetry={() => {
+          const portfolioId = prefetched?._id || id;
+          if (!portfolioId) return;
+          const recoveryEnabled = isEditorDraftLoadRecoveryEnabled();
+          const retryEpoch = recoveryEnabled ? draftLoadRequestRef.current + 1 : 0;
+          setLoading(true);
+          loadEditorPortfolio(portfolioId, prefetched || null)
+            .catch(() => {
+              if (!recoveryEnabled || retryEpoch === draftLoadRequestRef.current) {
+                setDraftLoadError({ kind: "network" });
+              }
+            })
+            .finally(() => {
+              if (!recoveryEnabled || retryEpoch === draftLoadRequestRef.current) {
+                setLoading(false);
+              }
+            });
+        }}
+      />
     );
   }
 
