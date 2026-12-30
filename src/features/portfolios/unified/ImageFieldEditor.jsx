@@ -30,11 +30,12 @@ export function ImageFieldEditor({ label, value, onChange, placeholder }) {
   const showThumb = /^https?:\/\//i.test(url.trim());
 
   useEffect(() => {
+    if (!recoveryEnabled) return undefined;
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
     };
-  }, []);
+  }, [recoveryEnabled]);
 
   useEffect(() => {
     valueRef.current = url;
@@ -110,7 +111,7 @@ export function ImageFieldEditor({ label, value, onChange, placeholder }) {
         throw new Error(`Upload failed (${putRes.status})`);
       }
 
-      if (!mountedRef.current) return;
+      if (recoveryEnabled && !mountedRef.current) return;
 
       if (recoveryEnabled) {
         const valueUnchanged = valueRef.current === snapshotValue;
@@ -126,14 +127,14 @@ export function ImageFieldEditor({ label, value, onChange, placeholder }) {
 
       onChange(publicUrl);
     } catch (err) {
-      if (!mountedRef.current) return;
+      if (recoveryEnabled && !mountedRef.current) return;
       const msg =
         err.response?.data?.error ||
         err.message ||
         "Upload failed";
       setError(typeof msg === "string" ? msg : "Upload failed");
     } finally {
-      if (mountedRef.current) {
+      if (!recoveryEnabled || mountedRef.current) {
         setUploading(false);
       }
       if (recoveryEnabled) {

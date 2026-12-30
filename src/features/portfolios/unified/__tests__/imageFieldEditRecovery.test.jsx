@@ -39,6 +39,37 @@ describe("image field edit recovery", () => {
     expect(container.querySelector(".flex-wrap")).not.toBeInTheDocument();
   });
 
+  it.each([
+    ["unset", false],
+    ["false", false],
+    ["TRUE", false],
+  ])("when recovery is %s, still calls onChange after unmount", async (_label, flagEnabled) => {
+    isImageFieldEditRecoveryEnabled.mockReturnValue(flagEnabled);
+    let resolvePut;
+    const putPromise = new Promise((resolve) => {
+      resolvePut = resolve;
+    });
+    axiosAuth.post.mockResolvedValue({
+      data: { uploadUrl: "https://upload.example.test/put", publicUrl: "https://cdn.example.test/new.jpg" },
+    });
+    global.fetch.mockReturnValue(putPromise);
+
+    const onChange = jest.fn();
+    const { unmount } = renderWithId(<ImageFieldEditor label="Photo" value="" onChange={onChange} />);
+
+    const file = new File([new Uint8Array(100)], "a.png", { type: "image/png" });
+    const fileInput = document.querySelector('input[type="file"]');
+    await userEvent.upload(fileInput, file);
+    await waitFor(() => expect(axiosAuth.post).toHaveBeenCalled());
+
+    unmount();
+    resolvePut({ ok: true });
+
+    await waitFor(() =>
+      expect(onChange).toHaveBeenCalledWith("https://cdn.example.test/new.jpg")
+    );
+  });
+
   it("when recovery is off, hides broken preview with display none", () => {
     renderWithId(
       <ImageFieldEditor label="Photo" value="https://cdn.example.test/missing.jpg" onChange={jest.fn()} />
@@ -124,6 +155,30 @@ describe("image field edit recovery", () => {
 
       resolvePut({ ok: true });
       await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent(/current url was kept/i));
+      expect(onChange).not.toHaveBeenCalled();
+    });
+
+    it("does not call onChange after unmount when upload completes", async () => {
+      let resolvePut;
+      const putPromise = new Promise((resolve) => {
+        resolvePut = resolve;
+      });
+      axiosAuth.post.mockResolvedValue({
+        data: { uploadUrl: "https://upload.example.test/put", publicUrl: "https://cdn.example.test/new.jpg" },
+      });
+      global.fetch.mockReturnValue(putPromise);
+
+      const onChange = jest.fn();
+      const { unmount } = renderWithId(<ImageFieldEditor label="Photo" value="" onChange={onChange} />);
+
+      const file = new File([new Uint8Array(100)], "a.png", { type: "image/png" });
+      await userEvent.upload(document.querySelector('input[type="file"]'), file);
+      await waitFor(() => expect(axiosAuth.post).toHaveBeenCalled());
+
+      unmount();
+      resolvePut({ ok: true });
+
+      await new Promise((r) => setTimeout(r, 50));
       expect(onChange).not.toHaveBeenCalled();
     });
 
