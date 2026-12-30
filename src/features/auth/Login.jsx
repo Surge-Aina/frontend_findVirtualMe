@@ -4,6 +4,7 @@ import { AuthContext } from "@/shared/context/AuthContext.jsx";
 import MaintenanceNotice from "@/shared/components/MaintenanceNotice";
 import { useMaintenance } from "@/shared/maintenance/MaintenanceProvider";
 import PhoneLoginSection from "@/features/auth/phoneLogin/PhoneLoginSection";
+import { isPasswordRecoveryA11yEnabled } from "@/shared/config/passwordRecoveryA11y";
 import { destinationAfterAuth, signupHref } from "@/shared/utils/authReturnContinuity";
 
 export default function Login() {
@@ -15,6 +16,7 @@ export default function Login() {
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const { active: maintenanceActive } = useMaintenance();
+  const passwordRecoveryA11y = isPasswordRecoveryA11yEnabled();
 
   const handleChange = (e) => {
     setForm({ ...form, [e.target.name]: e.target.value });
@@ -84,6 +86,16 @@ export default function Login() {
             onChange={handleChange}
             className="w-full px-4 py-2 border border-slate-200 dark:border-neutral-600 dark:bg-neutral-800 dark:text-neutral-100 dark:placeholder:text-neutral-500 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-400"
           />
+          {passwordRecoveryA11y ? (
+            <div className="mt-2 text-right">
+              <Link
+                to="/forgot-password"
+                className="text-sm text-blue-600 dark:text-blue-400 font-medium hover:underline"
+              >
+                Forgot password?
+              </Link>
+            </div>
+          ) : null}
         </div>
         {error && (
           <p role="alert" className="text-sm text-red-600 dark:text-red-400">
