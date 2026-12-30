@@ -1,4 +1,4 @@
-import React, { useContext, useEffect, useState } from "react";
+import React, { useCallback, useContext, useEffect, useRef, useState } from "react";
 import ProgressBar from "./ProgressBar";
 import GoalSelection from "./GoalSelection";
 import IndustrySelection from "./IndustrySelection";
@@ -10,22 +10,26 @@ import OnboardingProfileSummary from "./OnboardingProfileSummary";
 import OnboardingAccountStep from "./OnboardingAccountStep";
 import axios from "axios";
 import { toast } from "react-toastify";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { AuthContext } from "@/shared/context/AuthContext";
+import { isOnboardingCompletionRecoveryEnabled } from "@/shared/config/onboardingCompletionRecovery";
 import { ensureOnboardingSessionId } from "@/shared/utils/onboardingSession";
 import { logApiError } from "@/shared/api/safeLog";
 
-// main onboarding flow component
 const backendUrl = import.meta.env.VITE_BACKEND_API;
+
+function buildSignupPayload(payload) {
+  const { account: _account, ...rest } = payload;
+  return rest;
+}
+
 export default function OnboardingFlow() {
   const navigate = useNavigate();
   const [error, setError] = useState("");
   const [countdown, setCountdown] = useState(5);
-  // track which step the user is on
   const [currentStep, setCurrentStep] = useState("account");
   const { login } = useContext(AuthContext);
 
-  // store all user input data for onboarding
   const [data, setData] = useState({
     goal: null,
     industry: null,
@@ -36,38 +40,25 @@ export default function OnboardingFlow() {
     file: null,
   });
 
+  const recoveryOn = isOnboardingCompletionRecoveryEnabled();
+  const [submitting, setSubmitting] = useState(false);
+  const [completionPhase, setCompletionPhase] = useState(null);
+  const [signupErrorKind, setSignupErrorKind] = useState(null);
+  const completionStartedRef = useRef(false);
+  const mountedRef = useRef(true);
+  const dataRef = useRef(data);
+  dataRef.current = data;
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
   const isBusinessGoal = data.goal === "grow-business";
   const usesStickyFooter = ["account", "userInfo", "skills"].includes(currentStep);
 
-  /* 
-  ** Version that was skipping to user info from file upload:
-  **
-  // handle selection of main goal
-  const handleGoalSelect = (goal) => {
-    setData((prev) => ({ ...prev, goal }));
-    // if user is a business, skip to complete
-   /
-    if (data.file) {
-      // If file uploaded, skip directly to user info
-      setCurrentStep("userInfo");
-    } else {
-      // Normal path
-      if (goal === "grow-business") {
-        setCurrentStep("userInfo");
-      } else {
-        setCurrentStep("industry");
-      }
-    }
-      
-  };
-
-   const handleFileUpload = (file) => {
-    setData((prev) => ({ ...prev, file }));
-    // set in auth context so it's available after login/navigation
-    if (typeof setPendingFile === "function") setPendingFile(file);
-    setCurrentStep("userInfo"); // skip straight ahead
-  };
-  */
   const handleAccountComplete = (account) => {
     setData((prev) => ({ ...prev, account }));
     setCurrentStep("goal");
@@ -78,10 +69,8 @@ export default function OnboardingFlow() {
     setCurrentStep("industry");
   };
 
-  // handle selection of industry
   const handleIndustrySelect = (industry) => {
     setData((prev) => ({ ...prev, industry }));
-    // if tech, show experience step, else go to skills
     if (industry === "tech") {
       setCurrentStep("experience");
     } else {
@@ -89,25 +78,21 @@ export default function OnboardingFlow() {
     }
   };
 
-  // selection of experience level
   const handleExperienceSelect = (experience) => {
     setData((prev) => ({ ...prev, experience }));
     setCurrentStep("skills");
   };
 
-  // completion of skills selection
   const handleSkillsComplete = (skills) => {
     setData((prev) => ({ ...prev, skills }));
     setCurrentStep("userInfo");
   };
 
-  // completion of user info form
   const handleUserInfoComplete = (userInfo) => {
     setData((prev) => ({ ...prev, userInfo }));
     setCurrentStep("complete");
   };
 
-  // go back to previous step depending on current step
   const goBack = () => {
     switch (currentStep) {
       case "goal":
@@ -134,7 +119,6 @@ export default function OnboardingFlow() {
     }
   };
 
-  // get the labels for each step to show in progress bar
   const getStepLabels = () => {
     const steps = ["Account", "Goal", "Industry"];
     if (data.industry === "tech") {
@@ -144,20 +128,8 @@ export default function OnboardingFlow() {
     return steps;
   };
 
-  // get the current step number for progress bar
-  // const getCurrentStepNumber = () => {
-  //   const steps = ["goal", "industry", "experience", "skills", "userInfo"];
-  //   let stepIndex = steps.indexOf(currentStep) + 1;
-  //   // adjust for skipped steps
-  //   if (data.goal === "grow-business" && currentStep === "userInfo") return 2;
-  //   if (data.industry !== "tech" && currentStep === "skills") stepIndex -= 1;
-  //   if (data.industry !== "tech" && currentStep === "userInfo") stepIndex -= 1;
-  //   return stepIndex;
-  // };
-
-  // get the current step number for progress bar
   const getCurrentStepNumber = () => {
-    const stepOrder = getStepLabels(); // always stay aligned
+    const stepOrder = getStepLabels();
     const stepsMap = {
       account: "Account",
       goal: "Goal",
@@ -166,65 +138,171 @@ export default function OnboardingFlow() {
       skills: "Skills",
       userInfo: "Profile",
     };
-
     const currentLabel = stepsMap[currentStep];
     const index = stepOrder.indexOf(currentLabel);
     return index >= 0 ? index + 1 : 1;
   };
 
-  //send data to backend when they finish onboarding
-  useEffect(() => {
-    if (currentStep === "complete") {
-      setError("");
-      setCountdown(5);
-      //send data to backend
-        const sendData = async () => {
-        try {
-          const storedSessionId = localStorage.getItem("onboardingSessionId");
-          const sessionId = storedSessionId ? ensureOnboardingSessionId() : "";
-          const res = await axios.post(`${backendUrl}/api/users`, {
-            data: sessionId ? { ...data, sessionId } : data,
-          });
-          localStorage.removeItem("onboardingSessionId");
-          const signInPassword = data.account?.password || data.userInfo?.password;
-          login(res.data.user.email, signInPassword);
-          //userId = res.data.user._id;---------------
-          // wait before redirect
-          const timer = setTimeout(() => {
-            //navigate(`/onboarding_info/${userId}`);------------
-            navigate("/dashboard");
-          }, 4000);
-          return () => clearTimeout(timer);
-        } catch (error) {
-          const message =
-            error?.response?.data?.message ||
-            "Could not finish account setup. Please try again.";
-          setError(message);
-          toast.error("Error setting up profile!");
-          logApiError(error, "Signup failed");
-        }
-      };
+  const handleBackToProfile = () => {
+    completionStartedRef.current = false;
+    setCompletionPhase(null);
+    setSignupErrorKind(null);
+    setError("");
+    setCurrentStep("userInfo");
+  };
 
-      sendData();
+  const runRecoveryCompletion = useCallback(async () => {
+    if (!mountedRef.current) return;
+    setSubmitting(true);
+    setCompletionPhase("pending");
+    setSignupErrorKind(null);
+    setError("");
+    try {
+      const payload = dataRef.current;
+      const signupBody = buildSignupPayload(payload);
+      const storedSessionId = localStorage.getItem("onboardingSessionId");
+      const sessionId = storedSessionId ? ensureOnboardingSessionId() : "";
+      const postData = sessionId ? { ...signupBody, sessionId } : signupBody;
+
+      const res = await axios.post(`${backendUrl}/api/users`, { data: postData });
+      if (!mountedRef.current) return;
+      localStorage.removeItem("onboardingSessionId");
+
+      const signInPassword = payload.userInfo?.password || payload.account?.password;
+      try {
+        await login(res.data.user.email, signInPassword);
+        if (!mountedRef.current) return;
+        navigate("/dashboard");
+      } catch (signInErr) {
+        logApiError(signInErr, "Onboarding sign-in after signup failed");
+        if (!mountedRef.current) return;
+        setCompletionPhase("signInFailed");
+      }
+    } catch (submitError) {
+      logApiError(submitError, "Signup failed");
+      if (!mountedRef.current) return;
+      const status = submitError?.response?.status;
+      const message = String(submitError?.response?.data?.message || "").toLowerCase();
+      const isDuplicate =
+        status === 409 ||
+        message.includes("already exists") ||
+        message.includes("duplicate");
+      setSignupErrorKind(isDuplicate ? "duplicate" : "generic");
+      setCompletionPhase("signupFailed");
+      toast.error("Error setting up profile!");
+    } finally {
+      if (mountedRef.current) setSubmitting(false);
     }
+  }, [login, navigate]);
+
+  useEffect(() => {
+    if (recoveryOn) return;
+    if (currentStep !== "complete") return;
+
+    setError("");
+    setCountdown(5);
+    const sendData = async () => {
+      try {
+        const storedSessionId = localStorage.getItem("onboardingSessionId");
+        const sessionId = storedSessionId ? ensureOnboardingSessionId() : "";
+        const res = await axios.post(`${backendUrl}/api/users`, {
+          data: sessionId ? { ...data, sessionId } : data,
+        });
+        localStorage.removeItem("onboardingSessionId");
+        const signInPassword = data.account?.password || data.userInfo?.password;
+        login(res.data.user.email, signInPassword);
+        setTimeout(() => {
+          navigate("/dashboard");
+        }, 4000);
+      } catch (submitErr) {
+        const message =
+          submitErr?.response?.data?.message || "Could not finish account setup. Please try again.";
+        setError(message);
+        toast.error("Error setting up profile!");
+        logApiError(submitErr, "Signup failed");
+      }
+    };
+
+    sendData();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- main parity: run on step only
   }, [currentStep]);
 
   useEffect(() => {
-    if (!error) return; // only run if there's an error
+    if (!recoveryOn) return;
+    if (currentStep !== "complete") {
+      completionStartedRef.current = false;
+      return;
+    }
+    if (completionStartedRef.current) return;
+    completionStartedRef.current = true;
+    runRecoveryCompletion();
+  }, [currentStep, recoveryOn, runRecoveryCompletion]);
+
+  useEffect(() => {
+    if (!error) return;
+    if (recoveryOn) return;
     if (countdown === 0) {
       setCurrentStep("userInfo");
       return;
     }
-
     const timer = setTimeout(() => {
       setCountdown((prev) => prev - 1);
     }, 1000);
-
     return () => clearTimeout(timer);
-  }, [countdown, error]);
+  }, [countdown, error, recoveryOn]);
 
-  // show completion screen if onboarding is done
   if (currentStep === "complete") {
+    if (recoveryOn) {
+      if (completionPhase === "signupFailed") {
+        return (
+          <div className="min-h-screen flex items-center justify-center p-6">
+            <div role="alert" className="text-center max-w-lg text-red-600">
+              {signupErrorKind === "duplicate" ? (
+                <>
+                  <p>Email or username already exists.</p>
+                  <p className="mt-4">
+                    <Link to="/login" className="text-blue-700 underline hover:text-blue-900">
+                      Sign in
+                    </Link>
+                  </p>
+                </>
+              ) : (
+                <p>We could not finish setting up your account. Please check your details and try again.</p>
+              )}
+              <button
+                type="button"
+                onClick={handleBackToProfile}
+                className="mt-6 inline-flex items-center justify-center rounded-lg bg-blue-600 px-8 py-3 text-white font-semibold hover:bg-blue-700"
+              >
+                Back to profile
+              </button>
+            </div>
+          </div>
+        );
+      }
+      if (completionPhase === "signInFailed") {
+        return (
+          <div className="min-h-screen flex items-center justify-center p-6">
+            <div className="text-center max-w-lg">
+              <p>Your account was created. Sign in to continue.</p>
+              <p className="mt-4">
+                <Link to="/login" className="text-blue-700 underline hover:text-blue-900">
+                  Sign in
+                </Link>
+              </p>
+            </div>
+          </div>
+        );
+      }
+      return (
+        <div className="min-h-screen flex items-center justify-center p-6">
+          <p role="status" className="text-lg text-gray-800">
+            {submitting ? "Setting up your profile…" : "Setting up your profile…"}
+          </p>
+        </div>
+      );
+    }
+
     return (
       <div>
         {error ? (
@@ -245,13 +323,8 @@ export default function OnboardingFlow() {
               </div>
               <h1 className="mb-4 text-gray-900">Welcome to FindVirtual.me!</h1>
               <p className="text-gray-600 mb-8">
-                {/* {data.goal === "grow-business"
-                  ? "Redirecting you to the business dashboard..."
-                  : "Your profile is all set up! You can now start building your presence and connecting with opportunities."} */}
                 Your profile is all set up! You can now start building your presence and connecting with opportunities.
               </p>
-              {/* show profile summary if not a business user */}
-
               <OnboardingProfileSummary data={data} className="mb-8" />
               <button
                 type="button"
@@ -267,27 +340,21 @@ export default function OnboardingFlow() {
     );
   }
 
-  // render onboarding steps and progress bar
   return (
     <div
       className={`min-h-screen bg-gray-50 p-6 ${usesStickyFooter ? "pb-32" : ""}`}
       data-cy="onboarding-container"
     >
       <div className="max-w-6xl mx-auto">
-        {/* show progress bar at the top */}
         <ProgressBar
           currentStep={getCurrentStepNumber()}
           totalSteps={getStepLabels().length}
           stepLabels={getStepLabels()}
         />
         <div className="mt-12">
-          {/* show goal selection step */}
           {currentStep === "account" && (
             <div data-cy="step-account">
-              <OnboardingAccountStep
-                formId="onboarding-account-form"
-                onComplete={handleAccountComplete}
-              />
+              <OnboardingAccountStep formId="onboarding-account-form" onComplete={handleAccountComplete} />
             </div>
           )}
           {currentStep === "goal" && (
@@ -295,25 +362,16 @@ export default function OnboardingFlow() {
               <GoalSelection onSelect={handleGoalSelect} />
             </div>
           )}
-          {/* show industry selection step */}
           {currentStep === "industry" && (
             <div data-cy="step-industry">
-              {" "}
-              <IndustrySelection
-                onSelect={handleIndustrySelect}
-                onBack={goBack}
-                isBusinessGoal={isBusinessGoal}
-              />
+              <IndustrySelection onSelect={handleIndustrySelect} onBack={goBack} isBusinessGoal={isBusinessGoal} />
             </div>
           )}
-          {/* show experience selection step */}
           {currentStep === "experience" && (
             <div data-cy="step-experience">
-              {" "}
-              <ExperienceSelection onSelect={handleExperienceSelect} onBack={goBack} />{" "}
+              <ExperienceSelection onSelect={handleExperienceSelect} onBack={goBack} />
             </div>
           )}
-          {/* show skills selection step */}
           {currentStep === "skills" && (
             <div data-cy="step-skills">
               <SkillsSelection
@@ -324,18 +382,17 @@ export default function OnboardingFlow() {
               />
             </div>
           )}
-          {/* show user info form step */}
           {currentStep === "userInfo" && (
             <div data-cy="step-userInfo">
-              {" "}
               <UserInfoForm
                 formId="onboarding-user-form"
                 hideInlineActions
                 account={data.account}
+                initialUserInfo={recoveryOn ? data.userInfo : null}
                 isBusinessGoal={isBusinessGoal}
                 onComplete={handleUserInfoComplete}
                 onBack={goBack}
-              />{" "}
+              />
             </div>
           )}
         </div>

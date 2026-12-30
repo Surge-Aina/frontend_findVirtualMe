@@ -3,6 +3,22 @@ import { render, screen, fireEvent } from "@testing-library/react";
 import UserInfoForm from "../components/UserInfoForm";
 
 describe("UserInfoForm business validation", () => {
+  it("prefills profile fields from initialUserInfo", () => {
+    render(
+      <UserInfoForm
+        isBusinessGoal
+        onComplete={jest.fn()}
+        onBack={jest.fn()}
+        account={{ firstName: "Demo", lastName: "Baker", email: "demo@example.test", password: "Passw0rd!" }}
+        initialUserInfo={{ username: "demobaker", phone: "555-0100", location: "Austin, TX", businessName: "Demo Crumb Bakery 3" }}
+      />
+    );
+    expect(screen.getByDisplayValue("demobaker")).toBeInTheDocument();
+    expect(screen.getByDisplayValue("555-0100")).toBeInTheDocument();
+    expect(screen.getByDisplayValue("Austin, TX")).toBeInTheDocument();
+    expect(screen.getByDisplayValue("Demo Crumb Bakery 3")).toBeInTheDocument();
+  });
+
   it("shows phone error and focuses the phone field when blank", () => {
     const onComplete = jest.fn();
     render(
