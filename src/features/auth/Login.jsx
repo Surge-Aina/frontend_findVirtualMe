@@ -5,7 +5,7 @@ import MaintenanceNotice from "@/shared/components/MaintenanceNotice";
 import { useMaintenance } from "@/shared/maintenance/MaintenanceProvider";
 import PhoneLoginSection from "@/features/auth/phoneLogin/PhoneLoginSection";
 import { isPasswordRecoveryA11yEnabled } from "@/shared/config/passwordRecoveryA11y";
-import { destinationAfterAuth, forgotPasswordHref, signupHref } from "@/shared/utils/authReturnContinuity";
+import { destinationAfterAuth, signupHref } from "@/shared/utils/authReturnContinuity";
 
 export default function Login() {
   const { login } = useContext(AuthContext);
@@ -89,7 +89,7 @@ export default function Login() {
           {passwordRecoveryA11y ? (
             <div className="mt-2 text-right">
               <Link
-                to={forgotPasswordHref(returnTo)}
+                to="/forgot-password"
                 className="text-sm text-blue-600 dark:text-blue-400 font-medium hover:underline"
               >
                 Forgot password?

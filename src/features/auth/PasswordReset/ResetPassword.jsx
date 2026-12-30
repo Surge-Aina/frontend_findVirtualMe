@@ -1,9 +1,8 @@
-import { useState, useId } from "react";
-import { Link, useParams, useNavigate, useSearchParams } from "react-router-dom";
+import { useRef, useState, useId } from "react";
+import { Link, useParams, useNavigate } from "react-router-dom";
 import axios from "axios";
 import { Eye, EyeOff } from "lucide-react";
 import { isPasswordRecoveryA11yEnabled } from "@/shared/config/passwordRecoveryA11y";
-import { loginHref } from "@/shared/utils/authReturnContinuity";
 
 const shellLegacyClass = "w-full max-w-md bg-white rounded-2xl shadow border border-gray-200 p-8";
 const shellA11yClass =
@@ -16,10 +15,9 @@ const inputA11yClass =
 export default function ResetPassword() {
   const { token } = useParams();
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
-  const returnTo = searchParams.get("returnTo");
   const apiUrl = import.meta.env.VITE_BACKEND_API;
   const a11yOn = isPasswordRecoveryA11yEnabled();
+  const submitLockRef = useRef(false);
 
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -30,6 +28,8 @@ export default function ResetPassword() {
 
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(false);
+  const [succeeded, setSucceeded] = useState(false);
+  const [showForgotLink, setShowForgotLink] = useState(false);
 
   const newPasswordId = useId();
   const confirmPasswordId = useId();
@@ -54,6 +54,8 @@ export default function ResetPassword() {
   const handleSubmit = async (e) => {
     e.preventDefault();
 
+    if (a11yOn && (submitLockRef.current || succeeded)) return;
+
     if (!password || !confirmPassword) {
       setMessage(a11yOn ? "All fields are required." : "All fields are required");
       return;
@@ -66,33 +68,44 @@ export default function ResetPassword() {
 
     if (!isValidPassword) {
       setMessage(
-        a11yOn
-          ? "Password does not meet the requirements below."
-          : "Password does not meet requirements"
+        a11yOn ? "Password does not meet the requirements below." : "Password does not meet requirements"
       );
       return;
     }
 
     try {
+      if (a11yOn) submitLockRef.current = true;
       setLoading(true);
       setMessage("");
+      setShowForgotLink(false);
 
       await axios.post(`${apiUrl}/api/auth/reset-password/${token}`, { password });
 
-      const successText = "Password reset successful! Redirecting to sign in...";
-      setMessage(successText);
+      if (a11yOn) {
+        setSucceeded(true);
+        setMessage("Password reset successful.");
+        navigate("/login");
+        return;
+      }
 
+      setMessage("Password reset successful! Redirecting...");
       setTimeout(() => {
-        navigate(a11yOn ? loginHref(returnTo) : "/");
+        navigate("/");
       }, 2000);
     } catch (err) {
-      setMessage(err.response?.data?.message || "Invalid or expired reset link");
+      if (a11yOn) {
+        setMessage("This reset link is invalid or has expired.");
+        setShowForgotLink(true);
+      } else {
+        setMessage(err.response?.data?.message || "Invalid or expired reset link");
+      }
     } finally {
       setLoading(false);
+      if (a11yOn) submitLockRef.current = false;
     }
   };
 
-  const messageIsSuccess = message.toLowerCase().includes("successful");
+  const messageIsSuccess = !a11yOn && message.toLowerCase().includes("successful");
 
   if (!a11yOn) {
     return (
@@ -161,11 +174,7 @@ export default function ResetPassword() {
           </form>
 
           {message && (
-            <p
-              className={`mt-4 text-center text-sm ${
-                messageIsSuccess ? "text-green-600" : "text-red-500"
-              }`}
-            >
+            <p className={`mt-4 text-center text-sm ${messageIsSuccess ? "text-green-600" : "text-red-500"}`}>
               {message}
             </p>
           )}
@@ -173,6 +182,8 @@ export default function ResetPassword() {
       </div>
     );
   }
+
+  const formDisabled = loading || succeeded;
 
   return (
     <main className="min-h-[calc(100vh-80px)] flex items-center justify-center px-4 py-10">
@@ -201,7 +212,7 @@ export default function ResetPassword() {
               onChange={(e) => setPassword(e.target.value)}
               className={inputA11yClass}
               aria-describedby={requirementsId}
-              disabled={loading}
+              disabled={formDisabled}
             />
 
             <button
@@ -214,6 +225,7 @@ export default function ResetPassword() {
               }
               className="absolute right-3 top-[calc(50%+0.75rem)] flex items-center text-gray-500 dark:text-neutral-400"
               aria-label={showPassword.new ? "Hide new password" : "Show new password"}
+              aria-pressed={showPassword.new}
             >
               {showPassword.new ? <EyeOff size={18} aria-hidden /> : <Eye size={18} aria-hidden />}
             </button>
@@ -235,7 +247,7 @@ export default function ResetPassword() {
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
               className={inputA11yClass}
-              disabled={loading}
+              disabled={formDisabled}
             />
 
             <button
@@ -247,7 +259,8 @@ export default function ResetPassword() {
                 }))
               }
               className="absolute right-3 top-[calc(50%+0.75rem)] flex items-center text-gray-500 dark:text-neutral-400"
-              aria-label={showPassword.confirm ? "Hide confirm password" : "Show confirm password"}
+              aria-label={showPassword.confirm ? "Hide confirmation password" : "Show confirmation password"}
+              aria-pressed={showPassword.confirm}
             >
               {showPassword.confirm ? <EyeOff size={18} aria-hidden /> : <Eye size={18} aria-hidden />}
             </button>
@@ -263,7 +276,7 @@ export default function ResetPassword() {
 
           <button
             type="submit"
-            disabled={loading}
+            disabled={formDisabled}
             className="w-full bg-slate-800 dark:bg-slate-700 text-white py-2 rounded-lg hover:bg-slate-700 dark:hover:bg-slate-600 transition-colors disabled:opacity-60"
           >
             {loading ? "Resetting..." : "Reset password"}
@@ -273,17 +286,25 @@ export default function ResetPassword() {
         {message ? (
           <p
             id={statusId}
-            role={messageIsSuccess ? "status" : "alert"}
+            role={succeeded ? "status" : "alert"}
             className={`mt-4 text-center text-sm ${
-              messageIsSuccess ? "text-green-600 dark:text-green-400" : "text-red-600 dark:text-red-400"
+              succeeded ? "text-green-600 dark:text-green-400" : "text-red-600 dark:text-red-400"
             }`}
           >
             {message}
           </p>
         ) : null}
 
+        {showForgotLink ? (
+          <p className="mt-4 text-center text-sm">
+            <Link to="/forgot-password" className="text-blue-600 dark:text-blue-400 font-medium hover:underline">
+              Request a new reset link
+            </Link>
+          </p>
+        ) : null}
+
         <p className="mt-6 text-center text-sm text-slate-600 dark:text-neutral-400">
-          <Link to={loginHref(returnTo)} className="text-blue-600 dark:text-blue-400 font-medium hover:underline">
+          <Link to="/login" className="text-blue-600 dark:text-blue-400 font-medium hover:underline">
             Back to sign in
           </Link>
         </p>
