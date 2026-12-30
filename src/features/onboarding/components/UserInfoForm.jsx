@@ -1,5 +1,20 @@
 import React, { useState } from "react";
 
+function buildInitialUserInfo(account, initialUserInfo) {
+  return {
+    firstName: initialUserInfo?.firstName || account?.firstName || "",
+    lastName: initialUserInfo?.lastName || account?.lastName || "",
+    email: initialUserInfo?.email || account?.email || "",
+    phone: initialUserInfo?.phone || "",
+    location: initialUserInfo?.location || "",
+    bio: initialUserInfo?.bio || "",
+    password: initialUserInfo?.password || account?.password || "",
+    username: initialUserInfo?.username || "",
+    businessName: initialUserInfo?.businessName || "",
+    tagline: initialUserInfo?.tagline || "",
+  };
+}
+
 export default function UserInfoForm({
   onComplete,
   onBack,
@@ -7,19 +22,9 @@ export default function UserInfoForm({
   hideInlineActions = false,
   account = null,
   isBusinessGoal = false,
+  initialUserInfo = null,
 }) {
-  const [userInfo, setUserInfo] = useState({
-    firstName: account?.firstName || "",
-    lastName: account?.lastName || "",
-    email: account?.email || "",
-    phone: "",
-    location: "",
-    bio: "",
-    password: account?.password || "",
-    username: "",
-    businessName: "",
-    tagline: "",
-  });
+  const [userInfo, setUserInfo] = useState(() => buildInitialUserInfo(account, initialUserInfo));
 
   const [errors, setErrors] = useState({});
 
