@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import axiosAuth from "@/shared/api/axiosAuth";
 import { usePortfolioEditorId } from "./context/PortfolioEditorContext";
 import { editorLabelClass, editorInputClass } from "./portfolioEditorFieldClasses";
@@ -13,32 +13,54 @@ const MAX_BYTES = 5 * 1024 * 1024;
 export function ImageFieldEditor({ label, value, onChange, placeholder }) {
   const recoveryEnabled = isImageFieldEditRecoveryEnabled();
   const { portfolioId } = usePortfolioEditorId();
-  const inputRef = useRef(null);
+  const fileInputRef = useRef(null);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState(null);
-  const [previewBroken, setPreviewBroken] = useState(false);
+  const [brokenThumbUrl, setBrokenThumbUrl] = useState(null);
+  const [uploadStatus, setUploadStatus] = useState("");
+  const valueRef = useRef(value || "");
+  const portfolioIdRef = useRef(portfolioId);
+  const uploadInFlightRef = useRef(false);
+  const mountedRef = useRef(true);
+  const textInputId = useId();
+  const errorId = useId();
+  const uploadStatusId = useId();
 
   const url = value || "";
   const showThumb = /^https?:\/\//i.test(url.trim());
 
   useEffect(() => {
-    setPreviewBroken(false);
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    valueRef.current = url;
+    setBrokenThumbUrl((prev) => (prev && prev !== url.trim() ? null : prev));
   }, [url]);
 
-  const openFilePicker = () => {
-    inputRef.current?.click();
-  };
+  useEffect(() => {
+    portfolioIdRef.current = portfolioId;
+  }, [portfolioId]);
 
-  const clearUrl = () => {
-    setError(null);
-    setPreviewBroken(false);
-    onChange("");
+  const openFilePicker = () => {
+    fileInputRef.current?.click();
   };
 
   const handleFile = async (e) => {
     const file = e.target.files?.[0];
     e.target.value = "";
     if (!file) return;
+
+    if (recoveryEnabled) {
+      if (uploadInFlightRef.current) return;
+      if (file.size === 0) {
+        setError("Choose a non-empty image file.");
+        return;
+      }
+    }
 
     if (!portfolioId) {
       setError("Portfolio ID is missing; save and reload if this persists.");
@@ -55,7 +77,14 @@ export function ImageFieldEditor({ label, value, onChange, placeholder }) {
       return;
     }
 
+    const snapshotValue = valueRef.current;
+    const snapshotPortfolioId = portfolioIdRef.current;
+
     setError(null);
+    if (recoveryEnabled) {
+      setUploadStatus("");
+      uploadInFlightRef.current = true;
+    }
     setUploading(true);
     try {
       const { data } = await axiosAuth.post("/api/media/s3-upload-url", {
@@ -81,45 +110,88 @@ export function ImageFieldEditor({ label, value, onChange, placeholder }) {
         throw new Error(`Upload failed (${putRes.status})`);
       }
 
+      if (!mountedRef.current) return;
+
+      if (recoveryEnabled) {
+        const valueUnchanged = valueRef.current === snapshotValue;
+        const portfolioUnchanged = portfolioIdRef.current === snapshotPortfolioId;
+        if (valueUnchanged && portfolioUnchanged) {
+          onChange(publicUrl);
+          setUploadStatus("Image uploaded.");
+        } else {
+          setUploadStatus("Upload finished; the current URL was kept.");
+        }
+        return;
+      }
+
       onChange(publicUrl);
     } catch (err) {
+      if (!mountedRef.current) return;
       const msg =
         err.response?.data?.error ||
         err.message ||
         "Upload failed";
       setError(typeof msg === "string" ? msg : "Upload failed");
     } finally {
-      setUploading(false);
+      if (mountedRef.current) {
+        setUploading(false);
+      }
+      if (recoveryEnabled) {
+        uploadInFlightRef.current = false;
+      }
     }
   };
 
   const handlePreviewError = (e) => {
     if (recoveryEnabled) {
-      setPreviewBroken(true);
-      e.target.style.display = "none";
+      setBrokenThumbUrl(url.trim());
       return;
     }
     e.target.style.display = "none";
   };
 
+  const controlsRowClass = recoveryEnabled
+    ? "flex flex-wrap items-center gap-2"
+    : "flex items-center gap-2";
+
+  const thumbWrapClass = recoveryEnabled
+    ? "shrink-0 w-24 h-24 rounded-lg border border-gray-200 dark:border-neutral-600 overflow-hidden bg-gray-50 dark:bg-neutral-800 flex flex-col"
+    : "shrink-0 w-24 h-24 rounded-lg border border-gray-200 dark:border-neutral-600 overflow-hidden bg-gray-50 dark:bg-neutral-800";
+
+  const thumbBroken = recoveryEnabled && brokenThumbUrl === url.trim();
+
   return (
     <div>
-      <label className={editorLabelClass}>{label}</label>
+      {recoveryEnabled ? (
+        <label htmlFor={textInputId} className={editorLabelClass}>
+          {label}
+        </label>
+      ) : (
+        <label className={editorLabelClass}>{label}</label>
+      )}
       <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:gap-3">
         <div className="flex-1 min-w-0 space-y-2">
           <input
+            id={recoveryEnabled ? textInputId : undefined}
             type="text"
             placeholder={placeholder}
             className={editorInputClass}
             value={url}
             onChange={(e) => onChange(e.target.value)}
+            aria-describedby={
+              recoveryEnabled
+                ? [error ? errorId : null, uploadStatus ? uploadStatusId : null].filter(Boolean).join(" ") ||
+                  undefined
+                : undefined
+            }
+            aria-invalid={recoveryEnabled && error ? true : undefined}
           />
-          <div className="flex flex-wrap items-center gap-2">
-            <input ref={inputRef} type="file" accept={ACCEPT} className="hidden" onChange={handleFile} />
+          <div className={controlsRowClass}>
+            <input ref={fileInputRef} type="file" accept={ACCEPT} className="hidden" onChange={handleFile} />
             <button
               type="button"
               disabled={uploading || !portfolioId}
-              onClick={openFilePicker}
+              onClick={recoveryEnabled ? openFilePicker : () => fileInputRef.current?.click()}
               className="inline-flex items-center justify-center px-3 py-1.5 text-sm font-medium rounded-lg border border-gray-300 dark:border-neutral-600 bg-white dark:bg-neutral-800 text-gray-700 dark:text-neutral-200 hover:bg-gray-50 dark:hover:bg-neutral-700 disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {uploading ? (
@@ -137,52 +209,32 @@ export function ImageFieldEditor({ label, value, onChange, placeholder }) {
           </div>
         </div>
         {showThumb && (
-          <div className="shrink-0 w-24 h-24 rounded-lg border border-gray-200 dark:border-neutral-600 overflow-hidden bg-gray-50 dark:bg-neutral-800 flex flex-col">
-            {recoveryEnabled && previewBroken ? (
-              <div className="flex flex-1 flex-col items-center justify-center gap-1 p-1 text-center">
-                <p className="text-[10px] leading-tight text-gray-600 dark:text-neutral-300">Preview unavailable</p>
-                <button
-                  type="button"
-                  className="text-[10px] font-medium text-blue-600 dark:text-blue-400 hover:underline"
-                  onClick={openFilePicker}
-                  disabled={uploading || !portfolioId}
-                >
-                  Replace
-                </button>
-                <button
-                  type="button"
-                  className="text-[10px] font-medium text-gray-600 dark:text-neutral-400 hover:underline"
-                  onClick={clearUrl}
-                >
-                  Clear
-                </button>
-              </div>
-            ) : (
+          <div className={thumbWrapClass}>
+            {!thumbBroken ? (
               <img
+                key={recoveryEnabled ? url.trim() : undefined}
                 src={url.trim()}
                 alt=""
                 className="w-full h-full object-cover"
-                onLoad={() => setPreviewBroken(false)}
                 onError={handlePreviewError}
               />
-            )}
+            ) : null}
           </div>
         )}
       </div>
-      {error && (
-        <div className="mt-1 flex flex-wrap items-center gap-2">
-          <p className="text-red-500 dark:text-red-400 text-sm">{error}</p>
-          {recoveryEnabled && portfolioId && !uploading && (
-            <button
-              type="button"
-              className="text-sm font-medium text-blue-600 dark:text-blue-400 hover:underline"
-              onClick={openFilePicker}
-            >
-              Try upload again
-            </button>
-          )}
-        </div>
-      )}
+      {error &&
+        (recoveryEnabled ? (
+          <p id={errorId} role="alert" className="text-red-500 dark:text-red-400 text-sm mt-1">
+            {error}
+          </p>
+        ) : (
+          <p className="text-red-500 dark:text-red-400 text-sm mt-1">{error}</p>
+        ))}
+      {recoveryEnabled && uploadStatus ? (
+        <p id={uploadStatusId} role="status" className="sr-only">
+          {uploadStatus}
+        </p>
+      ) : null}
     </div>
   );
 }

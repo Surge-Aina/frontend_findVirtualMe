@@ -46,9 +46,6 @@ export default defineConfig({
     "import.meta.env.FEATURE_IMAGE_FIELD_EDIT_RECOVERY_ENABLED": JSON.stringify(
       process.env.FEATURE_IMAGE_FIELD_EDIT_RECOVERY_ENABLED ?? ""
     ),
-    "import.meta.env.FEATURE_PASSWORD_RECOVERY_A11Y_ENABLED": JSON.stringify(
-      process.env.FEATURE_PASSWORD_RECOVERY_A11Y_ENABLED ?? ""
-    ),
   },
   resolve: {
     alias: {
