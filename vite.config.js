@@ -43,6 +43,9 @@ export default defineConfig({
     "import.meta.env.FEATURE_ONBOARDING_COMPLETION_RECOVERY_ENABLED": JSON.stringify(
       process.env.FEATURE_ONBOARDING_COMPLETION_RECOVERY_ENABLED ?? ""
     ),
+    "import.meta.env.FEATURE_PASSWORD_RECOVERY_A11Y_ENABLED": JSON.stringify(
+      process.env.FEATURE_PASSWORD_RECOVERY_A11Y_ENABLED ?? ""
+    ),
     "import.meta.env.FEATURE_IMAGE_FIELD_EDIT_RECOVERY_ENABLED": JSON.stringify(
       process.env.FEATURE_IMAGE_FIELD_EDIT_RECOVERY_ENABLED ?? ""
     ),
@@ -58,20 +61,17 @@ export default defineConfig({
       ),
     },
   },
+
   plugins: [react(), tailwindcss()],
-  test: {
-    globals: true,
-    environment: "jsdom",
-    setupFiles: "./src/setupTests.js",
-    css: true,
-  },
+
   server: {
-    port: 5173,
-    proxy: {
-      "/api": {
-        target: process.env.VITE_BACKEND_API || "http://localhost:5000",
-        changeOrigin: true,
-      },
+    headers: {
+      "Cross-Origin-Opener-Policy": "same-origin-allow-popups",
+      "Cross-Origin-Embedder-Policy": "unsafe-none",
+      "Cross-Origin-Resource-Policy": "cross-origin",
     },
+    host:true,
+    port:5173,
+    allowedHosts: ["mytestdomain.local", "localhost"],
   },
 });
