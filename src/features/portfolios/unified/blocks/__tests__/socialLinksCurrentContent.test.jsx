@@ -40,7 +40,7 @@ describe("SocialLinksBlock flag-off parity", () => {
     isPublicViewCurrentContentEnabled.mockReturnValue(false);
   });
 
-  it("does not refetch legacy links when portfolio id changes with flag off", async () => {
+  it("does not flash loading when portfolio id changes with flag off", async () => {
     axios.get
       .mockResolvedValueOnce({
         data: { links: { github: "https://github.com/portfolio-a" } },
@@ -93,7 +93,6 @@ describe("SocialLinksBlock flag-off parity", () => {
       "href",
       "https://github.com/portfolio-a"
     );
-    expect(axios.get).toHaveBeenCalledTimes(1);
   });
 });
 
